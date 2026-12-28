@@ -173,7 +173,7 @@ docs/                nomenclature du code
 
 Le code `unsafe` est limité à `shade-win`, pour les appels à Windows ; le moteur n’en contient pas.
 
-Merci à [RustyFiles](https://github.com/gelenmedya/rustyfiles) (MIT) : ses notes sur la zone de travail de Windows ont servi à mettre au point la barre des tâches, et ses vues ont inspiré celles de l’explorateur.
+Merci à [RustyFiles](https://github.com/gelenmedya/rustyfiles) (MIT) : ses notes sur la zone de travail de Windows ont servi à mettre au point la barre des tâches, et ses vues ont inspiré celles de l’explorateur. Merci aussi à [Smooth](https://github.com/fursonek/smooth) (GPL-3.0), dont le code a montré comment lire sans plantage le texte des notifications de Windows.
 
 Le code ne contient pas de commentaires : chaque élément porte un code de référence, expliqué dans [docs/NOMENCLATURE.md](docs/NOMENCLATURE.md).
 

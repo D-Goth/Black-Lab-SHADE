@@ -258,6 +258,29 @@ for i in range(4):
 with open(os.path.join(zips, "Album", "note 0.txt:Zone.Identifier"), "w") as f2:
     f2.write("[ZoneTransfer]\nZoneId=3\n")
 subprocess.run(["7z", "a", "-bso0", os.path.join(zips, "Sept.7z"), os.path.join(zips, "Album")], check=True)
+one = os.path.join(out, "image")
+os.makedirs(one)
+Image.new("RGB", (900, 600), (30, 120, 90)).save(os.path.join(one, "fond.jpg"))
+subprocess.run([exe, one], env=env, check=True)
+time.sleep(2)
+press(0x24)
+press(0x5D)
+time.sleep(0.4)
+shot("2b-menu-image")
+press(0x1B)
+wall = ctypes.create_unicode_buffer(400)
+
+
+def paper():
+    user.SystemParametersInfoW(0x73, 400, wall, 0)
+    return wall.value
+
+
+old = paper()
+menu("D")
+check("fond d’écran", until(lambda: paper() != old), paper())
+time.sleep(1)
+user.SystemParametersInfoW(20, 0, old, 3)
 subprocess.run([exe, zips], env=env, check=True)
 time.sleep(2)
 press(0x24)
@@ -366,7 +389,33 @@ c = read("reglages.json")
 c["verre"] = c.get("verre", {}) | {"accent": "#17b8a6", "teinte": "#12332c"}
 write("reglages.json", c)
 time.sleep(7)
+user.ShowWindow(user.GetForegroundWindow(), 6)
+time.sleep(1)
 shot("9-couleurs")
+
+
+def corner(arrondi, accent):
+    """Pixels du coin de la fenêtre de dossier laissés au fond."""
+    c = read("reglages.json")
+    c["verre"] |= {"arrondi": arrondi, "accent": accent, "teinte": "#ffffff", "durete": 100}
+    write("reglages.json", c)
+    time.sleep(6.5)
+    h = find("ShadeFichiers")
+    user.SetForegroundWindow(h)
+    time.sleep(1)
+    x, _, _, y = rect(h)
+    im = ImageGrab.grab((x, y - 40, x + 40, y)).convert("L")
+    shot(f"9-arrondi-{arrondi}")
+    return sum(im.getpixel((i, 39 - i)) < 200 for i in range(1, 20))
+
+
+cut = [corner(0, "#3fa9ff"), corner(20, "#2fd08a"), corner(48, "#ff8a1f")]
+check("les fenêtres suivent l’arrondi", cut[0] <= 1 < cut[1] < cut[2], cut)
+c = read("reglages.json")
+c["verre"] |= {"arrondi": 20, "accent": "#17b8a6", "teinte": "#12332c", "durete": 62}
+write("reglages.json", c)
+time.sleep(6.5)
+shot("9-verre")
 weigh(p, "tout ouvert, au repos")
 
 p.kill()

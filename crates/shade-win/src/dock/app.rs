@@ -417,6 +417,9 @@ impl Dock {
         if self.open {
             self.paint_launcher();
         }
+        if self.rest_open {
+            self.paint_rest();
+        }
     }
 
     // [DAP-12]
@@ -525,7 +528,9 @@ impl Dock {
         self.hovering();
         self.bar.show(mine || !self.fullscreen(f));
         if self.ticks.is_multiple_of(10) {
-            self.relook();
+            if stamp(&self.look) != self.stamp {
+                bus::tell(bus::LOOK);
+            }
             self.keep();
             if super::bar::clock().0 != self.shown_time {
                 self.paint_bar();

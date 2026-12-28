@@ -95,7 +95,7 @@ pub fn wallpaper(m: &Monitor) -> Wallpaper {
     })
 }
 
-fn take(p: PWSTR) -> String {
+pub fn take(p: PWSTR) -> String {
     let s = unsafe { p.to_string() }.unwrap_or_default();
     unsafe { CoTaskMemFree(Some(p.0 as *const _)) };
     s

@@ -47,6 +47,7 @@ PLA = "Bureau"
 ARC = "Archives (shade-core)"
 TRV = "Travaux sur les archives"
 TMP = "Cadence"
+OUT = "Outils du menu contextuel"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -2165,3 +2166,35 @@ definition = "Demande à Windows de ne pas brider SHADE quand un jeu est au prem
 [codes.TMP-03]
 titre = "Priorité des fils"
 definition = "Fils d’animation et de son un peu plus prioritaires. Les calculs lourds gardent la priorité normale."
+
+[codes.UIX-18]
+titre = "Contour de fenêtre"
+definition = "Coins transparents selon l’arrondi choisi et liseré qui suit la courbe. Le reste de l’image devient opaque."
+
+[codes.FEN-43]
+titre = "Coins libres"
+definition = "Windows ne propose que deux arrondis fixes. SHADE les désactive sur ses fenêtres et rend les coins transparents lui-même, pour suivre le réglage."
+
+[codes.OUT-01]
+titre = "Outils sur un fichier"
+definition = "Actions proposées selon le type : fond d’écran, impression, administrateur, emplacement, raccourci."
+
+[codes.OUT-02]
+titre = "Lignes du menu"
+definition = "Chaque action n’apparaît que si elle convient à toute la sélection. Avec plusieurs écrans, le fond d’écran se choisit écran par écran."
+
+[codes.OUT-03]
+titre = "Créer un raccourci"
+definition = "Dans le même dossier ou sur le Bureau."
+
+[codes.OUT-04]
+titre = "Exécution"
+definition = "L’impression et l’élévation passent par les commandes de Windows, qui demande l’accord habituel."
+
+[codes.OUT-05]
+titre = "Fond d’écran"
+definition = "Appliqué à un écran ou à tous. Si le service de Windows ne répond pas, réglage classique pour tous les écrans."
+
+[codes.OUT-06]
+titre = "Raccourci"
+definition = "Fichier .lnk avec un nom libre : aucun raccourci existant n’est écrasé."

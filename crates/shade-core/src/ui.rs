@@ -195,6 +195,29 @@ impl Frame {
     }
 
     // [UIX-09]
+    // [UIX-18]
+    pub fn outline(&mut self, r: f32, line: f32, c: Color) {
+        let (w, h) = (self.w, self.h);
+        let r = r.min(w as f32 / 2.0).min(h as f32 / 2.0).max(0.0);
+        self.px.iter_mut().for_each(|p| *p |= 0xFF00_0000);
+        let n = r.max(line).ceil() as i32;
+        for y in 0..h {
+            let dy = y.min(h - 1 - y) as f32 + 0.5;
+            let side = if dy < n as f32 { n } else { line.ceil() as i32 };
+            let gap = if dy < line { 0 } else { (w - 2 * side).max(0) };
+            let left = if gap > 0 { side } else { w };
+            for x in (0..left).chain(left + gap..w) {
+                let dx = x.min(w - 1 - x) as f32 + 0.5;
+                let deep = if dx < r && dy < r { r - (r - dx).hypot(r - dy) } else { dx.min(dy) };
+                let ring = (line + 0.5 - deep).clamp(0.0, 1.0) * c.a.clamp(0.0, 1.0);
+                let cover = (deep + 0.5).clamp(0.0, 1.0);
+                let p = &mut self.px[(y * w + x) as usize];
+                let mix = |s: u32, v: u8| (((*p >> s & 255) as f32 * (1.0 - ring) + v as f32 * ring) * cover) as u32;
+                *p = ((255.0 * cover) as u32) << 24 | mix(16, c.r) << 16 | mix(8, c.g) << 8 | mix(0, c.b);
+            }
+        }
+    }
+
     pub fn round(&mut self, brush: &mut Brush, b: Box2, r: f32, c: Color) {
         let (x, y) = (b.x.round(), b.y.round());
         let (w, h) = ((b.x + b.w).round() - x, (b.y + b.h).round() - y);
@@ -443,6 +466,25 @@ mod tests {
         f.fill(Box2::new(0.0, 0.0, 50.0, 30.0), Color::WHITE);
         assert_eq!(f.px[10 * 50 + 10], 0xFFFF_FFFF);
         assert_ne!(f.px[20 * 50 + 20], 0xFFFF_FFFF);
+    }
+
+    #[test]
+    fn contour_arrondi() {
+        let make = |r: f32, line: f32| {
+            let mut f = Frame::new(60, 40);
+            f.px.fill(0x0010_2030);
+            f.outline(r, line, Color::WHITE);
+            f
+        };
+        let f = make(12.0, 1.0);
+        for i in [0, 59, 39 * 60, 40 * 60 - 1] {
+            assert_eq!(f.px[i], 0);
+        }
+        assert_eq!((f.px[30], f.px[20 * 60], f.px[20 * 60 + 59]), (0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF));
+        assert_eq!((f.px[20 * 60 + 1], f.px[20 * 60 + 30]), (0xFF10_2030, 0xFF10_2030));
+        assert!(make(0.0, 0.0).px.iter().all(|p| *p == 0xFF10_2030));
+        assert_eq!(make(0.0, 1.0).px[0], 0xFFFF_FFFF);
+        make(500.0, 1.0);
     }
 
     #[test]

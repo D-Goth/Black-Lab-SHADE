@@ -411,16 +411,17 @@ fn measure(post: &Post, id: u64, live: &AtomicU64, root: &Path) {
 }
 
 // [EXP-16]
-pub fn glass(post: Post, blur: f32, at: (i32, i32), busy: Arc<AtomicBool>) {
+pub fn glass(post: Post, blur: f32, at: (i32, i32), busy: Arc<AtomicBool>) -> bool {
     if busy.swap(true, Ordering::Relaxed) {
-        return;
+        return false;
     }
     thread::spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         let all = screen::monitors();
         let m = all.iter().find(|m| m.contains(at.0, at.1)).or(all.first()).cloned();
         let b = m.and_then(|m| Some((screen::shared(&m, &all, blur)?.0, m)));
-        post.send(News::Glass(Box::new(b)));
         busy.store(false, Ordering::Relaxed);
+        post.send(News::Glass(Box::new(b)));
     });
+    true
 }

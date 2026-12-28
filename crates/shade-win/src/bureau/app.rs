@@ -381,7 +381,7 @@ impl App {
         }
         if secs.is_multiple_of(5) {
             if stamp(&self.path) != self.stamp {
-                self.reload();
+                bus::tell(bus::LOOK);
             }
             let walls: Vec<_> = self.monitors.iter().map(screen::wallpaper).collect();
             if walls != self.walls {

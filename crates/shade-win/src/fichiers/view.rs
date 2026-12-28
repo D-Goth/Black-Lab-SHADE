@@ -77,6 +77,7 @@ impl App {
     }
 
     fn round(&mut self, r: Box2, q: f32, c: Color) {
+        let q = if q < 6.0 { q } else { q * self.glass.arrondi.min(36.0) / 20.0 };
         let (r, q) = (self.b(r), q * self.k);
         self.frame.round(&mut self.brush, r, q, c);
     }
@@ -163,13 +164,9 @@ impl App {
         }
         self.draw_foot(&ink);
         self.thumbs.flush();
-        if !self.maxed {
-            let h = self.frame.h as f32 / self.k;
-            let e = 1.0 / self.k;
-            for r in [Box2::new(0.0, 0.0, w, e), Box2::new(0.0, h - e, w, e), Box2::new(0.0, 0.0, e, h), Box2::new(w - e, 0.0, e, h)] {
-                self.fill(r, fg.alpha(0.16));
-            }
-        }
+        let r = if self.maxed { 0.0 } else { self.glass.arrondi.min(32.0) * self.k };
+        let line = if self.maxed { 0.0 } else { 1.0 };
+        self.frame.outline(r, line, fg.alpha(0.2));
     }
 
     // [VUE-06]

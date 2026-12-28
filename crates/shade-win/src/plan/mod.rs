@@ -25,6 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use super::dock::{app::WAKE, apps, bar::Icons};
+use super::fichiers::outils::{self, Tool};
 use super::fichiers::work::{self, Task};
 use super::fichiers::{self, ops};
 use super::{host, session};
@@ -58,6 +59,7 @@ struct Plan {
     icons: Icons,
     brush: Brush,
     accent: Color,
+    round: f32,
     picked: HashSet<PathBuf>,
     over: Option<usize>,
     press: Option<(f32, f32, bool)>,
@@ -134,6 +136,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             icons: Icons::new(apps::painter(root)),
             brush: Brush::new(Font::sans()?.with_fallback(shell::fallback)),
             accent: Color::hex(&look::config().verre.accent).unwrap_or(Color::WHITE),
+            round: look::config().verre.arrondi,
             picked: HashSet::new(),
             over: None,
             press: None,
@@ -271,7 +274,7 @@ impl Plan {
             let it = self.items[i].clone();
             let on = self.picked.contains(&it.path);
             if on || self.over == Some(i) {
-                f.round(&mut self.brush, c, 10.0 * k, if on { self.accent.alpha(0.34) } else { white.alpha(0.1) });
+                f.round(&mut self.brush, c, 0.5 * self.round * k, if on { self.accent.alpha(0.34) } else { white.alpha(0.1) });
             }
             let s = (48.0 * k).round();
             let (x, y) = (c.x + (c.w - s) / 2.0, c.y + 6.0 * k);
@@ -389,6 +392,7 @@ enum Act {
     Tidy,
     Page(&'static str),
     Look(Look),
+    Tool(Tool),
     Leave,
 }
 
@@ -430,6 +434,10 @@ fn context(h: HWND) {
             Row::new("Options des applications…", Act::More).icon(icons::MORE),
             Row::new("Propriétés", Act::Properties).icon(icons::INFO).when(one),
         ];
+        let paths: Vec<_> = v.iter().map(|i| i.path.clone()).collect();
+        r.splice(2..2, outils::rows(&paths, Act::Tool));
+        let at = r.len() - 3;
+        r.insert(at, outils::links(&paths, Act::Tool));
         if !arch {
             r.retain(|r| !matches!(r, Row::Item(_, Act::Here | Act::Unpack)));
         }
@@ -516,6 +524,7 @@ fn act(h: HWND, a: Act) {
         }
         Act::Page(u) => sys::open(u),
         Act::Look(l) => look::apply(l),
+        Act::Tool(t) => outils::run(h, &v, t),
         Act::Leave => host::quit(),
         _ => {}
     }
@@ -575,7 +584,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         bus::LOOK => {
             with(|p| {
-                p.accent = Color::hex(&look::config().verre.accent).unwrap_or(Color::WHITE);
+                let g = look::config().verre;
+                p.accent = Color::hex(&g.accent).unwrap_or(Color::WHITE);
+                p.round = g.arrondi;
                 p.dirty();
             });
         }

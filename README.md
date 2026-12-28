@@ -48,6 +48,7 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 - Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
 - Copie, déplacement et corbeille confiés à Windows, avec sa fenêtre de progression et ses questions en cas de conflit.
 - Glisser-déposer et presse-papiers compatibles avec les autres applications.
+- **Actions au clic droit** selon le fichier : fond d’écran (un écran ou tous), impression, administrateur, raccourci. Tout ce qu’ajoutent vos autres applications reste dans « Options des applications… ».
 - **Archives** au clic droit : compresser en ZIP, extraire ici ou dans un dossier (ZIP avec ou sans mot de passe, 7z, RAR, tar). Rien n’est écrasé, et l’aperçu montre le contenu d’un ZIP.
 - Même verre, même teinte et même accent que le reste de SHADE.
 

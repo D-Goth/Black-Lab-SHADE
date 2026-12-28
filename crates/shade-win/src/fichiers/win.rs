@@ -31,6 +31,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 use super::ops::{self, Job};
+use super::outils::{self, Tool};
 use super::scan::{self, Ask, News, Post, Preview, Volume};
 use super::tab::{State, Tab};
 use super::thumbs::Thumbs;
@@ -84,6 +85,7 @@ pub struct App {
     pub brush: Brush,
     pub k: f32,
     pub glass: Glass,
+    blurred: f32,
     pub dark_text: bool,
     pub cfg: FilesConfig,
     pub tabs: Vec<Tab>,
@@ -203,8 +205,7 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
             let (w, h) = (((1180.0 * k) as i32).min(aw), ((740.0 * k) as i32).min(ah));
             let _ = SetWindowPos(hwnd, None, i.rcWork.left + (aw - w) / 2, i.rcWork.top + (ah - h) / 2, w, h, SWP_NOZORDER);
         }
-        let round = DWMWCP_ROUND;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
+        clear(hwnd);
         DragAcceptFiles(hwnd, true);
         let big = cfg.agrandie;
         let app = App::new(hwnd, k, cfg, config, path)?;
@@ -229,6 +230,19 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
         APP.with(|a| a.borrow_mut().take());
     }
     Ok(())
+}
+
+// [FEN-43]
+fn clear(hwnd: HWND) {
+    unsafe {
+        let (square, none) = (DWMWCP_DONOTROUND, DWMWA_COLOR_NONE);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const square).cast(), 4);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, (&raw const none).cast(), 4);
+        let nothing = CreateRectRgn(0, 0, -1, -1);
+        let b = DWM_BLURBEHIND { dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION, fEnable: true.into(), hRgnBlur: nothing, ..Default::default() };
+        let _ = DwmEnableBlurBehindWindow(hwnd, &b);
+        let _ = DeleteObject(nothing.into());
+    }
 }
 
 // [FEN-07]
@@ -256,6 +270,7 @@ impl App {
             brush: Brush::new(Font::sans()?.with_fallback(ops::fallback)),
             k,
             dark_text: text_is_dark(&glass, None),
+            blurred: glass.flou,
             glass,
             cfg,
             tabs: Vec::new(),
@@ -314,11 +329,14 @@ impl App {
     }
 
     // [FEN-08]
-    fn reglass(&self) {
+    fn reglass(&mut self) {
         if self.glass.actif {
             let mut r = RECT::default();
             let _ = unsafe { GetWindowRect(self.hwnd, &mut r) };
-            scan::glass(self.post.clone(), self.glass.flou.max(8.0), ((r.left + r.right) / 2, (r.top + r.bottom) / 2), self.busy.clone());
+            let blur = self.glass.flou;
+            if scan::glass(self.post.clone(), blur, ((r.left + r.right) / 2, (r.top + r.bottom) / 2), self.busy.clone()) {
+                self.blurred = blur;
+            }
         }
     }
 
@@ -574,6 +592,9 @@ impl App {
                     self.dark_text = text_is_dark(&self.glass, self.back.as_ref().map(|b| &*b.0));
                     self.based = None;
                     self.dirty();
+                    if self.blurred != self.glass.flou {
+                        self.reglass();
+                    }
                 }
             }
         }
@@ -1315,6 +1336,7 @@ enum Act {
     Preview,
     Default,
     Look(Look),
+    Tool(Tool),
 }
 
 fn views(a: &App) -> Vec<Row<Act>> {
@@ -1357,6 +1379,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
         let (home, one) = (t.path.as_os_str().is_empty(), n == 1);
         let v = if home || n > 200 { Vec::new() } else { t.chosen() };
         let arch = work::archives(&v);
+        let chosen = v.clone();
         let into = match v.as_slice() {
             [p] => format!("Extraire dans « {} »", stem(&p.file_name().unwrap_or_default().to_string_lossy())),
             _ => "Extraire chacune dans son dossier".into(),
@@ -1368,6 +1391,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
                 v.push(Row::new("Ouvrir dans une nouvelle fenêtre", Act::Window).icon(icons::LOCAL).when(one));
             } else {
                 v.push(Row::new("Ouvrir avec…", Act::With).icon(icons::APP).when(one));
+                v.extend(outils::rows(&chosen, Act::Tool));
             }
             v.extend([
                 Row::Line,
@@ -1381,6 +1405,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
                 Row::Line,
                 Row::new("Renommer\tF2", Act::Rename).icon(icons::PENCIL).when(!home && one),
                 Row::new("Supprimer\tSuppr", Act::Trash).icon(icons::TRASH).when(!home),
+                outils::links(&chosen, Act::Tool).when(!chosen.is_empty()),
                 Row::Line,
             ]);
             if dir && one && !home {
@@ -1430,6 +1455,12 @@ fn under(hwnd: HWND, h: Hit) -> Place {
 fn act(hwnd: HWND, x: Act) {
     match x {
         Act::Look(l) => return look::apply(l),
+        Act::Tool(t) => {
+            if let Some(v) = with(|a| a.tabs[a.tab].chosen()) {
+                outils::run(hwnd, &v, t);
+            }
+            return;
+        }
         Act::More => {
             if let Some(v) = with(|a| a.tabs[a.tab].chosen()) {
                 shell(hwnd, &v);
@@ -1510,7 +1541,7 @@ fn act(hwnd: HWND, x: Act) {
             a.save();
             a.after();
         }
-        Act::Look(_) | Act::More | Act::Default => {}
+        Act::Look(_) | Act::Tool(_) | Act::More | Act::Default => {}
     });
 }
 

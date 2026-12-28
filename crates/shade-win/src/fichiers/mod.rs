@@ -1,4 +1,5 @@
 pub mod ops;
+pub mod outils;
 mod scan;
 mod tab;
 mod thumbs;

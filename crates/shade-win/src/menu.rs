@@ -251,7 +251,7 @@ impl Context {
         let l = &mut self.levels[n];
         let [.., w, h] = l.panel.at;
         l.top = l.top.clamp(0.0, (l.full - h as f32).max(0.0));
-        let r = (self.glass.arrondi * k).min(16.0 * k);
+        let r = (self.glass.arrondi * k).min(22.0 * k);
         let skin = Skin { back: self.back.as_deref(), monitor: &self.monitor, glass: &self.glass, k, turn: 0 };
         l.panel.begin(l.panel.at, r, &skin);
         let (f, b) = (&mut l.panel.frame, &mut self.brush);
@@ -268,7 +268,7 @@ impl Context {
             let z = Box2::new(PAD * k, y, w as f32 - 2.0 * PAD * k, ROW * k);
             let it = &c.item;
             if l.at == Some(i) && !it.off {
-                f.round(b, z, (r - PAD * k).max(5.0 * k), accent.alpha(0.34));
+                f.round(b, z, (r - PAD * k).max(r * 0.45), accent.alpha(0.34));
             }
             let fg = ink.alpha(if it.off { 0.35 } else { 0.95 });
             let (ix, iy, s) = (z.x + 10.0 * k, z.y + 8.0 * k, 16.0 * k);

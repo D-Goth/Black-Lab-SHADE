@@ -132,6 +132,19 @@ pub fn shared(m: &Monitor, all: &[Monitor], blur: f32) -> Option<(Arc<Backdrop>,
     Some((b, wp))
 }
 
+// [SCR-09]
+pub fn picture_of(m: &Monitor, all: &[Monitor]) -> Vec<u32> {
+    let wp = wallpaper(m);
+    let (w, h) = m.size();
+    let Some(mut pix) = Pixmap::new(w.max(1) as u32, h.max(1) as u32) else { return Vec::new() };
+    let c = wp.color.to_le_bytes();
+    pix.fill(Color::from_rgba8(c[0], c[1], c[2], 255));
+    if !wp.path.is_empty() {
+        let _ = paint(&mut pix, m, all, &wp, 1.0);
+    }
+    pix.data().as_chunks::<4>().0.iter().map(|p| 0xFF00_0000 | (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32).collect()
+}
+
 // [SCR-06]
 fn paint(pix: &mut Pixmap, m: &Monitor, all: &[Monitor], wp: &Wallpaper, k: f32) -> Result<()> {
     unsafe {

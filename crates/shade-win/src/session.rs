@@ -1,0 +1,270 @@
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use shade_core::desk::Falls;
+use shade_win::sys;
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::System::Threading::*;
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, w};
+
+use super::dock::{taskbar, tasks};
+
+pub const RUN: &str = "--session";
+pub const DESK: &str = "--bureau";
+const LEAVE: i32 = 78;
+const READY: &str = "SHADE_PRET";
+const KEEPER: &str = "SHADE_GARDIEN";
+
+static ALONE: AtomicBool = AtomicBool::new(false);
+
+// [SES-01]
+pub fn alone() -> bool {
+    ALONE.load(Ordering::Relaxed)
+}
+
+pub fn enter() {
+    ALONE.store(true, Ordering::Relaxed);
+    let mut m = MINIMIZEDMETRICS { cbSize: size_of::<MINIMIZEDMETRICS>() as u32, ..Default::default() };
+    unsafe {
+        if SystemParametersInfoW(SPI_GETMINIMIZEDMETRICS, m.cbSize, Some((&raw mut m).cast()), Default::default()).is_ok() {
+            m.iArrange = MINIMIZEDMETRICS_ARRANGE(m.iArrange.0 | ARW_HIDE);
+            let _ = SystemParametersInfoW(SPI_SETMINIMIZEDMETRICS, m.cbSize, Some((&raw mut m).cast()), Default::default());
+        }
+    }
+}
+
+// [SES-02]
+pub fn ready() {
+    if let Ok(n) = std::env::var(READY)
+        && let Ok(e) = unsafe { OpenEventW(EVENT_MODIFY_STATE, false, &HSTRING::from(n)) }
+    {
+        let _ = unsafe { SetEvent(e) };
+        let _ = unsafe { CloseHandle(e) };
+    }
+}
+
+pub fn leave() -> ! {
+    let kept = std::env::var(KEEPER).ok().and_then(|p| p.parse().ok()).is_some_and(alive);
+    if !kept {
+        back();
+    }
+    std::process::exit(LEAVE)
+}
+
+fn alive(pid: u32) -> bool {
+    unsafe {
+        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return false };
+        let r = WaitForSingleObject(p, 0) != WAIT_OBJECT_0;
+        let _ = CloseHandle(p);
+        r
+    }
+}
+
+fn windir() -> PathBuf {
+    std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| "C:\\Windows".into())
+}
+
+// [SES-03]
+fn holder() -> Option<(HWND, u32, String)> {
+    unsafe {
+        let h = GetShellWindow();
+        if h.is_invalid() {
+            return None;
+        }
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let n = tasks::program(h).rsplit('\\').next().unwrap_or("").to_lowercase();
+        Some((h, pid, n))
+    }
+}
+
+fn held_by(name: &str) -> bool {
+    holder().is_some_and(|h| h.2 == name)
+}
+
+fn until(ms: u64, f: impl Fn() -> bool) -> bool {
+    let end = Instant::now() + Duration::from_millis(ms);
+    while Instant::now() < end {
+        if f() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    f()
+}
+
+// [SES-04]
+fn close_explorer() -> bool {
+    let Some((h, ..)) = taskbar::bars().into_iter().find(|b| taskbar::class(b.0) == "Shell_TrayWnd") else { return !held_by("explorer.exe") };
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return false };
+        let _ = PostMessageW(Some(h), WM_USER + 436, WPARAM(0), LPARAM(0));
+        let r = WaitForSingleObject(p, 20_000) == WAIT_OBJECT_0;
+        let _ = CloseHandle(p);
+        r && until(3000, || !held_by("explorer.exe"))
+    }
+}
+
+// [SES-05]
+fn start_runtime() {
+    let p = windir().join("System32\\ShellAppRuntime.exe");
+    if holder().is_some() || !p.is_file() || Command::new(p).spawn().is_err() {
+        return;
+    }
+    until(5000, || held_by("shellappruntime.exe"));
+    hide_runtime();
+}
+
+pub fn hide_runtime() {
+    if let Some((h, _, n)) = holder()
+        && n == "shellappruntime.exe"
+        && unsafe { IsWindowVisible(h) }.as_bool()
+    {
+        let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
+    }
+}
+
+fn end_runtime() {
+    let Some((_, pid, n)) = holder() else { return };
+    if n != "shellappruntime.exe" {
+        return;
+    }
+    unsafe {
+        if let Ok(p) = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) {
+            if TerminateProcess(p, 1).is_ok() {
+                WaitForSingleObject(p, 2000);
+            }
+            let _ = CloseHandle(p);
+        }
+    }
+}
+
+// [SES-06]
+pub fn back() -> bool {
+    for _ in 0..3 {
+        if held_by("explorer.exe") {
+            return true;
+        }
+        end_runtime();
+        let _ = Command::new(windir().join("explorer.exe")).spawn();
+        if until(15_000, || held_by("explorer.exe") && !taskbar::bars().is_empty()) {
+            return true;
+        }
+    }
+    false
+}
+
+enum End {
+    Left,
+    Fell,
+}
+
+// [SES-07]
+pub fn run() {
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let Ok(_) = CreateMutexW(None, false, w!("BlackLabShadeSession")) else { return };
+        if windows::Win32::Foundation::GetLastError() == windows::Win32::Foundation::ERROR_ALREADY_EXISTS {
+            return;
+        }
+        let _ = RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, b'E' as u32);
+        if let Ok(h) = FindWindowW(w!("ShadeHote"), None) {
+            let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+            until(12_000, || FindWindowW(w!("ShadeHote"), None).is_err());
+        }
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let plain = || {
+        let _ = Command::new(&exe).spawn();
+    };
+    if !close_explorer() {
+        plain();
+        return sys::alert("L’Explorateur de Windows n’a pas voulu se fermer. Rien n’a été changé : SHADE continue à côté de lui.");
+    }
+    let mut falls = Falls::default();
+    let born = Instant::now();
+    let end = loop {
+        start_runtime();
+        match watch(&exe) {
+            Some(LEAVE | 0) => break End::Left,
+            None => break End::Left,
+            Some(_) if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 => return,
+            Some(_) if !falls.again(born.elapsed().as_secs()) => break End::Fell,
+            Some(_) => {}
+        }
+    };
+    if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 {
+        return;
+    }
+    let ok = back();
+    match end {
+        End::Left if ok => plain(),
+        End::Fell if ok => sys::alert("SHADE s’est arrêté plusieurs fois de suite. L’Explorateur de Windows a repris sa place."),
+        _ => sys::alert("L’Explorateur de Windows n’a pas redémarré. Appuyez sur Ctrl+Maj+Échap, puis lancez explorer.exe depuis le Gestionnaire des tâches."),
+    }
+}
+
+// [SES-08]
+fn watch(exe: &std::path::Path) -> Option<i32> {
+    let me = std::process::id();
+    let name = format!("Local\\ShadePret-{me}-{}", Instant::now().elapsed().as_nanos() ^ rand());
+    let event = unsafe { CreateEventW(None, true, false, &HSTRING::from(&name)) }.ok()?;
+    let child = Command::new(exe).arg(DESK).env(READY, &name).env(KEEPER, me.to_string()).spawn();
+    let r = child.map(|mut c| wait(&mut c, event)).unwrap_or(Some(1));
+    let _ = unsafe { CloseHandle(event) };
+    r
+}
+
+fn rand() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
+}
+
+fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
+    use std::os::windows::io::AsRawHandle;
+    let h = [HANDLE(c.as_raw_handle())];
+    let born = Instant::now();
+    let mut up = false;
+    loop {
+        unsafe { MsgWaitForMultipleObjects(Some(&h), false, 1000, QS_ALLINPUT) };
+        let mut m = MSG::default();
+        while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+            if m.message == WM_HOTKEY {
+                let _ = c.kill();
+                let _ = c.wait();
+                return None;
+            }
+        }
+        if let Ok(Some(s)) = c.try_wait() {
+            return Some(s.code().unwrap_or(1));
+        }
+        up |= unsafe { WaitForSingleObject(event, 0) } == WAIT_OBJECT_0;
+        if !up && born.elapsed().as_secs() > 30 {
+            let _ = c.kill();
+            let _ = c.wait();
+            return Some(1);
+        }
+    }
+}
+
+// [SES-09]
+pub fn propose() {
+    let t = "SHADE va fermer l’Explorateur de Windows et prendre toute sa place, jusqu’au prochain redémarrage.\n\n\
+        Rien n’est modifié dans Windows. Enregistrez votre travail : les fenêtres de dossiers de Windows seront fermées, vos applications restent ouvertes.\n\n\
+        Pour revenir :\n\
+        •  menu de la barre, « Revenir à l’Explorateur de Windows » ;\n\
+        •  en cas de blocage, Ctrl+Alt+Maj+E ;\n\
+        •  en dernier recours, redémarrer le PC.\n\nCommencer l’essai ?";
+    let r = unsafe { MessageBoxW(None, &HSTRING::from(t), w!("SHADE sans l’Explorateur"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST) };
+    if r == IDYES
+        && let Ok(e) = std::env::current_exe()
+    {
+        let _ = Command::new(e).arg(RUN).spawn();
+    }
+}

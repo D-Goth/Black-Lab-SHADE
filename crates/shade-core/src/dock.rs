@@ -271,6 +271,10 @@ impl WinTap {
         false
     }
 
+    pub fn held(&self) -> bool {
+        self.down
+    }
+
     pub fn mark(&mut self) {
         self.other = true;
     }

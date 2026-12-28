@@ -27,7 +27,7 @@ use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, PCWSTR, w};
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 use super::ops::{self, Job};
 use super::scan::{self, Ask, News, Post, Preview, Volume};
@@ -109,6 +109,7 @@ pub struct App {
     sorted: Instant,
     moved: Instant,
     config: Option<PathBuf>,
+    named: String,
 }
 
 thread_local! {
@@ -277,6 +278,7 @@ impl App {
             sorted: Instant::now(),
             moved: Instant::now(),
             config,
+            named: String::new(),
         };
         scan::volumes(a.post.clone());
         a.open_tab(path);
@@ -486,6 +488,11 @@ impl App {
     }
 
     fn after(&mut self) {
+        let t = self.tabs[self.tab].title();
+        if t != self.named {
+            let _ = unsafe { SetWindowTextW(self.hwnd, &HSTRING::from(&t)) };
+            self.named = t;
+        }
         self.clamp();
         self.peek();
         self.dirty();
@@ -510,17 +517,15 @@ impl App {
                 News::Done(id, r) => {
                     if let Some(t) = self.tabs.get_mut(self.tab).filter(|t| t.id == id) {
                         if let Some(f) = t.fresh.take() {
-                            t.all = f;
+                            t.replace(f);
                         }
                         t.state = match r {
                             Ok(()) => State::Ready,
                             Err(e) => {
-                                t.all.clear();
+                                t.replace(Vec::new());
                                 State::Failed(e)
                             }
                         };
-                        let names: HashSet<Box<str>> = t.all.iter().map(|e| e.name.clone()).filter(|n| t.picked.contains(n)).collect();
-                        t.picked = names;
                         sort = true;
                     }
                 }

@@ -29,10 +29,10 @@ ne pas le modifier à la main.
 | [`FLX`](#flx) | Flux et services (shade-core) | 11 |
 | [`LAY`](#lay) | Placement (shade-core) | 6 |
 | [`MOD`](#mod) | Modules (shade-core) | 29 |
-| [`APP`](#app) | Application Windows | 30 |
+| [`APP`](#app) | Application Windows | 31 |
 | [`SYS`](#sys) | Outils Windows | 7 |
 | [`SRF`](#srf) | Affichage des fenêtres | 4 |
-| [`SCR`](#scr) | Écrans et fond d’écran | 8 |
+| [`SCR`](#scr) | Écrans et fond d’écran | 9 |
 | [`AUD`](#aud) | Son | 9 |
 | [`SEN`](#sen) | Capteurs | 11 |
 | [`SVC`](#svc) | Services en ligne | 9 |
@@ -42,19 +42,19 @@ ne pas le modifier à la main.
 | [`FIC`](#fic) | Fichiers (shade-core) | 16 |
 | [`EXP`](#exp) | Lecture des dossiers | 16 |
 | [`OPE`](#ope) | Opérations de Windows | 18 |
-| [`ONG`](#ong) | Onglets | 8 |
+| [`ONG`](#ong) | Onglets | 9 |
 | [`VUE`](#vue) | Dessin de l’explorateur | 18 |
 | [`FEN`](#fen) | Fenêtre de l’explorateur | 40 |
 | [`DCK`](#dck) | Barre des tâches (shade-core) | 14 |
-| [`DAP`](#dap) | Barre : application | 42 |
+| [`DAP`](#dap) | Barre : application | 46 |
 | [`BAR`](#bar) | Barre de Windows | 8 |
 | [`TSK`](#tsk) | Fenêtres ouvertes | 4 |
 | [`ETA`](#eta) | État du PC | 3 |
-| [`APL`](#apl) | Applications et icônes | 8 |
+| [`APL`](#apl) | Applications et icônes | 9 |
 | [`PAN`](#pan) | Fenêtres de verre | 4 |
 | [`LAN`](#lan) | Menu SHADE | 6 |
 | [`DOC`](#doc) | Barre : dessin | 11 |
-| [`HOT`](#hot) | Application | 11 |
+| [`HOT`](#hot) | Application | 12 |
 | [`BUS`](#bus) | Échanges internes | 2 |
 | [`ASP`](#asp) | Apparence commune | 4 |
 | [`MEN`](#men) | Menus en verre | 9 |
@@ -64,6 +64,9 @@ ne pas le modifier à la main.
 | [`ZNE`](#zne) | Zone de notification (shade-core) | 5 |
 | [`ZNT`](#znt) | Zone de notification | 6 |
 | [`APV`](#apv) | Aperçus des fenêtres | 3 |
+| [`SES`](#ses) | Session sans l’Explorateur | 9 |
+| [`PLN`](#pln) | Bureau (shade-core) | 3 |
+| [`PLA`](#pla) | Bureau | 12 |
 
 ## CFG
 
@@ -2024,10 +2027,13 @@ fn reload(&mut self) {
 
 Garde les modules au niveau du bureau, y compris avec « Afficher le bureau ».
 
-`crates/shade-win/src/bureau/app.rs` ligne 403
+`crates/shade-win/src/bureau/app.rs` ligne 432
 
 ```rust
 fn sink(&mut self) {
+    if session::alone() {
+        return self.settle();
+    }
     let raised = desktop_raised();
     if self.raised == raised.is_some() && self.frame > 0 && raised.is_none() {
         return;
@@ -2036,9 +2042,6 @@ fn sink(&mut self) {
     for m in &self.modules {
         let after = match raised {
             Some(d) => unsafe { GetWindow(d, GW_HWNDPREV) }.unwrap_or(HWND_TOP),
-            None => HWND_BOTTOM,
-        };
-        if after != m.hwnd {
 …
 ```
 
@@ -2046,7 +2049,7 @@ fn sink(&mut self) {
 
 Déplace un module, avec l’aimant.
 
-`crates/shade-win/src/bureau/app.rs` ligne 425
+`crates/shade-win/src/bureau/app.rs` ligne 457
 
 ```rust
 fn drag_to(&mut self, h: HWND, p: POINT) {
@@ -2068,7 +2071,7 @@ fn drag_to(&mut self, h: HWND, p: POINT) {
 
 Enregistre la nouvelle position.
 
-`crates/shade-win/src/bureau/app.rs` ligne 474
+`crates/shade-win/src/bureau/app.rs` ligne 506
 
 ```rust
 fn drop_at(&mut self, h: HWND) -> Option<usize> {
@@ -2090,7 +2093,7 @@ fn drop_at(&mut self, h: HWND) -> Option<usize> {
 
 Applique un choix du menu.
 
-`crates/shade-win/src/bureau/app.rs` ligne 489
+`crates/shade-win/src/bureau/app.rs` ligne 521
 
 ```rust
 fn apply(&mut self, index: Option<usize>, a: Action) {
@@ -2112,7 +2115,7 @@ fn apply(&mut self, index: Option<usize>, a: Action) {
 
 Coupe le son ou le micro, met en pause, ouvre un titre.
 
-`crates/shade-win/src/bureau/app.rs` ligne 519
+`crates/shade-win/src/bureau/app.rs` ligne 551
 
 ```rust
 fn click(&mut self, index: usize) {
@@ -2134,7 +2137,7 @@ fn click(&mut self, index: usize) {
 
 Titre du flux RSS sous la souris.
 
-`crates/shade-win/src/bureau/app.rs` ligne 537
+`crates/shade-win/src/bureau/app.rs` ligne 569
 
 ```rust
 fn headline(&self, index: usize, y: f32) -> Option<Headline> {
@@ -2154,7 +2157,7 @@ fn headline(&self, index: usize, y: f32) -> Option<Headline> {
 
 Fenêtre transparente, sans bouton dans la barre des tâches et qui ne prend pas le focus.
 
-`crates/shade-win/src/bureau/app.rs` ligne 555
+`crates/shade-win/src/bureau/app.rs` ligne 587
 
 ```rust
 fn window() -> Option<HWND> {
@@ -2170,7 +2173,7 @@ fn window() -> Option<HWND> {
 
 Détecte un jeu, une présentation ou une vidéo en plein écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 564
+`crates/shade-win/src/bureau/app.rs` ligne 596
 
 ```rust
 fn covered(m: &Monitor) -> bool {
@@ -2190,7 +2193,7 @@ fn covered(m: &Monitor) -> bool {
 
 Détecte que Windows a placé le bureau devant les autres fenêtres.
 
-`crates/shade-win/src/bureau/app.rs` ligne 595
+`crates/shade-win/src/bureau/app.rs` ligne 627
 
 ```rust
 fn desktop_raised() -> Option<HWND> {
@@ -2212,7 +2215,7 @@ fn desktop_raised() -> Option<HWND> {
 
 Affiche le menu et traite les choix qui demandent une saisie.
 
-`crates/shade-win/src/bureau/app.rs` ligne 625
+`crates/shade-win/src/bureau/app.rs` ligne 657
 
 ```rust
 fn open_menu(h: HWND) {
@@ -2234,7 +2237,7 @@ fn open_menu(h: HWND) {
 
 Messages Windows reçus par les modules.
 
-`crates/shade-win/src/bureau/app.rs` ligne 686
+`crates/shade-win/src/bureau/app.rs` ligne 718
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -2256,7 +2259,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Suit la souris même hors de la fenêtre pendant un déplacement.
 
-`crates/shade-win/src/bureau/app.rs` ligne 461
+`crates/shade-win/src/bureau/app.rs` ligne 493
 
 ```rust
 fn follow(&mut self) {
@@ -2298,7 +2301,7 @@ fn pulse(&mut self) {
 
 Suit le rafraîchissement de l’écran pendant une animation, et ralentit sinon.
 
-`crates/shade-win/src/bureau/app.rs` ligne 577
+`crates/shade-win/src/bureau/app.rs` ligne 609
 
 ```rust
 fn pace(root: HWND, want: Arc<AtomicBool>, idle: Arc<AtomicBool>) {
@@ -2325,6 +2328,28 @@ Arrête les fils de mesure quand les modules sont masqués.
 ```rust
 #[derive(Clone, Copy)]
 pub struct Life(u64);
+```
+
+### [APP-33] Place au-dessus du bureau
+
+Pose les modules juste au-dessus du bureau de SHADE.
+
+`crates/shade-win/src/bureau/app.rs` ligne 403
+
+```rust
+fn settle(&self) {
+    let class = |h: HWND| {
+        let mut b = [0u16; 32];
+        let n = unsafe { GetClassNameW(h, &mut b) }.max(0) as usize;
+        String::from_utf16_lossy(&b[..n])
+    };
+    let Ok(desk) = (unsafe { FindWindowW(w!("ShadePlan"), None) }) else { return };
+    for m in &self.modules {
+        let mut h = m.hwnd;
+        let low = loop {
+            let Ok(n) = (unsafe { GetWindow(h, GW_HWNDNEXT) }) else { break false };
+            h = n;
+…
 ```
 
 
@@ -2616,7 +2641,7 @@ pub fn backdrop(m: &Monitor, all: &[Monitor], wp: &Wallpaper, blur: f32) -> Opti
 
 Décode l’image à la taille utile avec le composant de Windows, sans la charger en pleine résolution.
 
-`crates/shade-win/src/screen.rs` ligne 135
+`crates/shade-win/src/screen.rs` ligne 148
 
 ```rust
 fn paint(pix: &mut Pixmap, m: &Monitor, all: &[Monitor], wp: &Wallpaper, k: f32) -> Result<()> {
@@ -2638,7 +2663,7 @@ fn paint(pix: &mut Pixmap, m: &Monitor, all: &[Monitor], wp: &Wallpaper, k: f32)
 
 Décode une image à la taille demandée.
 
-`crates/shade-win/src/screen.rs` ligne 187
+`crates/shade-win/src/screen.rs` ligne 200
 
 ```rust
 pub fn picture(path: &str, w: u32, h: u32) -> Result<(Pixmap, u32, u32)> {
@@ -2664,6 +2689,26 @@ Un seul fond flouté par écran pour toute l’application, libéré quand plus 
 
 ```rust
 type Shared = (String, RECT, Wallpaper, u32, Weak<Backdrop>);
+```
+
+### [SCR-09] Fond d’écran entier
+
+Image complète d’un écran, préparée seulement quand il faut la redessiner.
+
+`crates/shade-win/src/screen.rs` ligne 135
+
+```rust
+pub fn picture_of(m: &Monitor, all: &[Monitor]) -> Vec<u32> {
+    let wp = wallpaper(m);
+    let (w, h) = m.size();
+    let Some(mut pix) = Pixmap::new(w.max(1) as u32, h.max(1) as u32) else { return Vec::new() };
+    let c = wp.color.to_le_bytes();
+    pix.fill(Color::from_rgba8(c[0], c[1], c[2], 255));
+    if !wp.path.is_empty() {
+        let _ = paint(&mut pix, m, all, &wp, 1.0);
+    }
+    pix.data().as_chunks::<4>().0.iter().map(|p| 0xFF00_0000 | (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32).collect()
+}
 ```
 
 
@@ -4643,7 +4688,7 @@ pub struct Tab {
 
 Nom affiché sur l’onglet.
 
-`crates/shade-win/src/fichiers/tab.rs` ligne 60
+`crates/shade-win/src/fichiers/tab.rs` ligne 62
 
 ```rust
 pub fn title(&self) -> String {
@@ -4661,7 +4706,7 @@ pub fn title(&self) -> String {
 
 Vide la liste avant un nouveau dossier.
 
-`crates/shade-win/src/fichiers/tab.rs` ligne 71
+`crates/shade-win/src/fichiers/tab.rs` ligne 73
 
 ```rust
 pub fn clear(&mut self) {
@@ -4678,11 +4723,11 @@ pub fn clear(&mut self) {
 
 Trie et filtre en gardant l’élément courant.
 
-`crates/shade-win/src/fichiers/tab.rs` ligne 81
+`crates/shade-win/src/fichiers/tab.rs` ligne 92
 
 ```rust
 pub fn arrange(&mut self, by: Sort, down: bool, hidden: bool) {
-    let keep = self.current().map(|e| e.name.clone());
+    let keep = self.kept.take().or_else(|| self.current().map(|e| e.name.clone()));
     sort(&mut self.all, by, down);
     let want = if self.search.is_some() { String::new() } else { fold(&self.filter.text()) };
     self.view.clear();
@@ -4700,7 +4745,7 @@ pub fn arrange(&mut self, by: Sort, down: bool, hidden: bool) {
 
 Chemins des éléments sélectionnés.
 
-`crates/shade-win/src/fichiers/tab.rs` ligne 118
+`crates/shade-win/src/fichiers/tab.rs` ligne 129
 
 ```rust
 pub fn chosen(&self) -> Vec<PathBuf> {
@@ -4712,7 +4757,7 @@ pub fn chosen(&self) -> Vec<PathBuf> {
 
 Clic simple, avec Ctrl ou avec Maj.
 
-`crates/shade-win/src/fichiers/tab.rs` ligne 136
+`crates/shade-win/src/fichiers/tab.rs` ligne 147
 
 ```rust
 pub fn pick(&mut self, i: usize, ctrl: bool, shift: bool) {
@@ -4734,7 +4779,7 @@ pub fn pick(&mut self, i: usize, ctrl: bool, shift: bool) {
 
 Dossier au-dessus, jusqu’à « Ce PC ».
 
-`crates/shade-win/src/fichiers/tab.rs` ligne 167
+`crates/shade-win/src/fichiers/tab.rs` ligne 178
 
 ```rust
 pub fn parent(&self) -> Option<PathBuf> {
@@ -4746,6 +4791,22 @@ pub fn parent(&self) -> Option<PathBuf> {
     }
     let up = self.path.parent().filter(|p| !p.as_os_str().is_empty());
     Some(up.map(Path::to_path_buf).unwrap_or_default())
+}
+```
+
+### [ONG-09] Liste remplacée
+
+Garde le choix quand le dossier change, même si l’élément choisi a disparu.
+
+`crates/shade-win/src/fichiers/tab.rs` ligne 83
+
+```rust
+pub fn replace(&mut self, v: Vec<Entry>) {
+    self.kept = self.current().map(|e| e.name.clone());
+    self.view.clear();
+    self.all = v;
+    let names: HashSet<Box<str>> = self.all.iter().map(|e| e.name.clone()).filter(|n| self.picked.contains(n)).collect();
+    self.picked = names;
 }
 ```
 
@@ -5189,7 +5250,7 @@ pub struct App {
 
 Dossier reçu au lancement.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 129
+`crates/shade-win/src/fichiers/win.rs` ligne 130
 
 ```rust
 pub fn open(p: PathBuf, new: bool) {
@@ -5211,7 +5272,7 @@ pub fn open(p: PathBuf, new: bool) {
 
 Un second lancement ouvre un onglet dans la fenêtre existante.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 161
+`crates/shade-win/src/fichiers/win.rs` ligne 162
 
 ```rust
 fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
@@ -5233,7 +5294,7 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
 
 Dossiers de l’utilisateur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 220
+`crates/shade-win/src/fichiers/win.rs` ligne 221
 
 ```rust
 fn places() -> Vec<(String, &'static str, PathBuf)> {
@@ -5255,7 +5316,7 @@ fn places() -> Vec<(String, &'static str, PathBuf)> {
 
 Demande le fond flouté.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 299
+`crates/shade-win/src/fichiers/win.rs` ligne 301
 
 ```rust
 fn reglass(&self) {
@@ -5271,7 +5332,7 @@ fn reglass(&self) {
 
 Recalcule le fond seulement si la fenêtre a bougé ou changé de taille.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 320
+`crates/shade-win/src/fichiers/win.rs` ligne 322
 
 ```rust
 pub fn backdrop(&mut self) {
@@ -5293,7 +5354,7 @@ pub fn backdrop(&mut self) {
 
 Suit la taille de la fenêtre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 338
+`crates/shade-win/src/fichiers/win.rs` ligne 340
 
 ```rust
 fn resize(&mut self) {
@@ -5312,7 +5373,7 @@ fn resize(&mut self) {
 
 Dessine, puis suit le rythme de l’écran pendant un défilement.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 361
+`crates/shade-win/src/fichiers/win.rs` ligne 363
 
 ```rust
 fn paint(&mut self) {
@@ -5334,7 +5395,7 @@ fn paint(&mut self) {
 
 Ouvre, montre et ferme les onglets.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 392
+`crates/shade-win/src/fichiers/win.rs` ligne 394
 
 ```rust
 fn open_tab(&mut self, p: PathBuf) {
@@ -5349,7 +5410,7 @@ fn open_tab(&mut self, p: PathBuf) {
 
 Ouvre un dossier, ou le dossier d’un fichier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 416
+`crates/shade-win/src/fichiers/win.rs` ligne 418
 
 ```rust
 fn go(&mut self, p: PathBuf, keep: bool) {
@@ -5371,7 +5432,7 @@ fn go(&mut self, p: PathBuf, keep: bool) {
 
 Vide la liste et lit le dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 439
+`crates/shade-win/src/fichiers/win.rs` ligne 441
 
 ```rust
 fn load(&mut self) {
@@ -5386,7 +5447,7 @@ fn load(&mut self) {
 
 Relit le dossier sans vider la liste ni perdre la sélection.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 447
+`crates/shade-win/src/fichiers/win.rs` ligne 449
 
 ```rust
 fn reload(&mut self) {
@@ -5402,7 +5463,7 @@ fn reload(&mut self) {
 
 Traite les résultats des fils de travail.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 494
+`crates/shade-win/src/fichiers/win.rs` ligne 501
 
 ```rust
 fn news(&mut self) {
@@ -5424,7 +5485,7 @@ fn news(&mut self) {
 
 Demande l’aperçu si le choix a changé.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 564
+`crates/shade-win/src/fichiers/win.rs` ligne 569
 
 ```rust
 fn peek(&mut self) {
@@ -5446,7 +5507,7 @@ fn peek(&mut self) {
 
 Ouvre la sélection.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 595
+`crates/shade-win/src/fichiers/win.rs` ligne 600
 
 ```rust
 fn open(&mut self, new_tab: bool) {
@@ -5468,7 +5529,7 @@ fn open(&mut self, new_tab: bool) {
 
 Lance la recherche dans les sous-dossiers.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 652
+`crates/shade-win/src/fichiers/win.rs` ligne 657
 
 ```rust
 fn search(&mut self) {
@@ -5490,7 +5551,7 @@ fn search(&mut self) {
 
 Renomme sur place, sans sélectionner l’extension.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 676
+`crates/shade-win/src/fichiers/win.rs` ligne 681
 
 ```rust
 fn rename(&mut self) {
@@ -5511,7 +5572,7 @@ fn rename(&mut self) {
 
 Crée un dossier ou un fichier, puis propose de le renommer.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 706
+`crates/shade-win/src/fichiers/win.rs` ligne 711
 
 ```rust
 fn create(&mut self, dir: bool) {
@@ -5533,7 +5594,7 @@ fn create(&mut self, dir: bool) {
 
 Accepte les variables comme %APPDATA% et les chemins relatifs.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 761
+`crates/shade-win/src/fichiers/win.rs` ligne 766
 
 ```rust
 fn typed_path(&mut self) {
@@ -5555,7 +5616,7 @@ fn typed_path(&mut self) {
 
 Zone sous la souris.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 789
+`crates/shade-win/src/fichiers/win.rs` ligne 794
 
 ```rust
 fn hit(&self) -> Option<(Box2, Hit)> {
@@ -5567,7 +5628,7 @@ fn hit(&self) -> Option<(Box2, Hit)> {
 
 Traite un clic.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 802
+`crates/shade-win/src/fichiers/win.rs` ligne 807
 
 ```rust
 fn press(&mut self, double: bool) -> Then {
@@ -5589,7 +5650,7 @@ fn press(&mut self, double: bool) -> Then {
 
 Déplace la liste avec la barre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 918
+`crates/shade-win/src/fichiers/win.rs` ligne 923
 
 ```rust
 fn slide(&mut self) {
@@ -5609,7 +5670,7 @@ fn slide(&mut self) {
 
 Défile, ou change la taille des lignes avec Ctrl.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 965
+`crates/shade-win/src/fichiers/win.rs` ligne 970
 
 ```rust
 fn wheel(&mut self, notches: f32) {
@@ -5631,7 +5692,7 @@ fn wheel(&mut self, notches: f32) {
 
 Touches d’un champ de saisie.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1002
+`crates/shade-win/src/fichiers/win.rs` ligne 1007
 
 ```rust
 fn key_edit(&mut self, k: VIRTUAL_KEY, ctrl: bool, shift: bool) -> bool {
@@ -5653,7 +5714,7 @@ fn key_edit(&mut self, k: VIRTUAL_KEY, ctrl: bool, shift: bool) -> bool {
 
 Raccourcis de la liste.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1051
+`crates/shade-win/src/fichiers/win.rs` ligne 1056
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY, alt: bool) -> Then {
@@ -5675,7 +5736,7 @@ fn key(&mut self, k: VIRTUAL_KEY, alt: bool) -> Then {
 
 Saisie, ou accès rapide au nom tapé.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1154
+`crates/shade-win/src/fichiers/win.rs` ligne 1159
 
 ```rust
 fn letter(&mut self, c: char) {
@@ -5697,7 +5758,7 @@ fn letter(&mut self, c: char) {
 
 Copie ou déplace les éléments déposés.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1179
+`crates/shade-win/src/fichiers/win.rs` ligne 1184
 
 ```rust
 fn dropped(&mut self, v: Vec<PathBuf>) {
@@ -5719,7 +5780,7 @@ fn dropped(&mut self, v: Vec<PathBuf>) {
 
 Affiche un menu.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1328
+`crates/shade-win/src/fichiers/win.rs` ligne 1333
 
 ```rust
 fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
@@ -5733,7 +5794,7 @@ fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
 
 Menu d’un élément ou du dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1216
+`crates/shade-win/src/fichiers/win.rs` ligne 1221
 
 ```rust
 #[derive(Clone, Copy, PartialEq)]
@@ -5755,7 +5816,7 @@ enum Act {
 
 Affichage, favoris, couleurs et remplacement de l’Explorateur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1437
+`crates/shade-win/src/fichiers/win.rs` ligne 1442
 
 ```rust
 fn settings(a: &App) -> Vec<Row<Act>> {
@@ -5777,7 +5838,7 @@ fn settings(a: &App) -> Vec<Row<Act>> {
 
 Glisser, menus et fermeture, hors de l’état.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1454
+`crates/shade-win/src/fichiers/win.rs` ligne 1459
 
 ```rust
 fn then(hwnd: HWND, t: Option<Then>) {
@@ -5799,7 +5860,7 @@ fn then(hwnd: HWND, t: Option<Then>) {
 
 Redimensionnement et déplacement sans barre de titre Windows.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1479
+`crates/shade-win/src/fichiers/win.rs` ligne 1484
 
 ```rust
 fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
@@ -5821,7 +5882,7 @@ fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1512
+`crates/shade-win/src/fichiers/win.rs` ligne 1517
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -5857,7 +5918,7 @@ pub struct Band {
 
 Choisit les éléments touchés et fait défiler au bord.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 877
+`crates/shade-win/src/fichiers/win.rs` ligne 882
 
 ```rust
 fn inner(&self) -> (f32, f32) {
@@ -5870,7 +5931,7 @@ fn inner(&self) -> (f32, f32) {
 
 Change la vue du dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 908
+`crates/shade-win/src/fichiers/win.rs` ligne 913
 
 ```rust
 pub fn set_view(&mut self, v: View) {
@@ -5887,7 +5948,7 @@ pub fn set_view(&mut self, v: View) {
 
 Exécute l’action choisie.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1343
+`crates/shade-win/src/fichiers/win.rs` ligne 1348
 
 ```rust
 fn act(hwnd: HWND, x: Act) {
@@ -5909,7 +5970,7 @@ fn act(hwnd: HWND, x: Act) {
 
 Applique aussitôt un changement de couleur ou de verre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 308
+`crates/shade-win/src/fichiers/win.rs` ligne 310
 
 ```rust
 fn relook(&mut self) {
@@ -6168,7 +6229,7 @@ Lance la barre, le gardien (`--gardien`) ou la remise en état (`--rendre`).
 
 Déplacement en cours.
 
-`crates/shade-win/src/dock/app.rs` ligne 57
+`crates/shade-win/src/dock/app.rs` ligne 59
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -6184,7 +6245,7 @@ pub struct Drag {
 
 Action à faire une fois l’état libéré, et contenu des menus.
 
-`crates/shade-win/src/dock/app.rs` ligne 66
+`crates/shade-win/src/dock/app.rs` ligne 68
 
 ```rust
 pub enum Then {
@@ -6203,7 +6264,7 @@ pub enum Then {
 
 État complet de la barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 107
+`crates/shade-win/src/dock/app.rs` ligne 110
 
 ```rust
 pub struct Dock {
@@ -6225,7 +6286,7 @@ pub struct Dock {
 
 Démarre le gardien avant toute modification de Windows.
 
-`crates/shade-win/src/dock/app.rs` ligne 169
+`crates/shade-win/src/dock/app.rs` ligne 173
 
 ```rust
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -6247,11 +6308,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 Note qu’une fenêtre a changé ; la liste est relue ensuite, une seule fois.
 
-`crates/shade-win/src/dock/app.rs` ligne 228
+`crates/shade-win/src/dock/app.rs` ligne 232
 
 ```rust
 unsafe extern "system" fn event(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, _: i32, _: u32, _: u32) {
-    if object == 0 && !h.is_invalid() && !matches!(taskbar::class(h).as_str(), "ShadeDock" | "ShadeMenu" | "ShadeModule") {
+    if object == 0 && !h.is_invalid() && !matches!(taskbar::class(h).as_str(), "ShadeDock" | "ShadeMenu" | "ShadeModule" | "ShadePlan") {
         DIRTY.store(true, Ordering::Relaxed);
     }
 }
@@ -6261,7 +6322,7 @@ unsafe extern "system" fn event(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, 
 
 Ouvre le menu SHADE sur un appui seul. Les autres touches passent sans être lues ni gardées.
 
-`crates/shade-win/src/dock/app.rs` ligne 235
+`crates/shade-win/src/dock/app.rs` ligne 239
 
 ```rust
 unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -6272,10 +6333,10 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     if n == HC_ACTION as i32 && KEY.load(Ordering::Relaxed) && i.dwExtraInfo != OURS {
         let win = matches!(VIRTUAL_KEY(i.vkCode as u16), VK_LWIN | VK_RWIN);
         let press = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-        if TAP.with_borrow_mut(|t| t.key(win, press)) {
-            tap(&[(0xE8, true), (0xE8, false), (i.vkCode as u16, false)]);
-            let _ = unsafe { PostMessageW(Some(HWND(ROOT.load(Ordering::Relaxed) as *mut _)), OPEN, WPARAM(0), LPARAM(0)) };
-            return LRESULT(1);
+        let key = KEYS.iter().position(|k| k.0 as u32 == i.vkCode).filter(|_| session::alone() && TAP.with_borrow(WinTap::held));
+        let lone = TAP.with_borrow_mut(|t| t.key(win, press));
+        if let Some(n) = key {
+            if press {
 …
 ```
 
@@ -6283,7 +6344,7 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
 
 Fil réservé, pour ne jamais ralentir la frappe.
 
-`crates/shade-win/src/dock/app.rs` ligne 253
+`crates/shade-win/src/dock/app.rs` ligne 266
 
 ```rust
 fn watch_key(on: bool) {
@@ -6305,7 +6366,7 @@ fn watch_key(on: bool) {
 
 Envoie une combinaison de touches.
 
-`crates/shade-win/src/dock/app.rs` ligne 271
+`crates/shade-win/src/dock/app.rs` ligne 284
 
 ```rust
 fn tap(keys: &[(u16, bool)]) {
@@ -6327,7 +6388,7 @@ fn tap(keys: &[(u16, bool)]) {
 
 Prépare l’état et reprend les épingles de Windows au premier lancement.
 
-`crates/shade-win/src/dock/app.rs` ligne 301
+`crates/shade-win/src/dock/app.rs` ligne 314
 
 ```rust
 fn new() -> Result<Self, Box<dyn std::error::Error>> {
@@ -6349,7 +6410,7 @@ fn new() -> Result<Self, Box<dyn std::error::Error>> {
 
 Écran, fond, taille.
 
-`crates/shade-win/src/dock/app.rs` ligne 386
+`crates/shade-win/src/dock/app.rs` ligne 400
 
 ```rust
 fn place(&mut self) {
@@ -6362,8 +6423,8 @@ fn place(&mut self) {
     self.k = m.dpi;
     self.monitor = m;
     self.tries.clear();
-    watch_key(self.cfg.remplacer_barre && self.cfg.touche_windows);
-    self.notify();
+    LONE.store(self.replacing() && self.cfg.touche_windows, Ordering::Relaxed);
+    watch_key(session::alone() || self.replacing() && self.cfg.touche_windows);
 …
 ```
 
@@ -6371,12 +6432,12 @@ fn place(&mut self) {
 
 Garde la barre de Windows masquée et la place réservée. Abandonne après quatre refus.
 
-`crates/shade-win/src/dock/app.rs` ligne 407
+`crates/shade-win/src/dock/app.rs` ligne 422
 
 ```rust
 fn keep(&mut self) {
     let bars = taskbar::bars();
-    let replace = self.cfg.remplacer_barre;
+    let replace = self.replacing();
     taskbar::show(!replace);
     for m in screen::monitors() {
         let mut want = if replace { m.rect } else { taskbar::room(&m, &bars) };
@@ -6393,7 +6454,7 @@ fn keep(&mut self) {
 
 Relit les fenêtres ouvertes.
 
-`crates/shade-win/src/dock/app.rs` ligne 438
+`crates/shade-win/src/dock/app.rs` ligne 453
 
 ```rust
 fn refresh(&mut self) {
@@ -6415,7 +6476,7 @@ fn refresh(&mut self) {
 
 Relit la liste sur un fil séparé.
 
-`crates/shade-win/src/dock/app.rs` ligne 457
+`crates/shade-win/src/dock/app.rs` ligne 472
 
 ```rust
 fn refresh_apps(&mut self) {
@@ -6436,13 +6497,12 @@ fn refresh_apps(&mut self) {
 
 Traite les icônes, l’état du PC et les applications reçus.
 
-`crates/shade-win/src/dock/app.rs` ligne 471
+`crates/shade-win/src/dock/app.rs` ligne 486
 
 ```rust
 fn wake(&mut self) {
     let mut any = self.icons.receive();
-    self.notify();
-    any |= self.host.is_some();
+    any |= self.notify();
     while let Ok(s) = self.status_rx.try_recv() {
         self.status = s;
         any = true;
@@ -6451,6 +6511,7 @@ fn wake(&mut self) {
         self.apps_rx = None;
         if v != self.launcher.apps {
             self.launcher.apps = v;
+            if self.open {
 …
 ```
 
@@ -6458,7 +6519,7 @@ fn wake(&mut self) {
 
 Contrôles périodiques.
 
-`crates/shade-win/src/dock/app.rs` ligne 498
+`crates/shade-win/src/dock/app.rs` ligne 512
 
 ```rust
 fn tick(&mut self) {
@@ -6480,7 +6541,7 @@ fn tick(&mut self) {
 
 Reconnaît un jeu ou une vidéo en plein écran.
 
-`crates/shade-win/src/dock/app.rs` ligne 538
+`crates/shade-win/src/dock/app.rs` ligne 552
 
 ```rust
 fn fullscreen(&self, f: HWND) -> bool {
@@ -6490,7 +6551,7 @@ fn fullscreen(&self, f: HWND) -> bool {
         !f.is_invalid() && unsafe { GetWindowRect(f, &mut r) }.is_ok() && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
     full && !matches!(
         taskbar::class(f).as_str(),
-        "Progman" | "WorkerW" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
+        "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
     )
 }
 ```
@@ -6499,7 +6560,7 @@ fn fullscreen(&self, f: HWND) -> bool {
 
 Ouvre et ferme les aperçus, les autres icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 585
+`crates/shade-win/src/dock/app.rs` ligne 604
 
 ```rust
 fn hovering(&mut self) {
@@ -6521,7 +6582,7 @@ fn hovering(&mut self) {
 
 Survol et déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 623
+`crates/shade-win/src/dock/app.rs` ligne 642
 
 ```rust
 fn motion(&mut self, x: f32, y: f32) {
@@ -6543,7 +6604,7 @@ fn motion(&mut self, x: f32, y: f32) {
 
 Anime le survol au rythme de l’écran.
 
-`crates/shade-win/src/dock/app.rs` ligne 643
+`crates/shade-win/src/dock/app.rs` ligne 662
 
 ```rust
 fn next(&mut self) {
@@ -6559,7 +6620,7 @@ fn next(&mut self) {
 
 Début d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 652
+`crates/shade-win/src/dock/app.rs` ligne 671
 
 ```rust
 fn press(&mut self, x: f32, y: f32) {
@@ -6576,7 +6637,7 @@ fn press(&mut self, x: f32, y: f32) {
 
 Fin d’un clic ou d’un déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 662
+`crates/shade-win/src/dock/app.rs` ligne 681
 
 ```rust
 fn release(&mut self, x: f32, y: f32) -> Then {
@@ -6598,7 +6659,7 @@ fn release(&mut self, x: f32, y: f32) -> Then {
 
 Applique la règle de clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 713
+`crates/shade-win/src/dock/app.rs` ligne 735
 
 ```rust
 fn click(&mut self, i: usize, mid: i32) -> Then {
@@ -6620,7 +6681,7 @@ fn click(&mut self, i: usize, mid: i32) -> Then {
 
 Menu d’une icône.
 
-`crates/shade-win/src/dock/app.rs` ligne 736
+`crates/shade-win/src/dock/app.rs` ligne 758
 
 ```rust
 fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
@@ -6642,7 +6703,7 @@ fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
 
 Assistants choisis par l’utilisateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 762
+`crates/shade-win/src/dock/app.rs` ligne 784
 
 ```rust
 fn ai(&self) -> Vec<Row<Act>> {
@@ -6656,7 +6717,7 @@ fn ai(&self) -> Vec<Row<Act>> {
 
 Affiche ou range les modules de bureau.
 
-`crates/shade-win/src/dock/app.rs` ligne 769
+`crates/shade-win/src/dock/app.rs` ligne 791
 
 ```rust
 fn drawer(&self) -> Vec<Row<Act>> {
@@ -6672,21 +6733,21 @@ fn drawer(&self) -> Vec<Row<Act>> {
 
 Réglages de la barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 778
+`crates/shade-win/src/dock/app.rs` ligne 800
 
 ```rust
 pub fn settings(&self) -> Vec<Row<Act>> {
-    let mut v = vec![Row::new("Remplacer la barre de Windows", Act::Replace).check(self.cfg.remplacer_barre)];
-    if self.cfg.remplacer_barre {
+    let mut v = Vec::new();
+    if !session::alone() {
+        v.push(Row::new("Remplacer la barre de Windows", Act::Replace).check(self.cfg.remplacer_barre));
+        v.push(Row::new("Essayer sans l’Explorateur de Windows…", Act::Trial).icon(icons::DESKTOP));
+    }
+    if self.replacing() {
         v.push(Row::new("Touche Windows : menu SHADE", Act::WinKey).check(self.cfg.touche_windows));
     }
     if self.replacing() {
         let mut names: Vec<(String, String)> =
             self.zone.iter().filter(|z| !z.program.is_empty()).map(|z| (z.program.clone(), z.tip.lines().next().unwrap_or("").to_string())).collect();
-        names.sort();
-        names.dedup_by(|a, b| a.0 == b.0);
-        let on = self.cfg.zone.clone().unwrap_or_default();
-        let rows = names
 …
 ```
 
@@ -6694,7 +6755,7 @@ pub fn settings(&self) -> Vec<Row<Act>> {
 
 Ouvre ou ferme le menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 809
+`crates/shade-win/src/dock/app.rs` ligne 835
 
 ```rust
 fn toggle(&mut self) {
@@ -6716,7 +6777,7 @@ fn toggle(&mut self) {
 
 Épingles et réglages.
 
-`crates/shade-win/src/dock/app.rs` ligne 841
+`crates/shade-win/src/dock/app.rs` ligne 883
 
 ```rust
 fn act(&mut self, a: Act) {
@@ -6738,7 +6799,7 @@ fn act(&mut self, a: Act) {
 
 Affiche un menu Windows.
 
-`crates/shade-win/src/dock/app.rs` ligne 905
+`crates/shade-win/src/dock/app.rs` ligne 947
 
 ```rust
 fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
@@ -6754,27 +6815,29 @@ fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
 
 Lance une cible.
 
-`crates/shade-win/src/dock/app.rs` ligne 914
+`crates/shade-win/src/dock/app.rs` ligne 956
 
 ```rust
 fn launch(t: &str) {
     if t == HERE {
         return fichiers::win::open(PathBuf::new(), true);
     }
+    if let Some(id) = t.strip_prefix("shell:AppsFolder\\").filter(|_| session::alone()) {
+        return apps::start(id);
+    }
     let p = Path::new(t);
     if p.is_absolute() {
         shell::launch(HWND::default(), p, PCWSTR::null(), None, None);
     } else {
         sys::open(t);
-    }
-}
+…
 ```
 
 ### [DAP-32] Exécuter
 
 Lance une commande tapée.
 
-`crates/shade-win/src/dock/app.rs` ligne 927
+`crates/shade-win/src/dock/app.rs` ligne 972
 
 ```rust
 fn command(t: &str) {
@@ -6793,7 +6856,7 @@ fn command(t: &str) {
 
 Met une fenêtre au premier plan.
 
-`crates/shade-win/src/dock/app.rs` ligne 939
+`crates/shade-win/src/dock/app.rs` ligne 984
 
 ```rust
 fn reveal(h: isize) {
@@ -6811,7 +6874,7 @@ fn reveal(h: isize) {
 
 Verrouiller, veille, session, redémarrage, arrêt.
 
-`crates/shade-win/src/dock/app.rs` ligne 950
+`crates/shade-win/src/dock/app.rs` ligne 995
 
 ```rust
 fn power(p: Power) {
@@ -6833,7 +6896,7 @@ fn power(p: Power) {
 
 Exécute l’action choisie, hors de l’état.
 
-`crates/shade-win/src/dock/app.rs` ligne 966
+`crates/shade-win/src/dock/app.rs` ligne 1011
 
 ```rust
 fn perform(a: Act) {
@@ -6855,7 +6918,7 @@ fn perform(a: Act) {
 
 Exécute la suite d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 1007
+`crates/shade-win/src/dock/app.rs` ligne 1055
 
 ```rust
 fn then(t: Option<Then>) {
@@ -6877,7 +6940,7 @@ fn then(t: Option<Then>) {
 
 Clavier et souris du menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 1039
+`crates/shade-win/src/dock/app.rs` ligne 1087
 
 ```rust
 fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -6899,7 +6962,7 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/dock/app.rs` ligne 1175
+`crates/shade-win/src/dock/app.rs` ligne 1290
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -6921,7 +6984,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Applique aussitôt un changement de couleur ou de verre.
 
-`crates/shade-win/src/dock/app.rs` ligne 525
+`crates/shade-win/src/dock/app.rs` ligne 539
 
 ```rust
 fn relook(&mut self) {
@@ -6941,11 +7004,11 @@ fn relook(&mut self) {
 
 Indique si SHADE tient lieu de barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 550
+`crates/shade-win/src/dock/app.rs` ligne 564
 
 ```rust
 pub fn replacing(&self) -> bool {
-    self.cfg.remplacer_barre
+    self.cfg.remplacer_barre || session::alone()
 }
 ```
 
@@ -6953,10 +7016,10 @@ pub fn replacing(&self) -> bool {
 
 Lance ou arrête l’hôte et relit les icônes.
 
-`crates/shade-win/src/dock/app.rs` ligne 555
+`crates/shade-win/src/dock/app.rs` ligne 569
 
 ```rust
-fn notify(&mut self) {
+fn notify(&mut self) -> bool {
     let on = self.replacing();
     if on && self.host.is_none() {
         self.host = Zone::start(self.bar.hwnd);
@@ -6975,7 +7038,7 @@ fn notify(&mut self) {
 
 Distingue le double clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 704
+`crates/shade-win/src/dock/app.rs` ligne 726
 
 ```rust
 fn notice(&mut self, i: usize, t: Touch) {
@@ -6991,7 +7054,7 @@ fn notice(&mut self, i: usize, t: Touch) {
 
 Souris sur les aperçus, les icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 1113
+`crates/shade-win/src/dock/app.rs` ligne 1161
 
 ```rust
 fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
@@ -7009,6 +7072,91 @@ fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
 …
 ```
 
+### [DAP-44] Raccourcis
+
+Win+E, R, S, I, X, D et flèches, sans l’Explorateur.
+
+`crates/shade-win/src/dock/app.rs` ligne 1223
+
+```rust
+fn shortcut(k: VIRTUAL_KEY) {
+    match k {
+        VK_E => fichiers::win::open(PathBuf::new(), true),
+        VK_R | VK_S => {
+            with(Dock::toggle);
+        }
+        VK_I => sys::open("ms-settings:"),
+        VK_X => {
+            if let Some(a) = with(|d| d.settings()).and_then(|v| popup(v, None)) {
+                perform(a);
+            }
+        }
+…
+```
+
+### [DAP-45] Fenêtre au bord
+
+Moitié d’écran, agrandir, rétablir ou réduire.
+
+`crates/shade-win/src/dock/app.rs` ligne 1243
+
+```rust
+fn snap(k: VIRTUAL_KEY) {
+    unsafe {
+        let h = GetForegroundWindow();
+        let mut r = RECT::default();
+        let style = GetWindowLongW(h, GWL_STYLE) as u32;
+        if GetWindowRect(h, &mut r).is_err() || style & WS_THICKFRAME.0 == 0 {
+            return;
+        }
+        let full = IsZoomed(h).as_bool();
+        let to = match k {
+            VK_UP => Some(SW_MAXIMIZE),
+            VK_DOWN if full => Some(SW_RESTORE),
+…
+```
+
+### [DAP-46] Touches de son
+
+Volume et lecture, sans l’Explorateur.
+
+`crates/shade-win/src/dock/app.rs` ligne 1278
+
+```rust
+fn command_key(l: LPARAM) {
+    match l.0 >> 16 & 0xFFF {
+        8 => Volume::toggle(Source::Output),
+        9 => Volume::step(Source::Output, -0.02),
+        10 => Volume::step(Source::Output, 0.02),
+        14 | 46 | 47 => crate::bureau::sensors::toggle_play(),
+        _ => return,
+    }
+    with(Dock::volume);
+}
+```
+
+### [DAP-47] Afficher le bureau
+
+Réduit toutes les fenêtres, puis les rétablit.
+
+`crates/shade-win/src/dock/app.rs` ligne 852
+
+```rust
+fn desktop(&mut self) {
+    let h = |n: isize| HWND(n as *mut _);
+    let up: Vec<isize> = self.windows.iter().copied().filter(|n| !unsafe { IsIconic(h(*n)) }.as_bool()).collect();
+    if up.is_empty() {
+        self.laid.drain(..).rev().for_each(|n| {
+            let _ = unsafe { ShowWindowAsync(h(n), SW_SHOWNOACTIVATE) };
+        });
+    } else {
+        for n in &up {
+            let _ = unsafe { ShowWindowAsync(h(*n), SW_SHOWMINNOACTIVE) };
+        }
+        self.laid = up;
+…
+```
+
 
 ## BAR
 
@@ -7018,7 +7166,7 @@ Barre de Windows
 
 Barres de tous les écrans.
 
-`crates/shade-win/src/dock/taskbar.rs` ligne 21
+`crates/shade-win/src/dock/taskbar.rs` ligne 23
 
 ```rust
 pub fn bars() -> Vec<(HWND, RECT)> {
@@ -7040,7 +7188,7 @@ pub fn bars() -> Vec<(HWND, RECT)> {
 
 Masque la fenêtre de la barre, sans modifier de réglage de Windows.
 
-`crates/shade-win/src/dock/taskbar.rs` ligne 40
+`crates/shade-win/src/dock/taskbar.rs` ligne 42
 
 ```rust
 pub fn show(on: bool) {
@@ -7059,7 +7207,7 @@ pub fn show(on: bool) {
 
 Place laissée par la barre de Windows.
 
-`crates/shade-win/src/dock/taskbar.rs` ligne 52
+`crates/shade-win/src/dock/taskbar.rs` ligne 54
 
 ```rust
 pub fn room(m: &Monitor, bars: &[(HWND, RECT)]) -> RECT {
@@ -7081,7 +7229,7 @@ pub fn room(m: &Monitor, bars: &[(HWND, RECT)]) -> RECT {
 
 Change la zone de travail, pour cette session seulement.
 
-`crates/shade-win/src/dock/taskbar.rs` ligne 74
+`crates/shade-win/src/dock/taskbar.rs` ligne 76
 
 ```rust
 pub fn reserve(m: &Monitor, want: RECT, tell: bool) {
@@ -7098,10 +7246,13 @@ pub fn reserve(m: &Monitor, want: RECT, tell: bool) {
 
 Montre la barre de Windows et rend la place.
 
-`crates/shade-win/src/dock/taskbar.rs` ligne 101
+`crates/shade-win/src/dock/taskbar.rs` ligne 103
 
 ```rust
 pub fn give_back() {
+    if session::alone() {
+        return;
+    }
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     for _ in 0..40 {
         show(true);
@@ -7110,9 +7261,6 @@ pub fn give_back() {
         let left: Vec<_> = monitors().into_iter().map(|m| (room(&m, &b), m)).filter(|(r, m)| m.work != *r).collect();
         if !b.is_empty() && left.is_empty() && b.iter().all(|(h, _)| unsafe { IsWindowVisible(*h) }.as_bool()) {
             return;
-        }
-        left.iter().for_each(|(r, m)| reserve(m, *r, true));
-    }
 …
 ```
 
@@ -7120,10 +7268,13 @@ pub fn give_back() {
 
 Lance le gardien hors du groupe de la barre, pour qu’il lui survive.
 
-`crates/shade-win/src/host.rs` ligne 282
+`crates/shade-win/src/host.rs` ligne 313
 
 ```rust
 pub fn start_guard() -> bool {
+    if session::alone() {
+        return true;
+    }
     use std::sync::atomic::AtomicBool;
     static DONE: AtomicBool = AtomicBool::new(false);
     if DONE.load(Ordering::Relaxed) {
@@ -7132,16 +7283,14 @@ pub fn start_guard() -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
     let id = std::process::id().to_string();
     let ok = [CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW].iter().any(|f| spawn(&exe, &[GUARD, &id], f.0));
-    DONE.store(ok, Ordering::Relaxed);
-    ok
-}
+…
 ```
 
 ### [BAR-07] Gardien
 
 Attend la fin de la barre, même en cas de plantage, puis remet Windows en état.
 
-`crates/shade-win/src/host.rs` ligne 300
+`crates/shade-win/src/host.rs` ligne 334
 
 ```rust
 pub fn guard(pid: Option<u32>) {
@@ -7163,7 +7312,7 @@ pub fn guard(pid: Option<u32>) {
 
 Ajuste les fenêtres agrandies à la place disponible. Le changement de zone de travail n’est pas annoncé aux applications, car l’Explorateur l’annulerait aussitôt.
 
-`crates/shade-win/src/dock/taskbar.rs` ligne 84
+`crates/shade-win/src/dock/taskbar.rs` ligne 86
 
 ```rust
 pub fn refit(windows: &[isize], m: &Monitor, want: RECT) {
@@ -7333,7 +7482,7 @@ Applications et icônes
 
 Même liste que le menu Démarrer, Store compris.
 
-`crates/shade-win/src/dock/apps.rs` ligne 28
+`crates/shade-win/src/dock/apps.rs` ligne 31
 
 ```rust
 pub fn all() -> Result<Vec<App>> {
@@ -7355,7 +7504,7 @@ pub fn all() -> Result<Vec<App>> {
 
 Prépare le raccourci d’une application.
 
-`crates/shade-win/src/dock/apps.rs` ligne 51
+`crates/shade-win/src/dock/apps.rs` ligne 54
 
 ```rust
 pub fn pin_of(a: &App) -> Pin {
@@ -7371,7 +7520,7 @@ pub fn pin_of(a: &App) -> Pin {
 
 Reprend les raccourcis de la barre de Windows, sans les modifier.
 
-`crates/shade-win/src/dock/apps.rs` ligne 68
+`crates/shade-win/src/dock/apps.rs` ligne 95
 
 ```rust
 pub fn windows_pins() -> Vec<Pin> {
@@ -7393,7 +7542,7 @@ pub fn windows_pins() -> Vec<Pin> {
 
 Icône et nom du programme.
 
-`crates/shade-win/src/dock/apps.rs` ligne 85
+`crates/shade-win/src/dock/apps.rs` ligne 112
 
 ```rust
 pub struct Picture {
@@ -7408,7 +7557,7 @@ pub struct Picture {
 
 Charge les icônes sur un fil séparé.
 
-`crates/shade-win/src/dock/apps.rs` ligne 95
+`crates/shade-win/src/dock/apps.rs` ligne 122
 
 ```rust
 pub fn painter(h: HWND) -> (Sender<Order>, Receiver<Picture>) {
@@ -7430,7 +7579,7 @@ pub fn painter(h: HWND) -> (Sender<Order>, Receiver<Picture>) {
 
 Description lue dans le programme.
 
-`crates/shade-win/src/dock/apps.rs` ligne 113
+`crates/shade-win/src/dock/apps.rs` ligne 140
 
 ```rust
 fn described(path: &str) -> Option<String> {
@@ -7470,6 +7619,28 @@ pub fn pixels(b: HBITMAP) -> Option<Pixmap> {
                 biWidth: w,
                 biHeight: -h,
                 biPlanes: 1,
+…
+```
+
+### [APL-09] Lancement sans l’Explorateur
+
+Lance le programme lui-même, ou l’application du Store par son service d’activation.
+
+`crates/shade-win/src/dock/apps.rs` ligne 71
+
+```rust
+pub fn start(id: &str) {
+    let id = id.to_string();
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if id.contains('!') {
+            let r = CoCreateInstance::<_, IApplicationActivationManager>(&ApplicationActivationManager, None, CLSCTX_ALL)
+                .and_then(|m| m.ActivateApplication(&HSTRING::from(&id), None, AO_NONE));
+            if let Err(e) = r {
+                sys::alert(&format!("Cette application n’a pas pu démarrer sans l’Explorateur de Windows.\n\n{}", e.message()));
+            }
+            return;
+        }
 …
 ```
 
@@ -7895,7 +8066,7 @@ Application
 
 Une seule application : barre, fenêtres, menus et modules.
 
-`crates/shade-win/src/main.rs` ligne 12
+`crates/shade-win/src/main.rs` ligne 16
 
 ```rust
 #[cfg(windows)]
@@ -7903,13 +8074,13 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some(host::GUARD) => return host::guard(args.get(1).and_then(|p| p.parse().ok())),
+        Some(session::RUN) => return session::run(),
         Some("--rendre") => return dock::taskbar::give_back(),
         _ => {}
     }
+    journal();
     if let Err(e) = host::run(args) {
         shade_win::sys::alert(&format!("SHADE n’a pas pu démarrer.\n\n{e}"));
-        std::process::exit(1);
-    }
 …
 ```
 
@@ -7917,13 +8088,14 @@ fn main() {
 
 Barre et modules, chacun sur son fil.
 
-`crates/shade-win/src/host.rs` ligne 37
+`crates/shade-win/src/host.rs` ligne 38
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Part {
     Bar = 0,
     Modules = 1,
+    Desk = 2,
 }
 ```
 
@@ -7931,7 +8103,7 @@ pub enum Part {
 
 Une partie se lance ou s’arrête sans toucher aux autres.
 
-`crates/shade-win/src/host.rs` ligne 56
+`crates/shade-win/src/host.rs` ligne 62
 
 ```rust
 fn start(p: Part) {
@@ -7939,13 +8111,13 @@ fn start(p: Part) {
         return;
     }
     std::thread::spawn(move || {
-        let r = if p == Part::Bar { dock::app::run() } else { bureau::app::run() };
+        let r = match p {
+            Part::Bar => dock::app::run(),
+            Part::Modules => bureau::app::run(),
+            Part::Desk => plan::run(),
+        };
         ROOTS[p as usize].store(0, Ordering::Relaxed);
         if let Err(e) = r {
-            if p == Part::Bar {
-                dock::taskbar::give_back();
-            }
-            sys::alert(&format!("{} de SHADE n’a pas pu démarrer.\n\n{e}", if p == Part::Bar { "La barre" } else { "Le bureau" }));
 …
 ```
 
@@ -7953,7 +8125,7 @@ fn start(p: Part) {
 
 Garde le choix dans les réglages.
 
-`crates/shade-win/src/host.rs` ligne 78
+`crates/shade-win/src/host.rs` ligne 89
 
 ```rust
 pub fn enable(p: Part, on: bool) {
@@ -7969,7 +8141,7 @@ pub fn enable(p: Part, on: bool) {
 
 Dossier reçu au lancement.
 
-`crates/shade-win/src/host.rs` ligne 106
+`crates/shade-win/src/host.rs` ligne 117
 
 ```rust
 fn target(args: &[String]) -> Option<PathBuf> {
@@ -7985,21 +8157,21 @@ fn target(args: &[String]) -> Option<PathBuf> {
 
 Un second lancement passe sa demande à l’application déjà ouverte. Avec un dossier et sans SHADE ouvert, seule la fenêtre s’ouvre.
 
-`crates/shade-win/src/host.rs` ligne 115
+`crates/shade-win/src/host.rs` ligne 126
 
 ```rust
 pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    let path = target(&args);
+    let desk = args.first().is_some_and(|a| a == session::DESK);
+    if desk {
+        session::enter();
+    }
+    let path = target(&args).filter(|_| !desk);
     if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
         match &path {
             Some(p) => send(h, OPEN, &p.to_string_lossy()),
             None => send(h, RESIDENT, ""),
         }
-        return Ok(());
-    }
-    sys::dark_menus();
-    let hwnd = unsafe {
 …
 ```
 
@@ -8007,7 +8179,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
 
 Lit les réglages, puis lance les parties choisies.
 
-`crates/shade-win/src/host.rs` ligne 154
+`crates/shade-win/src/host.rs` ligne 181
 
 ```rust
 fn resident() -> Result<(), Box<dyn std::error::Error>> {
@@ -8029,7 +8201,7 @@ fn resident() -> Result<(), Box<dyn std::error::Error>> {
 
 Remplace les réglages laissés par les anciens programmes séparés.
 
-`crates/shade-win/src/host.rs` ligne 178
+`crates/shade-win/src/host.rs` ligne 205
 
 ```rust
 fn adopt() {
@@ -8047,7 +8219,7 @@ fn adopt() {
 
 Icône près de l’horloge de Windows.
 
-`crates/shade-win/src/host.rs` ligne 189
+`crates/shade-win/src/host.rs` ligne 216
 
 ```rust
 fn tray(h: HWND, on: bool) {
@@ -8069,7 +8241,7 @@ fn tray(h: HWND, on: bool) {
 
 Parties, apparence et démarrage.
 
-`crates/shade-win/src/host.rs` ligne 219
+`crates/shade-win/src/host.rs` ligne 250
 
 ```rust
 fn open_menu() {
@@ -8077,12 +8249,12 @@ fn open_menu() {
     let rows = vec![
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
         Row::Line,
-        Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)),
+        Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)).when(!session::alone()),
         Row::new("Modules de bureau", Act::Part(Part::Modules)).check(running(Part::Modules)),
         look::rows(&c.verre, Act::Look),
         Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
         Row::Line,
-        Row::new("Quitter SHADE", Act::Quit).icon(icons::POWER),
+        Row::new(quit_name(), Act::Quit).icon(icons::POWER),
     ];
 …
 ```
@@ -8091,7 +8263,7 @@ fn open_menu() {
 
 Messages de l’hôte.
 
-`crates/shade-win/src/host.rs` ligne 242
+`crates/shade-win/src/host.rs` ligne 273
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -8103,10 +8275,29 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             _ => {}
         },
         ENDED => {
-            if !running(Part::Bar) && !running(Part::Modules) && fichiers::win::count() == 0 {
+            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 {
                 unsafe { PostQuitMessage(0) };
             }
 …
+```
+
+### [HOT-12] Journal des plantages
+
+Écrit la ligne en cause dans `plantage.txt`, sur ce PC seulement.
+
+`crates/shade-win/src/main.rs` ligne 33
+
+```rust
+#[cfg(windows)]
+fn journal() {
+    std::panic::set_hook(Box::new(|i| {
+        let Some(p) = shade_win::sys::config_path().map(|p| p.with_file_name("plantage.txt")) else { return };
+        let old = std::fs::read_to_string(&p).unwrap_or_default();
+        let kept: String = old.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().map(|l| format!("{l}\n")).collect();
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = std::fs::write(p, format!("{kept}{at} {} : {i}\n", env!("CARGO_PKG_VERSION")));
+    }));
+}
 ```
 
 
@@ -9056,5 +9247,480 @@ fn live_pictures(&mut self) {
         unsafe {
             let Ok(t) = DwmRegisterThumbnail(self.view.hwnd, h) else { continue };
             self.previews.live.push(t);
+…
+```
+
+
+## SES
+
+Session sans l’Explorateur
+
+### [SES-01] Mode
+
+Indique que SHADE tient lieu de bureau et masque les fenêtres réduites.
+
+`crates/shade-win/src/session.rs` ligne 25
+
+```rust
+pub fn alone() -> bool {
+    ALONE.load(Ordering::Relaxed)
+}
+```
+
+### [SES-02] Prêt et départ
+
+Signale que le bureau est prêt ; si le gardien manque, SHADE relance lui-même l’Explorateur.
+
+`crates/shade-win/src/session.rs` ligne 41
+
+```rust
+pub fn ready() {
+    if let Ok(n) = std::env::var(READY)
+        && let Ok(e) = unsafe { OpenEventW(EVENT_MODIFY_STATE, false, &HSTRING::from(n)) }
+    {
+        let _ = unsafe { SetEvent(e) };
+        let _ = unsafe { CloseHandle(e) };
+    }
+}
+```
+
+### [SES-03] Bureau tenu par
+
+Programme qui tient le bureau de Windows.
+
+`crates/shade-win/src/session.rs` ligne 72
+
+```rust
+fn holder() -> Option<(HWND, u32, String)> {
+    unsafe {
+        let h = GetShellWindow();
+        if h.is_invalid() {
+            return None;
+        }
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let n = tasks::program(h).rsplit('\\').next().unwrap_or("").to_lowercase();
+        Some((h, pid, n))
+    }
+}
+```
+
+### [SES-04] Fermeture de l’Explorateur
+
+Lui demande de se fermer, comme sa propre commande « Quitter ». Rien n’est forcé.
+
+`crates/shade-win/src/session.rs` ligne 101
+
+```rust
+fn close_explorer() -> bool {
+    let Some((h, ..)) = taskbar::bars().into_iter().find(|b| taskbar::class(b.0) == "Shell_TrayWnd") else { return !held_by("explorer.exe") };
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return false };
+        let _ = PostMessageW(Some(h), WM_USER + 436, WPARAM(0), LPARAM(0));
+        let r = WaitForSingleObject(p, 20_000) == WAIT_OBJECT_0;
+        let _ = CloseHandle(p);
+        r && until(3000, || !held_by("explorer.exe"))
+    }
+}
+```
+
+### [SES-05] Service des applications du Store
+
+Lance le composant de Windows nécessaire aux Paramètres et aux applications du Store.
+
+`crates/shade-win/src/session.rs` ligne 115
+
+```rust
+fn start_runtime() {
+    let p = windir().join("System32\\ShellAppRuntime.exe");
+    if holder().is_some() || !p.is_file() || Command::new(p).spawn().is_err() {
+        return;
+    }
+    until(5000, || held_by("shellappruntime.exe"));
+    hide_runtime();
+}
+```
+
+### [SES-06] Retour
+
+Relance l’Explorateur et vérifie qu’il a repris sa place, trois essais au plus.
+
+`crates/shade-win/src/session.rs` ligne 149
+
+```rust
+pub fn back() -> bool {
+    for _ in 0..3 {
+        if held_by("explorer.exe") {
+            return true;
+        }
+        end_runtime();
+        let _ = Command::new(windir().join("explorer.exe")).spawn();
+        if until(15_000, || held_by("explorer.exe") && !taskbar::bars().is_empty()) {
+            return true;
+        }
+    }
+    false
+…
+```
+
+### [SES-07] Gardien de session
+
+Relance SHADE après un plantage. Après trois plantages en une minute, rend la place à l’Explorateur.
+
+`crates/shade-win/src/session.rs` ligne 169
+
+```rust
+pub fn run() {
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let Ok(_) = CreateMutexW(None, false, w!("BlackLabShadeSession")) else { return };
+        if windows::Win32::Foundation::GetLastError() == windows::Win32::Foundation::ERROR_ALREADY_EXISTS {
+            return;
+        }
+        let _ = RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, b'E' as u32);
+        if let Ok(h) = FindWindowW(w!("ShadeHote"), None) {
+            let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+            until(12_000, || FindWindowW(w!("ShadeHote"), None).is_err());
+        }
+…
+```
+
+### [SES-08] Surveillance
+
+Attend la fin de SHADE, un démarrage trop long ou Ctrl+Alt+Maj+E.
+
+`crates/shade-win/src/session.rs` ligne 214
+
+```rust
+fn watch(exe: &std::path::Path) -> Option<i32> {
+    let me = std::process::id();
+    let name = format!("Local\\ShadePret-{me}-{}", Instant::now().elapsed().as_nanos() ^ rand());
+    let event = unsafe { CreateEventW(None, true, false, &HSTRING::from(&name)) }.ok()?;
+    let child = Command::new(exe).arg(DESK).env(READY, &name).env(KEEPER, me.to_string()).spawn();
+    let r = child.map(|mut c| wait(&mut c, event)).unwrap_or(Some(1));
+    let _ = unsafe { CloseHandle(event) };
+    r
+}
+```
+
+### [SES-09] Proposition
+
+Explique l’essai et demande l’accord.
+
+`crates/shade-win/src/session.rs` ligne 256
+
+```rust
+pub fn propose() {
+    let t = "SHADE va fermer l’Explorateur de Windows et prendre toute sa place, jusqu’au prochain redémarrage.\n\n\
+        Rien n’est modifié dans Windows. Enregistrez votre travail : les fenêtres de dossiers de Windows seront fermées, vos applications restent ouvertes.\n\n\
+        Pour revenir :\n\
+        •  menu de la barre, « Revenir à l’Explorateur de Windows » ;\n\
+        •  en cas de blocage, Ctrl+Alt+Maj+E ;\n\
+        •  en dernier recours, redémarrer le PC.\n\nCommencer l’essai ?";
+    let r = unsafe { MessageBoxW(None, &HSTRING::from(t), w!("SHADE sans l’Explorateur"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST) };
+    if r == IDYES
+        && let Ok(e) = std::env::current_exe()
+    {
+        let _ = Command::new(e).arg(RUN).spawn();
+…
+```
+
+
+## PLN
+
+Bureau (shade-core)
+
+### [PLN-01] Réglages
+
+Places des icônes, dans `bureau.json`.
+
+`crates/shade-core/src/desk.rs` ligne 8
+
+```rust
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DeskConfig {
+    pub places: BTreeMap<String, (u16, u16)>,
+}
+```
+
+### [PLN-02] Placement
+
+Remet chaque icône à sa place, et les nouvelles à la première place libre.
+
+`crates/shade-core/src/desk.rs` ligne 25
+
+```rust
+pub fn place(names: &[String], saved: &BTreeMap<String, (u16, u16)>, cols: u16, rows: u16) -> Vec<(u16, u16)> {
+    let (cols, rows) = (cols.max(1), rows.max(1));
+    let mut used = HashSet::new();
+    let mut v: Vec<Option<(u16, u16)>> = names.iter().map(|n| saved.get(n).copied().filter(|p| p.0 < cols && p.1 < rows && used.insert(*p))).collect();
+    let mut free = (0..u16::MAX).flat_map(|c| (0..rows).map(move |r| (c, r)));
+    for p in v.iter_mut().filter(|p| p.is_none()) {
+        *p = free.by_ref().find(|s| !used.contains(s));
+    }
+    v.into_iter().flatten().collect()
+}
+```
+
+### [PLN-03] Plantages
+
+Trois plantages en une minute arrêtent la session.
+
+`crates/shade-core/src/desk.rs` ligne 37
+
+```rust
+#[derive(Debug, Default)]
+pub struct Falls(Vec<u64>);
+```
+
+
+## PLA
+
+Bureau
+
+### [PLA-01] Icône
+
+Élément du bureau.
+
+`crates/shade-win/src/plan/mod.rs` ligne 34
+
+```rust
+#[derive(Debug, Clone, PartialEq)]
+struct Item {
+    name: String,
+    path: PathBuf,
+    dir: bool,
+}
+```
+
+### [PLA-02] État
+
+Écrans, icônes et sélection.
+
+`crates/shade-win/src/plan/mod.rs` ligne 48
+
+```rust
+struct Plan {
+    screens: Vec<Screen>,
+    wall: Wallpaper,
+    items: Vec<Item>,
+    spots: Vec<(u16, u16)>,
+    cfg: DeskConfig,
+    path: Option<PathBuf>,
+    icons: Icons,
+    brush: Brush,
+    accent: Color,
+    picked: HashSet<PathBuf>,
+    over: Option<usize>,
+…
+```
+
+### [PLA-03] Icônes de Windows
+
+Affiche Ce PC et la Corbeille selon le choix fait dans Windows.
+
+`crates/shade-win/src/plan/mod.rs` ligne 78
+
+```rust
+fn special(id: &str, default: bool) -> bool {
+    let (mut v, mut n) = (0u32, 4u32);
+    let k = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel");
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, k, &HSTRING::from(&id[2..]), RRF_RT_REG_DWORD, None, Some((&raw mut v).cast()), Some(&mut n)) };
+    if r.is_ok() { v == 0 } else { default }
+}
+```
+
+### [PLA-04] Démarrage
+
+Une fenêtre par écran, toujours derrière les autres.
+
+`crates/shade-win/src/plan/mod.rs` ligne 109
+
+```rust
+pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    unsafe {
+        OleInitialize(None)?;
+        let class = WNDCLASSW {
+            style: CS_DBLCLKS,
+            lpfnWndProc: Some(proc),
+            hInstance: GetModuleHandleW(None)?.into(),
+            lpszClassName: CLASS,
+            hCursor: LoadCursorW(None, IDC_ARROW)?,
+            ..Default::default()
+        };
+        RegisterClassW(&class);
+…
+```
+
+### [PLA-05] Relecture
+
+Relit les deux dossiers du bureau.
+
+`crates/shade-win/src/plan/mod.rs` ligne 191
+
+```rust
+fn reload(&mut self) {
+    let v = list();
+    if v != self.items || self.spots.is_empty() {
+        self.items = v;
+        self.arrange();
+    }
+}
+```
+
+### [PLA-06] Affichage
+
+Le fond n’est gardé en mémoire que cinq secondes.
+
+`crates/shade-win/src/plan/mod.rs` ligne 229
+
+```rust
+fn paint(&mut self, h: HWND) {
+    let all: Vec<Monitor> = self.screens.iter().map(|s| s.monitor.clone()).collect();
+    let Some(n) = self.screens.iter().position(|s| s.hwnd == h) else { return };
+    let (w, hh) = all[n].size();
+    self.used = Instant::now();
+    let base = self.screens[n].base.take().unwrap_or_else(|| screen::picture_of(&all[n], &all));
+    let mut f = Frame::new(w, hh);
+    if base.len() == f.px.len() {
+        f.px.copy_from_slice(&base);
+    }
+    self.screens[n].base = Some(base);
+    if n == 0 {
+…
+```
+
+### [PLA-07] Dessin
+
+Icônes et noms.
+
+`crates/shade-win/src/plan/mod.rs` ligne 263
+
+```rust
+fn draw(&mut self, f: &mut Frame) {
+    let k = self.k();
+    let (white, shade) = (Color::WHITE, Color { r: 0, g: 0, b: 0, a: 0.55 });
+    for i in 0..self.items.len() {
+        let c = self.cell(i).inset(3.0 * k);
+        let it = self.items[i].clone();
+        let on = self.picked.contains(&it.path);
+        if on || self.over == Some(i) {
+            f.round(&mut self.brush, c, 10.0 * k, if on { self.accent.alpha(0.34) } else { white.alpha(0.1) });
+        }
+        let s = (48.0 * k).round();
+        let (x, y) = (c.x + (c.w - s) / 2.0, c.y + 6.0 * k);
+…
+```
+
+### [PLA-08] Déplacement
+
+Garde la nouvelle place d’une icône.
+
+`crates/shade-win/src/plan/mod.rs` ligne 303
+
+```rust
+fn moved(&mut self, x: f32, y: f32, v: &[PathBuf]) {
+    let (cols, rows, w, h) = self.grid();
+    let base = ((x / w) as u16, (y / h) as u16);
+    for (n, p) in v.iter().enumerate() {
+        let to = (base.0 + (base.1 + n as u16) / rows.max(1), (base.1 + n as u16) % rows.max(1));
+        if to.0 < cols {
+            self.cfg.places.retain(|_, q| *q != to);
+            self.cfg.places.insert(p.to_string_lossy().into_owned(), to);
+        }
+    }
+    self.save();
+    self.arrange();
+…
+```
+
+### [PLA-09] Ouvrir
+
+Ouvre les éléments choisis.
+
+`crates/shade-win/src/plan/mod.rs` ligne 343
+
+```rust
+fn open(h: HWND, v: Vec<Item>) {
+    for i in v.into_iter().take(20) {
+        let p = i.path.to_string_lossy();
+        if p == PC {
+            fichiers::win::open(PathBuf::new(), false);
+        } else if p == BIN {
+            act(h, Act::Empty);
+        } else if i.dir {
+            fichiers::win::open(i.path.clone(), false);
+        } else {
+            match shell::target(&i.path).filter(|t| t.is_dir()) {
+                Some(t) => fichiers::win::open(t, false),
+…
+```
+
+### [PLA-10] Menu
+
+Menu d’une icône ou du bureau.
+
+`crates/shade-win/src/plan/mod.rs` ligne 386
+
+```rust
+fn context(h: HWND) {
+    let v = picked();
+    let real = v.iter().all(|i| !virtual_(&i.path));
+    let rows = if v.is_empty() {
+        vec![
+            Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
+            Row::new("Ranger les icônes", Act::Tidy).icon(icons::GRID),
+            Row::Line,
+            Row::new("Nouveau dossier", Act::Folder).icon(icons::FOLDER_NEW),
+            Row::new("Coller\tCtrl+V", Act::Paste).icon(icons::PASTE).when(ops::can_paste()),
+            Row::Line,
+            look::rows(&look::config().verre, Act::Look),
+…
+```
+
+### [PLA-11] Actions
+
+Exécute l’action choisie.
+
+`crates/shade-win/src/plan/mod.rs` ligne 432
+
+```rust
+fn act(h: HWND, a: Act) {
+    let v = with(|p| p.chosen()).unwrap_or_default();
+    let first = v.first().cloned();
+    match a {
+        Act::Open => open(h, picked()),
+        Act::With => first.iter().for_each(|p| shell::launch(h, p, w!("openas"), None, None)),
+        Act::Cut | Act::Copy if !v.is_empty() => {
+            let _ = ops::copy(h, &v, matches!(a, Act::Cut));
+        }
+        Act::Paste => ops::paste(h, &folder()),
+        Act::Rename => {
+            if let Some(p) = first
+…
+```
+
+### [PLA-12] Messages
+
+Souris, clavier, écrans et fichiers déposés.
+
+`crates/shade-win/src/plan/mod.rs` ligne 518
+
+```rust
+unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let (x, y) = (l.0 as i16 as f32, (l.0 >> 16) as i16 as f32);
+    let root = with(|p| p.screens[0].hwnd == h).unwrap_or(false);
+    match m {
+        WM_WINDOWPOSCHANGING => {
+            let p = unsafe { &mut *(l.0 as *mut WINDOWPOS) };
+            p.hwndInsertAfter = HWND_BOTTOM;
+            p.flags &= !SWP_NOZORDER;
+        }
+        WM_ERASEBKGND => return LRESULT(1),
+        WM_PAINT => {
+            if with(|p| p.paint(h)).is_none() {
 …
 ```

@@ -20,7 +20,7 @@ use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor, Wallpaper};
 use shade_win::{bus, image, prompt, shell, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::DwmFlush;
+use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmFlush, DwmGetWindowAttribute};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Power::SetSuspendState;
@@ -39,18 +39,20 @@ use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::Tasks;
 use super::tray::{self, Zone};
-use crate::{fichiers, host};
+use crate::{fichiers, host, session};
 use shade_win::panel::Panel;
 
 pub const WAKE: u32 = WM_APP + 1;
 const NEXT: u32 = WM_APP + 2;
 const OPEN: u32 = WM_APP + 3;
+const KEYS: [VIRTUAL_KEY; 10] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S];
 pub const HERE: &str = "shade:fichiers";
 const TICK: usize = 1;
 const OURS: usize = 0x5AADE;
 const CLASS: PCWSTR = w!("ShadeDock");
 
 static DIRTY: AtomicBool = AtomicBool::new(true);
+static LONE: AtomicBool = AtomicBool::new(false);
 static KEY: AtomicBool = AtomicBool::new(false);
 static ROOT: AtomicIsize = AtomicIsize::new(0);
 
@@ -87,6 +89,7 @@ pub enum Act {
     Modules,
     Replace,
     WinKey,
+    Trial,
     Zone(String),
     Size(f32),
     Autostart,
@@ -156,6 +159,7 @@ pub struct Dock {
     closed: Instant,
     pressed: Option<Spot>,
     windows: Vec<isize>,
+    laid: Vec<isize>,
 }
 
 thread_local! {
@@ -227,7 +231,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 // [DAP-06]
 unsafe extern "system" fn event(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, _: i32, _: u32, _: u32) {
-    if object == 0 && !h.is_invalid() && !matches!(taskbar::class(h).as_str(), "ShadeDock" | "ShadeMenu" | "ShadeModule") {
+    if object == 0 && !h.is_invalid() && !matches!(taskbar::class(h).as_str(), "ShadeDock" | "ShadeMenu" | "ShadeModule" | "ShadePlan") {
         DIRTY.store(true, Ordering::Relaxed);
     }
 }
@@ -241,7 +245,16 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     if n == HC_ACTION as i32 && KEY.load(Ordering::Relaxed) && i.dwExtraInfo != OURS {
         let win = matches!(VIRTUAL_KEY(i.vkCode as u16), VK_LWIN | VK_RWIN);
         let press = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-        if TAP.with_borrow_mut(|t| t.key(win, press)) {
+        let key = KEYS.iter().position(|k| k.0 as u32 == i.vkCode).filter(|_| session::alone() && TAP.with_borrow(WinTap::held));
+        let lone = TAP.with_borrow_mut(|t| t.key(win, press));
+        if let Some(n) = key {
+            if press {
+                tap(&[(0xE8, true), (0xE8, false)]);
+                bus::post(ROOT.load(Ordering::Relaxed), WM_HOTKEY, n + 1, 0);
+            }
+            return LRESULT(1);
+        }
+        if lone && LONE.load(Ordering::Relaxed) {
             tap(&[(0xE8, true), (0xE8, false), (i.vkCode as u16, false)]);
             let _ = unsafe { PostMessageW(Some(HWND(ROOT.load(Ordering::Relaxed) as *mut _)), OPEN, WPARAM(0), LPARAM(0)) };
             return LRESULT(1);
@@ -365,6 +378,7 @@ impl Dock {
             closed: Instant::now(),
             pressed: None,
             windows: Vec::new(),
+            laid: Vec::new(),
             cfg,
         };
         for p in d.cfg.epingles.iter_mut().flatten().filter(|p| p.cible.ends_with("shade-fichiers.exe")) {
@@ -394,7 +408,8 @@ impl Dock {
         self.k = m.dpi;
         self.monitor = m;
         self.tries.clear();
-        watch_key(self.cfg.remplacer_barre && self.cfg.touche_windows);
+        LONE.store(self.replacing() && self.cfg.touche_windows, Ordering::Relaxed);
+        watch_key(session::alone() || self.replacing() && self.cfg.touche_windows);
         self.notify();
         self.keep();
         self.refresh();
@@ -407,7 +422,7 @@ impl Dock {
     // [DAP-12]
     fn keep(&mut self) {
         let bars = taskbar::bars();
-        let replace = self.cfg.remplacer_barre;
+        let replace = self.replacing();
         taskbar::show(!replace);
         for m in screen::monitors() {
             let mut want = if replace { m.rect } else { taskbar::room(&m, &bars) };
@@ -471,8 +486,7 @@ impl Dock {
     // [DAP-15]
     fn wake(&mut self) {
         let mut any = self.icons.receive();
-        self.notify();
-        any |= self.host.is_some();
+        any |= self.notify();
         while let Ok(s) = self.status_rx.try_recv() {
             self.status = s;
             any = true;
@@ -543,17 +557,17 @@ impl Dock {
             !f.is_invalid() && unsafe { GetWindowRect(f, &mut r) }.is_ok() && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
         full && !matches!(
             taskbar::class(f).as_str(),
-            "Progman" | "WorkerW" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
+            "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
         )
     }
 
     // [DAP-40]
     pub fn replacing(&self) -> bool {
-        self.cfg.remplacer_barre
+        self.cfg.remplacer_barre || session::alone()
     }
 
     // [DAP-41]
-    fn notify(&mut self) {
+    fn notify(&mut self) -> bool {
         let on = self.replacing();
         if on && self.host.is_none() {
             self.host = Zone::start(self.bar.hwnd);
@@ -567,19 +581,24 @@ impl Dock {
         }
         let size = (18.0 * self.k).round() as u32;
         let (v, b) = tray::read(|t| (t.icons.clone(), t.bubbles.drain(..).next_back())).unwrap_or_default();
-        self.zone = v
+        let zone: Vec<Icon> = v
             .into_iter()
             .map(|mut i| {
                 i.picture = i.picture.and_then(|p| image::fit(p, size, size, false));
                 i
             })
             .collect();
+        let new = zone != self.zone;
+        self.zone = zone;
         if let Some(b) = b {
             tray::answer(b.hwnd, b.uid, 0x402);
             self.bubble = Some((b, Instant::now()));
             self.paint_bubble();
         }
-        self.paint_rest();
+        if new {
+            self.paint_rest();
+        }
+        new
     }
 
     // [DAP-18]
@@ -695,6 +714,9 @@ impl Dock {
                 self.volume();
                 Then::Nothing
             }
+            Some(Spot::Net) if session::alone() => Then::Launch("ms-settings:network".into()),
+            Some(Spot::Battery) if session::alone() => Then::Launch("ms-settings:powersleep".into()),
+            Some(Spot::Clock) if session::alone() => Then::Launch("ms-settings:dateandtime".into()),
             Some(Spot::Net | Spot::Battery) => Then::Keys(VK_A),
             Some(Spot::Clock) => Then::Keys(VK_N),
             None => Then::Nothing,
@@ -777,8 +799,12 @@ impl Dock {
 
     // [DAP-27]
     pub fn settings(&self) -> Vec<Row<Act>> {
-        let mut v = vec![Row::new("Remplacer la barre de Windows", Act::Replace).check(self.cfg.remplacer_barre)];
-        if self.cfg.remplacer_barre {
+        let mut v = Vec::new();
+        if !session::alone() {
+            v.push(Row::new("Remplacer la barre de Windows", Act::Replace).check(self.cfg.remplacer_barre));
+            v.push(Row::new("Essayer sans l’Explorateur de Windows…", Act::Trial).icon(icons::DESKTOP));
+        }
+        if self.replacing() {
             v.push(Row::new("Touche Windows : menu SHADE", Act::WinKey).check(self.cfg.touche_windows));
         }
         if self.replacing() {
@@ -801,7 +827,7 @@ impl Dock {
             Row::new("Gestionnaire des tâches", Act::Launch("taskmgr.exe".into())).icon(icons::MONITOR),
             Row::new("Paramètres de Windows", Act::Launch("ms-settings:".into())).icon(icons::SETTINGS),
             Row::Line,
-            Row::new("Quitter SHADE", Act::Quit).icon(icons::POWER),
+            Row::new(host::quit_name(), Act::Quit).icon(icons::POWER),
         ]);
         v
     }
@@ -821,6 +847,22 @@ impl Dock {
         self.paint_tip();
         tap(&[(0xE8, true), (0xE8, false)]);
         let _ = unsafe { SetForegroundWindow(self.start.hwnd) };
+    }
+
+    // [DAP-47]
+    fn desktop(&mut self) {
+        let h = |n: isize| HWND(n as *mut _);
+        let up: Vec<isize> = self.windows.iter().copied().filter(|n| !unsafe { IsIconic(h(*n)) }.as_bool()).collect();
+        if up.is_empty() {
+            self.laid.drain(..).rev().for_each(|n| {
+                let _ = unsafe { ShowWindowAsync(h(n), SW_SHOWNOACTIVATE) };
+            });
+        } else {
+            for n in &up {
+                let _ = unsafe { ShowWindowAsync(h(*n), SW_SHOWMINNOACTIVE) };
+            }
+            self.laid = up;
+        }
     }
 
     fn close_start(&mut self) {
@@ -916,6 +958,9 @@ fn launch(t: &str) {
     if t == HERE {
         return fichiers::win::open(PathBuf::new(), true);
     }
+    if let Some(id) = t.strip_prefix("shell:AppsFolder\\").filter(|_| session::alone()) {
+        return apps::start(id);
+    }
     let p = Path::new(t);
     if p.is_absolute() {
         shell::launch(HWND::default(), p, PCWSTR::null(), None, None);
@@ -994,6 +1039,9 @@ fn perform(a: Act) {
         Act::Autostart => sys::set_autostart("SHADE", !sys::autostart("SHADE")),
         Act::Look(l) => look::apply(l),
         Act::Power(p) => power(p),
+        Act::Trial => {
+            std::thread::spawn(session::propose);
+        }
         Act::Quit => host::quit(),
         Act::Pin(i) if i > usize::MAX / 2 => {
             with(|d| d.pin_found(usize::MAX - i));
@@ -1172,6 +1220,73 @@ fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
     Some(LRESULT(0))
 }
 
+// [DAP-44]
+fn shortcut(k: VIRTUAL_KEY) {
+    match k {
+        VK_E => fichiers::win::open(PathBuf::new(), true),
+        VK_R | VK_S => {
+            with(Dock::toggle);
+        }
+        VK_I => sys::open("ms-settings:"),
+        VK_X => {
+            if let Some(a) = with(|d| d.settings()).and_then(|v| popup(v, None)) {
+                perform(a);
+            }
+        }
+        VK_D => {
+            with(Dock::desktop);
+        }
+        k => snap(k),
+    }
+}
+
+// [DAP-45]
+fn snap(k: VIRTUAL_KEY) {
+    unsafe {
+        let h = GetForegroundWindow();
+        let mut r = RECT::default();
+        let style = GetWindowLongW(h, GWL_STYLE) as u32;
+        if GetWindowRect(h, &mut r).is_err() || style & WS_THICKFRAME.0 == 0 {
+            return;
+        }
+        let full = IsZoomed(h).as_bool();
+        let to = match k {
+            VK_UP => Some(SW_MAXIMIZE),
+            VK_DOWN if full => Some(SW_RESTORE),
+            VK_DOWN => Some(SW_MINIMIZE),
+            _ => None,
+        };
+        if let Some(s) = to {
+            let _ = ShowWindowAsync(h, s);
+            return;
+        }
+        if full {
+            let _ = ShowWindow(h, SW_RESTORE);
+            let _ = GetWindowRect(h, &mut r);
+        }
+        let c = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        let Some(w) = screen::monitors().into_iter().find(|m| m.contains(c.0, c.1)).map(|m| m.work) else { return };
+        let mut f = r;
+        let _ = DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut f).cast(), size_of::<RECT>() as u32);
+        let (a, b, e) = (f.left - r.left, r.right - f.right, r.bottom - f.bottom);
+        let half = (w.right - w.left) / 2;
+        let x = if k == VK_LEFT { w.left } else { w.left + half };
+        let _ = SetWindowPos(h, None, x - a, w.top, half + a + b, w.bottom - w.top + e, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+}
+
+// [DAP-46]
+fn command_key(l: LPARAM) {
+    match l.0 >> 16 & 0xFFF {
+        8 => Volume::toggle(Source::Output),
+        9 => Volume::step(Source::Output, -0.02),
+        10 => Volume::step(Source::Output, 0.02),
+        14 | 46 | 47 => crate::bureau::sensors::toggle_play(),
+        _ => return,
+    }
+    with(Dock::volume);
+}
+
 // [DAP-38]
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if h.0 as isize != ROOT.load(Ordering::Relaxed) {
@@ -1198,6 +1313,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         NEXT => {
             let _ = unsafe { DwmFlush() };
             with(Dock::next);
+        }
+        WM_HOTKEY => {
+            if let Some(k) = KEYS.get(w.0.wrapping_sub(1)) {
+                shortcut(*k);
+            }
         }
         OPEN => {
             with(Dock::toggle);
@@ -1268,6 +1388,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         WM_ENDSESSION if w.0 != 0 => taskbar::give_back(),
         WM_CLOSE => unsafe { PostQuitMessage(0) },
         _ if m == *HOOK.get_or_init(|| unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) }) => {
+            if w.0 == 12 && session::alone() {
+                command_key(l);
+            }
             if w.0 as u32 == HSHELL_REDRAW | HSHELL_HIGHBIT {
                 with(|d| {
                     if d.front != l.0 && d.flash.insert(l.0) {

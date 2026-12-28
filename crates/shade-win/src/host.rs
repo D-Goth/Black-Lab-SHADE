@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, dock, fichiers};
+use super::{bureau, dock, fichiers, plan, session};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -32,13 +32,15 @@ const RESIDENT: usize = 10;
 const OPEN: usize = 11;
 
 static HOST: AtomicIsize = AtomicIsize::new(0);
-static ROOTS: [AtomicIsize; 2] = [AtomicIsize::new(0), AtomicIsize::new(0)];
+static ROOTS: [AtomicIsize; 3] = [const { AtomicIsize::new(0) }; 3];
+const PARTS: [Part; 3] = [Part::Desk, Part::Bar, Part::Modules];
 
 // [HOT-02]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Part {
     Bar = 0,
     Modules = 1,
+    Desk = 2,
 }
 
 pub fn running(p: Part) -> bool {
@@ -46,7 +48,11 @@ pub fn running(p: Part) -> bool {
 }
 
 pub fn wanted(c: &Config, p: Part) -> bool {
-    if p == Part::Bar { c.barre_active } else { c.modules_actifs }
+    match p {
+        Part::Bar => c.barre_active || session::alone(),
+        Part::Modules => c.modules_actifs,
+        Part::Desk => session::alone(),
+    }
 }
 
 pub fn root(p: Part, h: HWND) {
@@ -59,13 +65,18 @@ fn start(p: Part) {
         return;
     }
     std::thread::spawn(move || {
-        let r = if p == Part::Bar { dock::app::run() } else { bureau::app::run() };
+        let r = match p {
+            Part::Bar => dock::app::run(),
+            Part::Modules => bureau::app::run(),
+            Part::Desk => plan::run(),
+        };
         ROOTS[p as usize].store(0, Ordering::Relaxed);
         if let Err(e) = r {
             if p == Part::Bar {
                 dock::taskbar::give_back();
             }
-            sys::alert(&format!("{} de SHADE n’a pas pu démarrer.\n\n{e}", if p == Part::Bar { "La barre" } else { "Le bureau" }));
+            let n = ["La barre", "Les modules", "Le bureau"][p as usize];
+            sys::alert(&format!("SHADE : {n}, démarrage impossible.\n\n{e}"));
         }
         bus::post(HOST.load(Ordering::Relaxed), ENDED, 0, 0);
     });
@@ -115,7 +126,11 @@ fn target(args: &[String]) -> Option<PathBuf> {
 // [HOT-06]
 pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    let path = target(&args);
+    let desk = args.first().is_some_and(|a| a == session::DESK);
+    if desk {
+        session::enter();
+    }
+    let path = target(&args).filter(|_| !desk);
     if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
         match &path {
             Some(p) => send(h, OPEN, &p.to_string_lossy()),
@@ -137,16 +152,28 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         None => resident()?,
     }
     adopt();
+    if desk {
+        std::thread::spawn(|| {
+            let real = |p: Part| ROOTS[p as usize].load(Ordering::Relaxed) > 0;
+            while !(real(Part::Bar) && real(Part::Desk)) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            session::ready();
+        });
+    }
     let mut m = MSG::default();
     while unsafe { GetMessageW(&mut m, None, 0, 0) }.as_bool() {
         unsafe { DispatchMessageW(&m) };
     }
     tray(hwnd, false);
-    [Part::Bar, Part::Modules].into_iter().for_each(stop);
+    PARTS.into_iter().for_each(stop);
     fichiers::win::close_all();
     let end = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < end && (running(Part::Bar) || running(Part::Modules) || fichiers::win::count() > 0) {
+    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0) {
         std::thread::sleep(Duration::from_millis(20));
+    }
+    if desk {
+        session::leave();
     }
     Ok(())
 }
@@ -167,7 +194,7 @@ fn resident() -> Result<(), Box<dyn std::error::Error>> {
         c.save(&p)?;
     }
     tray(HWND(HOST.load(Ordering::Relaxed) as *mut _), true);
-    for part in [Part::Bar, Part::Modules] {
+    for part in PARTS {
         if wanted(&c, part) {
             start(part);
         }
@@ -216,18 +243,22 @@ enum Act {
     Quit,
 }
 
+pub fn quit_name() -> &'static str {
+    if session::alone() { "Revenir à l’Explorateur de Windows" } else { "Quitter SHADE" }
+}
+
 // [HOT-10]
 fn open_menu() {
     let c = look::config();
     let rows = vec![
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
         Row::Line,
-        Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)),
+        Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)).when(!session::alone()),
         Row::new("Modules de bureau", Act::Part(Part::Modules)).check(running(Part::Modules)),
         look::rows(&c.verre, Act::Look),
         Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
         Row::Line,
-        Row::new("Quitter SHADE", Act::Quit).icon(icons::POWER),
+        Row::new(quit_name(), Act::Quit).icon(icons::POWER),
     ];
     match menu::show(rows, Place::Cursor) {
         Some(Act::Files) => fichiers::win::open(PathBuf::new(), true),
@@ -249,7 +280,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             _ => {}
         },
         ENDED => {
-            if !running(Part::Bar) && !running(Part::Modules) && fichiers::win::count() == 0 {
+            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 {
                 unsafe { PostQuitMessage(0) };
             }
         }
@@ -270,7 +301,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         WM_CLOSE => unsafe { PostQuitMessage(0) },
         WM_ENDSESSION if w.0 != 0 => dock::taskbar::give_back(),
         _ if m == *AGAIN.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) }) => {
-            if running(Part::Bar) || running(Part::Modules) {
+            if PARTS.into_iter().any(running) {
                 tray(h, true);
             }
         }
@@ -281,6 +312,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 // [BAR-06]
 pub fn start_guard() -> bool {
+    if session::alone() {
+        return true;
+    }
     use std::sync::atomic::AtomicBool;
     static DONE: AtomicBool = AtomicBool::new(false);
     if DONE.load(Ordering::Relaxed) {

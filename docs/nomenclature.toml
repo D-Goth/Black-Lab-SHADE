@@ -41,6 +41,9 @@ AFF = "Vues de l’explorateur (shade-core)"
 ZNE = "Zone de notification (shade-core)"
 ZNT = "Zone de notification"
 APV = "Aperçus des fenêtres"
+SES = "Session sans l’Explorateur"
+PLN = "Bureau (shade-core)"
+PLA = "Bureau"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -1931,3 +1934,135 @@ definition = "Distingue le double clic."
 [codes.DAP-43]
 titre = "Fenêtres de la barre"
 definition = "Souris sur les aperçus, les icônes et les messages."
+
+[codes.SCR-09]
+titre = "Fond d’écran entier"
+definition = "Image complète d’un écran, préparée seulement quand il faut la redessiner."
+
+[codes.ONG-09]
+titre = "Liste remplacée"
+definition = "Garde le choix quand le dossier change, même si l’élément choisi a disparu."
+
+[codes.APL-09]
+titre = "Lancement sans l’Explorateur"
+definition = "Lance le programme lui-même, ou l’application du Store par son service d’activation."
+
+[codes.APP-33]
+titre = "Place au-dessus du bureau"
+definition = "Pose les modules juste au-dessus du bureau de SHADE."
+
+[codes.DAP-44]
+titre = "Raccourcis"
+definition = "Win+E, R, S, I, X, D et flèches, sans l’Explorateur."
+
+[codes.DAP-45]
+titre = "Fenêtre au bord"
+definition = "Moitié d’écran, agrandir, rétablir ou réduire."
+
+[codes.DAP-46]
+titre = "Touches de son"
+definition = "Volume et lecture, sans l’Explorateur."
+
+[codes.DAP-47]
+titre = "Afficher le bureau"
+definition = "Réduit toutes les fenêtres, puis les rétablit."
+
+[codes.HOT-12]
+titre = "Journal des plantages"
+definition = "Écrit la ligne en cause dans `plantage.txt`, sur ce PC seulement."
+
+[codes.SES-01]
+titre = "Mode"
+definition = "Indique que SHADE tient lieu de bureau et masque les fenêtres réduites."
+
+[codes.SES-02]
+titre = "Prêt et départ"
+definition = "Signale que le bureau est prêt ; si le gardien manque, SHADE relance lui-même l’Explorateur."
+
+[codes.SES-03]
+titre = "Bureau tenu par"
+definition = "Programme qui tient le bureau de Windows."
+
+[codes.SES-04]
+titre = "Fermeture de l’Explorateur"
+definition = "Lui demande de se fermer, comme sa propre commande « Quitter ». Rien n’est forcé."
+
+[codes.SES-05]
+titre = "Service des applications du Store"
+definition = "Lance le composant de Windows nécessaire aux Paramètres et aux applications du Store."
+
+[codes.SES-06]
+titre = "Retour"
+definition = "Relance l’Explorateur et vérifie qu’il a repris sa place, trois essais au plus."
+
+[codes.SES-07]
+titre = "Gardien de session"
+definition = "Relance SHADE après un plantage. Après trois plantages en une minute, rend la place à l’Explorateur."
+
+[codes.SES-08]
+titre = "Surveillance"
+definition = "Attend la fin de SHADE, un démarrage trop long ou Ctrl+Alt+Maj+E."
+
+[codes.SES-09]
+titre = "Proposition"
+definition = "Explique l’essai et demande l’accord."
+
+[codes.PLN-01]
+titre = "Réglages"
+definition = "Places des icônes, dans `bureau.json`."
+
+[codes.PLN-02]
+titre = "Placement"
+definition = "Remet chaque icône à sa place, et les nouvelles à la première place libre."
+
+[codes.PLN-03]
+titre = "Plantages"
+definition = "Trois plantages en une minute arrêtent la session."
+
+[codes.PLA-01]
+titre = "Icône"
+definition = "Élément du bureau."
+
+[codes.PLA-02]
+titre = "État"
+definition = "Écrans, icônes et sélection."
+
+[codes.PLA-03]
+titre = "Icônes de Windows"
+definition = "Affiche Ce PC et la Corbeille selon le choix fait dans Windows."
+
+[codes.PLA-04]
+titre = "Démarrage"
+definition = "Une fenêtre par écran, toujours derrière les autres."
+
+[codes.PLA-05]
+titre = "Relecture"
+definition = "Relit les deux dossiers du bureau."
+
+[codes.PLA-06]
+titre = "Affichage"
+definition = "Le fond n’est gardé en mémoire que cinq secondes."
+
+[codes.PLA-07]
+titre = "Dessin"
+definition = "Icônes et noms."
+
+[codes.PLA-08]
+titre = "Déplacement"
+definition = "Garde la nouvelle place d’une icône."
+
+[codes.PLA-09]
+titre = "Ouvrir"
+definition = "Ouvre les éléments choisis."
+
+[codes.PLA-10]
+titre = "Menu"
+definition = "Menu d’une icône ou du bureau."
+
+[codes.PLA-11]
+titre = "Actions"
+definition = "Exécute l’action choisie."
+
+[codes.PLA-12]
+titre = "Messages"
+definition = "Souris, clavier, écrans et fichiers déposés."

@@ -8,6 +8,10 @@ mod dock;
 mod fichiers;
 #[cfg(windows)]
 mod host;
+#[cfg(windows)]
+mod plan;
+#[cfg(windows)]
+mod session;
 
 // [HOT-01]
 #[cfg(windows)]
@@ -15,13 +19,27 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some(host::GUARD) => return host::guard(args.get(1).and_then(|p| p.parse().ok())),
+        Some(session::RUN) => return session::run(),
         Some("--rendre") => return dock::taskbar::give_back(),
         _ => {}
     }
+    journal();
     if let Err(e) = host::run(args) {
         shade_win::sys::alert(&format!("SHADE n’a pas pu démarrer.\n\n{e}"));
         std::process::exit(1);
     }
+}
+
+// [HOT-12]
+#[cfg(windows)]
+fn journal() {
+    std::panic::set_hook(Box::new(|i| {
+        let Some(p) = shade_win::sys::config_path().map(|p| p.with_file_name("plantage.txt")) else { return };
+        let old = std::fs::read_to_string(&p).unwrap_or_default();
+        let kept: String = old.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().map(|l| format!("{l}\n")).collect();
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = std::fs::write(p, format!("{kept}{at} {} : {i}\n", env!("CARGO_PKG_VERSION")));
+    }));
 }
 
 #[cfg(not(windows))]

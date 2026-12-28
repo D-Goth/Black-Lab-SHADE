@@ -1,9 +1,9 @@
 pub mod app;
-mod apps;
-mod bar;
+pub mod apps;
+pub mod bar;
 mod launcher;
 mod previews;
 mod status;
 pub mod taskbar;
-mod tasks;
+pub mod tasks;
 mod tray;

@@ -46,6 +46,11 @@ def check(name, ok, more=""):
         faults.append(name)
 
 
+def journal():
+    f = os.path.join(home, "plantage.txt")
+    return open(f, encoding="utf-8").read() if os.path.exists(f) else ""
+
+
 def until(f, s=12):
     end = time.time() + s
     while time.time() < end and not f():
@@ -296,7 +301,7 @@ exes = os.path.basename(sys.executable).lower()
 l, t, r, b = rect(dock)
 user.SetCursorPos(l + 30, t - 200)
 time.sleep(0.5)
-click(r - 262, b - 25)
+click(r - 201, b - 25)
 time.sleep(0.5)
 shot("8b-autres-icones")
 h = find("ShadeDock", "Icônes SHADE")
@@ -307,7 +312,7 @@ if h:
         click(x0 + 28 + n % 5 * 40, y0 + 28 + n // 5 * 40, True)
         if not find("ShadeDock", "Icônes SHADE"):
             press(0x1B)
-            click(r - 262, b - 25)
+            click(r - 201, b - 25)
 got = [open(os.path.join(out, f"icone-{i}.txt")).read() if os.path.exists(os.path.join(out, f"icone-{i}.txt")) else "" for i in range(2)]
 check("les applications reçoivent les clics", all("7b" in g for g in got), got)
 [i.kill() for i in icons]
@@ -328,5 +333,111 @@ user.PostMessageW(user.FindWindowW("ShadeHote", None), 0x10, 0, 0)
 at = time.perf_counter()
 p.wait(20)
 check("fermeture normale", until(bar) and until(lambda: area() == start), f"{time.perf_counter() - at:.1f} s, code {p.returncode}")
+
+def shell():
+    h = user.GetShellWindow()
+    return owner(h) if h else ""
+
+
+def shades():
+    return [q for q in psutil.process_iter(["name", "cmdline"]) if q.info["name"] == "shade.exe"]
+
+
+def child():
+    return next((q for q in shades() if "--bureau" in (q.info["cmdline"] or [])), None)
+
+
+def up():
+    return child() and find("ShadePlan") and find("ShadeDock", "Barre SHADE")
+
+
+write("dock.json", read("dock.json") | {"remplacer_barre": False})
+write("reglages.json", read("reglages.json") | {"modules_actifs": True})
+subprocess.Popen([exe], env=env)
+until(lambda: find("ShadeDock", "Barre SHADE"))
+time.sleep(2)
+at = time.perf_counter()
+s = subprocess.Popen([exe, "--session"], env=env)
+check("session : SHADE prend la place", until(up, 45), f"{time.perf_counter() - at:.1f} s, bureau tenu par « {shell()} »")
+time.sleep(6)
+left = [q.info["name"] for q in psutil.process_iter(["name"]) if q.info["name"] in ("explorer.exe", "ShellAppRuntime.exe", "StartMenuExperienceHost.exe", "SearchHost.exe", "ShellExperienceHost.exe")]
+check("session : explorer.exe fermé", "explorer.exe" not in left, left)
+shot("10-session")
+mem = lambda n: sum(q.memory_info().private for q in psutil.process_iter(["name"]) if q.info["name"] == n) / 2**20
+print(f"MESURE session : shade.exe {mem('shade.exe'):.1f} Mo, ShellAppRuntime.exe {mem('ShellAppRuntime.exe'):.1f} Mo")
+check("session : place réservée", area()[3] < user.GetSystemMetrics(1), area())
+
+test = os.path.join(out, "session")
+os.makedirs(os.path.join(test, "Cible"), exist_ok=True)
+with open(os.path.join(test, "note.txt"), "w") as f:
+    f.write("essai")
+subprocess.run([exe, "--fichiers", test], env=env)
+until(lambda: find("ShadeFichiers"))
+time.sleep(1.5)
+press(ord("N"))
+press(0x71)
+press(0x24)
+for c in "A":
+    press(ord(c))
+press(0x0D)
+check("session : renommer", until(lambda: os.path.exists(os.path.join(test, "anote.txt"))), os.listdir(test))
+time.sleep(1.5)
+press(ord("A"))
+press(0x11, ord("C"))
+time.sleep(1.2)
+press(ord("C"))
+press(0x0D)
+time.sleep(1)
+press(0x11, ord("V"))
+check("session : copier", until(lambda: os.path.exists(os.path.join(test, "Cible", "anote.txt")), 20))
+time.sleep(1.5)
+press(ord("A"))
+press(0x2E)
+check("session : corbeille", until(lambda: not os.path.exists(os.path.join(test, "Cible", "anote.txt")), 20))
+shot("11-session-fichiers")
+f = find("ShadeFichiers")
+check("session : fenêtre toujours là", until(lambda: False, 2) or bool(f and user.IsWindow(f)), journal())
+press(0x5B, ord("D"))
+time.sleep(3)
+check("session : Win+D", bool(user.IsIconic(f)), rect(f))
+shot("12-session-bureau")
+press(0x5B, ord("D"))
+time.sleep(1)
+press(0x5B)
+time.sleep(2)
+for c in "NOTEPAD":
+    press(ord(c))
+press(0x0D)
+check("session : lancer une application", until(lambda: "Notepad" in title(user.GetForegroundWindow())), title(user.GetForegroundWindow()))
+press(0x5B, 0x25)
+time.sleep(1)
+n = rect(user.GetForegroundWindow())
+check("session : Win+gauche", n[2] - n[0] < 560 and n[3] > 600, n)
+press(0x5B, ord("I"))
+check("session : Paramètres de Windows", until(lambda: find("ApplicationFrameWindow"), 25))
+time.sleep(4)
+shot("13-session-parametres")
+q = child()
+q.kill()
+check("session : relancé après un plantage", until(lambda: up() and child().pid != q.pid, 40))
+time.sleep(4)
+user.keybd_event(0x11, 0, 0, 0)
+user.keybd_event(0x12, 0, 0, 0)
+user.keybd_event(0x10, 0, 0, 0)
+press(ord("E"))
+for k in (0x10, 0x12, 0x11):
+    user.keybd_event(k, 0, 2, 0)
+check("session : raccourci d’urgence", until(lambda: shell() == "explorer.exe" and bar(), 60), shell())
+check("session : gardien terminé", until(lambda: s.poll() is not None, 20))
+time.sleep(5)
+shot("14-retour")
+check("session : zone de travail rendue", until(lambda: area() == start, 20) or area()[3] < user.GetSystemMetrics(1), area())
+s = subprocess.Popen([exe, "--session"], env=env)
+check("session : second essai", until(up, 60))
+time.sleep(3)
+user.PostMessageW(user.FindWindowW("ShadeHote", None), 0x10, 0, 0)
+check("session : retour par le menu", until(lambda: shell() == "explorer.exe" and bar(), 60), shell())
+check("session : SHADE revient à côté", until(lambda: find("ShadeDock", "Barre SHADE") and not child(), 30))
+check("aucun plantage", not journal(), journal())
 if faults:
     sys.exit("échecs : " + ", ".join(faults))

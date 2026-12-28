@@ -3,20 +3,23 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use shade_core::dock::{App, Pin, is_noise};
 use shade_win::image::icon;
-use shade_win::shell::target;
+use shade_win::shell::{launch, target};
+use shade_win::sys;
 use tiny_skia::Pixmap;
 use windows::Win32::Foundation::{HWND, LPARAM, PROPERTYKEY, WPARAM};
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
+use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, IEnumShellItems, IShellItem, IShellItem2, SHCreateItemFromParsingName, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    AO_NONE, ApplicationActivationManager, BHID_EnumItems, IApplicationActivationManager, IEnumShellItems, IShellItem, IShellItem2,
+    SHCreateItemFromParsingName, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
 };
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
-use windows::core::{GUID, HSTRING, PWSTR, Result};
+use windows::core::{GUID, HSTRING, PCWSTR, PWSTR, Result};
 
 use super::app::{HERE, WAKE};
 
 const FOLDER: &str = "shell:AppsFolder";
 const DESCRIPTION: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x0CEF7D53_FA64_11D1_A203_0000F81FEDEE), pid: 3 };
+const ARGUMENTS: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x436F2667_14E2_4FEB_B30A_146C53B5B674), pid: 100 };
 const TARGET: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xB9B4B3FC_2B51_4A42_B5D8_324146AFCF25), pid: 2 };
 
 fn text(p: PWSTR) -> String {
@@ -63,6 +66,30 @@ pub fn path_of(id: &str) -> String {
 
 pub fn own_pin() -> Pin {
     Pin { appid: HERE.into(), ..Pin::new("Fichiers", HERE) }
+}
+
+// [APL-09]
+pub fn start(id: &str) {
+    let id = id.to_string();
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if id.contains('!') {
+            let r = CoCreateInstance::<_, IApplicationActivationManager>(&ApplicationActivationManager, None, CLSCTX_ALL)
+                .and_then(|m| m.ActivateApplication(&HSTRING::from(&id), None, AO_NONE));
+            if let Err(e) = r {
+                sys::alert(&format!("Cette application n’a pas pu démarrer sans l’Explorateur de Windows.\n\n{}", e.message()));
+            }
+            return;
+        }
+        let i = SHCreateItemFromParsingName::<_, _, IShellItem2>(&HSTRING::from(path_of(&id)), None);
+        let get = |k: &PROPERTYKEY| i.as_ref().ok().and_then(|i| i.GetString(k).ok()).map(text).unwrap_or_default();
+        let (p, a) = (get(&TARGET), get(&ARGUMENTS));
+        if !p.is_empty() && Path::new(&p).exists() {
+            launch(HWND::default(), Path::new(&p), PCWSTR::null(), Some(&a), None);
+        } else {
+            sys::open(&path_of(&id));
+        }
+    });
 }
 
 // [APL-03]

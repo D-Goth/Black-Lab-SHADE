@@ -29,7 +29,7 @@ use shade_win::{bus, look, prompt, sys};
 
 use super::menu::{self, Action};
 use super::{Life, sensors, services};
-use crate::host;
+use crate::{host, session};
 
 const PULSE: u32 = WM_APP + 2;
 const CLOCK: usize = 1;
@@ -400,8 +400,40 @@ impl App {
         self.stamp = s;
     }
 
+    // [APP-33]
+    fn settle(&self) {
+        let class = |h: HWND| {
+            let mut b = [0u16; 32];
+            let n = unsafe { GetClassNameW(h, &mut b) }.max(0) as usize;
+            String::from_utf16_lossy(&b[..n])
+        };
+        let Ok(desk) = (unsafe { FindWindowW(w!("ShadePlan"), None) }) else { return };
+        for m in &self.modules {
+            let mut h = m.hwnd;
+            let low = loop {
+                let Ok(n) = (unsafe { GetWindow(h, GW_HWNDNEXT) }) else { break false };
+                h = n;
+                match class(h).as_str() {
+                    "ShadePlan" => break true,
+                    "ShadeModule" => {}
+                    _ if !unsafe { IsWindowVisible(h) }.as_bool() => {}
+                    _ => break false,
+                }
+            };
+            if !low {
+                let after = unsafe { GetWindow(desk, GW_HWNDPREV) }.unwrap_or(HWND_TOP);
+                if after != m.hwnd {
+                    let _ = unsafe { SetWindowPos(m.hwnd, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+                }
+            }
+        }
+    }
+
     // [APP-18]
     fn sink(&mut self) {
+        if session::alone() {
+            return self.settle();
+        }
         let raised = desktop_raised();
         if self.raised == raised.is_some() && self.frame > 0 && raised.is_none() {
             return;

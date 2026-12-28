@@ -4,7 +4,7 @@
 
 ![Explorateur de fichiers](docs/images/fichiers.jpg)
 
-> **État : en développement.** Une seule application, `shade.exe`, gère la barre des tâches, les fenêtres de dossiers, les menus et les modules de bureau. Le remplacement complet d’`explorer.exe` est l’étape suivante.
+> **État : en développement.** Une seule application, `shade.exe`, gère la barre des tâches, les fenêtres de dossiers, les menus et les modules de bureau. SHADE peut aussi remplacer `explorer.exe` le temps d’une session, à l’essai.
 
 ## Une seule application
 
@@ -22,6 +22,20 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 | `shade.exe --rendre` | Rétablir la barre de Windows |
 
 ![Menus](docs/images/menus.jpg)
+
+## Sans l’Explorateur de Windows (essai)
+
+Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». SHADE ferme `explorer.exe` et prend toute sa place : bureau et icônes, barre, icônes de notification, menus, fichiers et raccourcis (Win+E, R, S, I, X, D et flèches).
+
+- **Rien n’est modifié dans Windows** : au redémarrage suivant, l’Explorateur revient.
+- **Trois façons de revenir** : le menu de la barre, **Ctrl+Alt+Maj+E** en cas de blocage, ou un redémarrage.
+- **Un gardien séparé** relance SHADE après un plantage. Après trois plantages en une minute, il rend la place à l’Explorateur.
+
+Limites actuelles : les notifications modernes de Windows (Discord, Outlook…) ne s’affichent pas, ni les panneaux Win+A, Win+N, Win+V et Win+Tab. La Corbeille se vide mais ne s’ouvre pas.
+
+En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage.txt`. Ce fichier reste sur votre PC.
+
+![Bureau de SHADE](docs/images/session.jpg)
 
 ## Explorateur de fichiers
 
@@ -76,7 +90,10 @@ SHADE affiche une barre flottante sur l’écran principal : menu avec recherche
 
 Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
 
-Limites actuelles : les icônes de notification restent dans la barre de Windows, que la flèche `^` affiche momentanément. Il n’y a pas encore de miniatures des fenêtres.
+- **Icônes de notification** : la flèche `^` montre les autres icônes. Choisissez celles à garder dans la barre depuis ses réglages.
+- **Aperçus** : laissez la souris sur une application ouverte pour voir ses fenêtres en direct.
+
+![Aperçus](docs/images/apercus.jpg)
 
 ## Modules
 
@@ -125,8 +142,8 @@ La source des cours de bourse n’est pas une interface officielle : elle peut c
 
 1. **Modules de bureau** : en cours d’essai.
 2. **Explorateur de fichiers** : en cours d’essai.
-3. **Barre des tâches** : en cours d’essai. À venir : icônes de notification et miniatures des fenêtres.
-4. **Remplacement d’`explorer.exe`** : en option, avec un gardien qui rétablit le bureau de Windows en cas de problème.
+3. **Barre des tâches** : en cours d’essai.
+4. **Remplacement d’`explorer.exe`** : à l’essai pour une session. À venir : le choix à chaque démarrage, et les notifications.
 
 ## Compilation
 

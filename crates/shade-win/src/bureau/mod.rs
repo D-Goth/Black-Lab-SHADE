@@ -1,6 +1,6 @@
 pub mod app;
 mod menu;
-mod sensors;
+pub mod sensors;
 mod services;
 
 use std::sync::atomic::{AtomicU64, Ordering};

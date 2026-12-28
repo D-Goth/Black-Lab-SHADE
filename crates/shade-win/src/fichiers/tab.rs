@@ -32,6 +32,7 @@ pub struct Tab {
     pub fresh: Option<Vec<Entry>>,
     pub wanted: Option<String>,
     pub show: Option<View>,
+    kept: Option<Box<str>>,
 }
 
 impl Tab {
@@ -54,6 +55,7 @@ impl Tab {
             fresh: None,
             wanted: None,
             show: None,
+            kept: None,
         }
     }
 
@@ -78,9 +80,18 @@ impl Tab {
         self.state = State::Loading;
     }
 
+    // [ONG-09]
+    pub fn replace(&mut self, v: Vec<Entry>) {
+        self.kept = self.current().map(|e| e.name.clone());
+        self.view.clear();
+        self.all = v;
+        let names: HashSet<Box<str>> = self.all.iter().map(|e| e.name.clone()).filter(|n| self.picked.contains(n)).collect();
+        self.picked = names;
+    }
+
     // [ONG-05]
     pub fn arrange(&mut self, by: Sort, down: bool, hidden: bool) {
-        let keep = self.current().map(|e| e.name.clone());
+        let keep = self.kept.take().or_else(|| self.current().map(|e| e.name.clone()));
         sort(&mut self.all, by, down);
         let want = if self.search.is_some() { String::new() } else { fold(&self.filter.text()) };
         self.view.clear();
@@ -104,7 +115,7 @@ impl Tab {
     }
 
     pub fn at(&self, row: usize) -> Option<&Entry> {
-        self.view.get(row).map(|i| &self.all[*i as usize])
+        self.view.get(row).and_then(|i| self.all.get(*i as usize))
     }
 
     pub fn current(&self) -> Option<&Entry> {
@@ -186,6 +197,21 @@ mod tests {
         t.all = ["b.txt", "a.txt", "C.txt", "d.txt"].iter().map(|n| Entry::new(n, 10, 0, false, *n == "d.txt", false)).collect();
         t.arrange(Sort::Nom, false, false);
         t
+    }
+
+    #[test]
+    fn dossier_vide_par_une_suppression() {
+        let e = |n: &str| Entry::new(n, 1, 0, false, false, false);
+        let mut t = Tab::new("C:\\x".into());
+        t.all = vec![e("a"), e("b"), e("c")];
+        t.arrange(Sort::Nom, false, false);
+        t.only(2);
+        t.replace(vec![e("c"), e("a")]);
+        t.arrange(Sort::Nom, false, false);
+        assert_eq!((t.focus, t.chosen().len()), (1, 1), "l’élément choisi reste choisi");
+        t.replace(Vec::new());
+        t.arrange(Sort::Nom, false, false);
+        assert!(t.current().is_none() && t.picked.is_empty() && t.focus == 0);
     }
 
     #[test]

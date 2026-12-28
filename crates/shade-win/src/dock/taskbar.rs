@@ -12,6 +12,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
+use crate::session;
+
 pub fn class(h: HWND) -> String {
     let mut b = [0u16; 128];
     unsafe { GetClassNameW(h, &mut b) };
@@ -100,6 +102,9 @@ pub fn refit(windows: &[isize], m: &Monitor, want: RECT) {
 
 // [BAR-05]
 pub fn give_back() {
+    if session::alone() {
+        return;
+    }
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     for _ in 0..40 {
         show(true);

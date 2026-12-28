@@ -2136,3 +2136,7 @@ definition = "Reporte la marque des fichiers téléchargés, pour que Windows ga
 [codes.FEN-42]
 titre = "Archive en cours"
 definition = "Lance le travail, puis choisit le résultat."
+
+[codes.SYS-08]
+titre = "Icône de l’application"
+definition = "Icône intégrée au programme, à la taille demandée par Windows. `scripts/icone.py` la prépare ; le trait rouge est épaissi dans les petites tailles pour rester lisible."

@@ -1,0 +1,28 @@
+#pragma code_page(65001)
+1 ICON "ICONE"
+
+1 VERSIONINFO
+FILEVERSION VERSION_NOMBRE
+PRODUCTVERSION VERSION_NOMBRE
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040C04B0"
+        BEGIN
+            VALUE "CompanyName", "Black-Lab"
+            VALUE "FileDescription", "Black-Lab SHADE"
+            VALUE "FileVersion", "VERSION_TEXTE"
+            VALUE "InternalName", "shade"
+            VALUE "LegalCopyright", "GPL-3.0"
+            VALUE "OriginalFilename", "shade.exe"
+            VALUE "ProductName", "Black-Lab SHADE"
+            VALUE "ProductVersion", "VERSION_TEXTE"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x40C, 1200
+    END
+END

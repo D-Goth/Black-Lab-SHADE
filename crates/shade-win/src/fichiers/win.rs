@@ -182,7 +182,8 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
             style: CS_DBLCLKS,
             lpfnWndProc: Some(proc),
             hInstance: inst.into(),
-            hIcon: CreateIconFromResourceEx(host::FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default(),
+            hIcon: sys::icon(true),
+            hIconSm: sys::icon(false),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             lpszClassName: CLASS,
             ..Default::default()

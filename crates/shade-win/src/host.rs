@@ -228,7 +228,7 @@ fn tray(h: HWND, on: bool) {
     }
     unsafe {
         if on {
-            d.hIcon = CreateIconFromResourceEx(FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default();
+            d.hIcon = sys::icon(false);
         }
         let _ = Shell_NotifyIconW(if on { NIM_ADD } else { NIM_DELETE }, &d);
     }

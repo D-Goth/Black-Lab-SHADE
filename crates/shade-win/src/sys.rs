@@ -1,10 +1,12 @@
 use std::path::PathBuf;
 
 use windows::Win32::Foundation::ERROR_SUCCESS;
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
 use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetSystemMetrics, HICON, IMAGE_ICON, LR_SHARED, LoadImageW, MB_ICONERROR, MB_OK, MessageBoxW, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SW_SHOWNORMAL,
+};
 use windows::core::{HSTRING, PCSTR, PCWSTR, w};
 
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
@@ -53,6 +55,16 @@ pub fn set_autostart(name: &str, on: bool) {
 // [SYS-06]
 pub fn wide(b: &[u16]) -> String {
     String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]).trim().to_string()
+}
+
+// [SYS-08]
+pub fn icon(big: bool) -> HICON {
+    unsafe {
+        let (x, y) = if big { (SM_CXICON, SM_CYICON) } else { (SM_CXSMICON, SM_CYSMICON) };
+        let m = GetModuleHandleW(None).map(Into::into).ok();
+        let r = LoadImageW(m, PCWSTR(std::ptr::without_provenance(1)), IMAGE_ICON, GetSystemMetrics(x), GetSystemMetrics(y), LR_SHARED);
+        HICON(r.map(|h| h.0).unwrap_or_default())
+    }
 }
 
 // [SYS-07]

@@ -30,7 +30,7 @@ ne pas le modifier à la main.
 | [`LAY`](#lay) | Placement (shade-core) | 6 |
 | [`MOD`](#mod) | Modules (shade-core) | 29 |
 | [`APP`](#app) | Application Windows | 31 |
-| [`SYS`](#sys) | Outils Windows | 7 |
+| [`SYS`](#sys) | Outils Windows | 8 |
 | [`SRF`](#srf) | Affichage des fenêtres | 4 |
 | [`SCR`](#scr) | Écrans et fond d’écran | 9 |
 | [`AUD`](#aud) | Son | 9 |
@@ -2363,7 +2363,7 @@ Outils Windows
 
 Message d’erreur.
 
-`crates/shade-win/src/sys.rs` ligne 12
+`crates/shade-win/src/sys.rs` ligne 14
 
 ```rust
 pub fn alert(text: &str) {
@@ -2375,7 +2375,7 @@ pub fn alert(text: &str) {
 
 Ouvre une adresse ou un fichier avec l’application par défaut.
 
-`crates/shade-win/src/sys.rs` ligne 17
+`crates/shade-win/src/sys.rs` ligne 19
 
 ```rust
 pub fn open(target: &str) {
@@ -2387,7 +2387,7 @@ pub fn open(target: &str) {
 
 `%APPDATA%\SHADE\reglages.json`, ou la variable `SHADE_REGLAGES`.
 
-`crates/shade-win/src/sys.rs` ligne 22
+`crates/shade-win/src/sys.rs` ligne 24
 
 ```rust
 pub fn config_path() -> Option<PathBuf> {
@@ -2399,7 +2399,7 @@ pub fn config_path() -> Option<PathBuf> {
 
 Lit un texte du registre.
 
-`crates/shade-win/src/sys.rs` ligne 27
+`crates/shade-win/src/sys.rs` ligne 29
 
 ```rust
 pub fn reg_text(root: HKEY, key: &str, value: &str) -> Option<String> {
@@ -2414,7 +2414,7 @@ pub fn reg_text(root: HKEY, key: &str, value: &str) -> Option<String> {
 
 Clé `Run` de l’utilisateur, sans droit administrateur.
 
-`crates/shade-win/src/sys.rs` ligne 35
+`crates/shade-win/src/sys.rs` ligne 37
 
 ```rust
 pub fn autostart(name: &str) -> bool {
@@ -2426,7 +2426,7 @@ pub fn autostart(name: &str) -> bool {
 
 Convertit un texte UTF-16.
 
-`crates/shade-win/src/sys.rs` ligne 53
+`crates/shade-win/src/sys.rs` ligne 55
 
 ```rust
 pub fn wide(b: &[u16]) -> String {
@@ -2438,7 +2438,7 @@ pub fn wide(b: &[u16]) -> String {
 
 Demande à Windows des menus sombres, par une fonction non documentée d’uxtheme (la même que celle de l’Explorateur). Si elle disparaît, les menus restent clairs. Le `unsafe` sert à appeler cette fonction par son numéro.
 
-`crates/shade-win/src/sys.rs` ligne 58
+`crates/shade-win/src/sys.rs` ligne 70
 
 ```rust
 pub fn dark_menus() {
@@ -2454,6 +2454,23 @@ pub fn dark_menus() {
         }
     }
 …
+```
+
+### [SYS-08] Icône de l’application
+
+Icône intégrée au programme, à la taille demandée par Windows. `scripts/icone.py` la prépare ; le trait rouge est épaissi dans les petites tailles pour rester lisible.
+
+`crates/shade-win/src/sys.rs` ligne 60
+
+```rust
+pub fn icon(big: bool) -> HICON {
+    unsafe {
+        let (x, y) = if big { (SM_CXICON, SM_CYICON) } else { (SM_CXSMICON, SM_CYSMICON) };
+        let m = GetModuleHandleW(None).map(Into::into).ok();
+        let r = LoadImageW(m, PCWSTR(1 as *const u16), IMAGE_ICON, GetSystemMetrics(x), GetSystemMetrics(y), LR_SHARED);
+        HICON(r.map(|h| h.0).unwrap_or_default())
+    }
+}
 ```
 
 
@@ -5278,8 +5295,8 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
             style: CS_DBLCLKS,
             lpfnWndProc: Some(proc),
             hInstance: inst.into(),
-            hIcon: CreateIconFromResourceEx(host::FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default(),
-            hCursor: LoadCursorW(None, IDC_ARROW)?,
+            hIcon: sys::icon(true),
+            hIconSm: sys::icon(false),
 …
 ```
 
@@ -5287,7 +5304,7 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
 
 Dossiers de l’utilisateur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 233
+`crates/shade-win/src/fichiers/win.rs` ligne 234
 
 ```rust
 fn places() -> Vec<(String, &'static str, PathBuf)> {
@@ -5309,7 +5326,7 @@ fn places() -> Vec<(String, &'static str, PathBuf)> {
 
 Demande le fond flouté.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 315
+`crates/shade-win/src/fichiers/win.rs` ligne 316
 
 ```rust
 fn reglass(&self) {
@@ -5325,7 +5342,7 @@ fn reglass(&self) {
 
 Recalcule le fond seulement si la fenêtre a bougé ou changé de taille.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 336
+`crates/shade-win/src/fichiers/win.rs` ligne 337
 
 ```rust
 pub fn backdrop(&mut self) {
@@ -5347,7 +5364,7 @@ pub fn backdrop(&mut self) {
 
 Suit la taille de la fenêtre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 354
+`crates/shade-win/src/fichiers/win.rs` ligne 355
 
 ```rust
 fn resize(&mut self) {
@@ -5366,7 +5383,7 @@ fn resize(&mut self) {
 
 Dessine, puis suit le rythme de l’écran pendant un défilement.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 377
+`crates/shade-win/src/fichiers/win.rs` ligne 378
 
 ```rust
 fn paint(&mut self) {
@@ -5388,7 +5405,7 @@ fn paint(&mut self) {
 
 Ouvre, montre et ferme les onglets.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 408
+`crates/shade-win/src/fichiers/win.rs` ligne 409
 
 ```rust
 fn open_tab(&mut self, p: PathBuf) {
@@ -5403,7 +5420,7 @@ fn open_tab(&mut self, p: PathBuf) {
 
 Ouvre un dossier, ou le dossier d’un fichier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 432
+`crates/shade-win/src/fichiers/win.rs` ligne 433
 
 ```rust
 fn go(&mut self, p: PathBuf, keep: bool) {
@@ -5425,7 +5442,7 @@ fn go(&mut self, p: PathBuf, keep: bool) {
 
 Vide la liste et lit le dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 455
+`crates/shade-win/src/fichiers/win.rs` ligne 456
 
 ```rust
 fn load(&mut self) {
@@ -5440,7 +5457,7 @@ fn load(&mut self) {
 
 Relit le dossier sans vider la liste ni perdre la sélection.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 463
+`crates/shade-win/src/fichiers/win.rs` ligne 464
 
 ```rust
 fn reload(&mut self) {
@@ -5456,7 +5473,7 @@ fn reload(&mut self) {
 
 Traite les résultats des fils de travail.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 515
+`crates/shade-win/src/fichiers/win.rs` ligne 516
 
 ```rust
 fn news(&mut self) {
@@ -5478,7 +5495,7 @@ fn news(&mut self) {
 
 Demande l’aperçu si le choix a changé.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 584
+`crates/shade-win/src/fichiers/win.rs` ligne 585
 
 ```rust
 fn peek(&mut self) {
@@ -5500,7 +5517,7 @@ fn peek(&mut self) {
 
 Ouvre la sélection.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 615
+`crates/shade-win/src/fichiers/win.rs` ligne 616
 
 ```rust
 fn open(&mut self, new_tab: bool) {
@@ -5522,7 +5539,7 @@ fn open(&mut self, new_tab: bool) {
 
 Lance la recherche dans les sous-dossiers.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 677
+`crates/shade-win/src/fichiers/win.rs` ligne 678
 
 ```rust
 fn search(&mut self) {
@@ -5544,7 +5561,7 @@ fn search(&mut self) {
 
 Renomme sur place, sans sélectionner l’extension.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 701
+`crates/shade-win/src/fichiers/win.rs` ligne 702
 
 ```rust
 fn rename(&mut self) {
@@ -5565,7 +5582,7 @@ fn rename(&mut self) {
 
 Crée un dossier ou un fichier, puis propose de le renommer.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 731
+`crates/shade-win/src/fichiers/win.rs` ligne 732
 
 ```rust
 fn create(&mut self, dir: bool) {
@@ -5587,7 +5604,7 @@ fn create(&mut self, dir: bool) {
 
 Accepte les variables comme %APPDATA% et les chemins relatifs.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 786
+`crates/shade-win/src/fichiers/win.rs` ligne 787
 
 ```rust
 fn typed_path(&mut self) {
@@ -5609,7 +5626,7 @@ fn typed_path(&mut self) {
 
 Zone sous la souris.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 814
+`crates/shade-win/src/fichiers/win.rs` ligne 815
 
 ```rust
 fn hit(&self) -> Option<(Box2, Hit)> {
@@ -5621,7 +5638,7 @@ fn hit(&self) -> Option<(Box2, Hit)> {
 
 Traite un clic.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 827
+`crates/shade-win/src/fichiers/win.rs` ligne 828
 
 ```rust
 fn press(&mut self, double: bool) -> Then {
@@ -5643,7 +5660,7 @@ fn press(&mut self, double: bool) -> Then {
 
 Déplace la liste avec la barre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 987
+`crates/shade-win/src/fichiers/win.rs` ligne 988
 
 ```rust
 fn slide(&mut self) {
@@ -5663,7 +5680,7 @@ fn slide(&mut self) {
 
 Défile, ou change la taille des lignes avec Ctrl.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1034
+`crates/shade-win/src/fichiers/win.rs` ligne 1035
 
 ```rust
 fn wheel(&mut self, notches: f32) {
@@ -5685,7 +5702,7 @@ fn wheel(&mut self, notches: f32) {
 
 Touches d’un champ de saisie.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1071
+`crates/shade-win/src/fichiers/win.rs` ligne 1072
 
 ```rust
 fn key_edit(&mut self, k: VIRTUAL_KEY, ctrl: bool, shift: bool) -> bool {
@@ -5707,7 +5724,7 @@ fn key_edit(&mut self, k: VIRTUAL_KEY, ctrl: bool, shift: bool) -> bool {
 
 Raccourcis de la liste.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1120
+`crates/shade-win/src/fichiers/win.rs` ligne 1121
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY, alt: bool) -> Then {
@@ -5729,7 +5746,7 @@ fn key(&mut self, k: VIRTUAL_KEY, alt: bool) -> Then {
 
 Saisie, ou accès rapide au nom tapé.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1223
+`crates/shade-win/src/fichiers/win.rs` ligne 1224
 
 ```rust
 fn letter(&mut self, c: char) {
@@ -5751,7 +5768,7 @@ fn letter(&mut self, c: char) {
 
 Copie ou déplace les éléments déposés.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1248
+`crates/shade-win/src/fichiers/win.rs` ligne 1249
 
 ```rust
 fn dropped(&mut self, v: Vec<PathBuf>) {
@@ -5773,7 +5790,7 @@ fn dropped(&mut self, v: Vec<PathBuf>) {
 
 Affiche un menu.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1413
+`crates/shade-win/src/fichiers/win.rs` ligne 1414
 
 ```rust
 fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
@@ -5787,7 +5804,7 @@ fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
 
 Menu d’un élément ou du dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1285
+`crates/shade-win/src/fichiers/win.rs` ligne 1286
 
 ```rust
 #[derive(Clone, Copy, PartialEq)]
@@ -5809,7 +5826,7 @@ enum Act {
 
 Affichage, favoris, couleurs et remplacement de l’Explorateur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1525
+`crates/shade-win/src/fichiers/win.rs` ligne 1526
 
 ```rust
 fn settings(a: &App) -> Vec<Row<Act>> {
@@ -5831,7 +5848,7 @@ fn settings(a: &App) -> Vec<Row<Act>> {
 
 Glisser, menus et fermeture, hors de l’état.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1542
+`crates/shade-win/src/fichiers/win.rs` ligne 1543
 
 ```rust
 fn then(hwnd: HWND, t: Option<Then>) {
@@ -5853,7 +5870,7 @@ fn then(hwnd: HWND, t: Option<Then>) {
 
 Redimensionnement et déplacement sans barre de titre Windows.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1567
+`crates/shade-win/src/fichiers/win.rs` ligne 1568
 
 ```rust
 fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
@@ -5875,7 +5892,7 @@ fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1600
+`crates/shade-win/src/fichiers/win.rs` ligne 1601
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -5911,7 +5928,7 @@ pub struct Band {
 
 Choisit les éléments touchés et fait défiler au bord.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 907
+`crates/shade-win/src/fichiers/win.rs` ligne 908
 
 ```rust
 fn inner(&self) -> (f32, f32) {
@@ -5924,7 +5941,7 @@ fn inner(&self) -> (f32, f32) {
 
 Change la vue du dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 977
+`crates/shade-win/src/fichiers/win.rs` ligne 978
 
 ```rust
 pub fn set_view(&mut self, v: View) {
@@ -5941,7 +5958,7 @@ pub fn set_view(&mut self, v: View) {
 
 Exécute l’action choisie.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1428
+`crates/shade-win/src/fichiers/win.rs` ligne 1429
 
 ```rust
 fn act(hwnd: HWND, x: Act) {
@@ -5963,7 +5980,7 @@ fn act(hwnd: HWND, x: Act) {
 
 Applique aussitôt un changement de couleur ou de verre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 324
+`crates/shade-win/src/fichiers/win.rs` ligne 325
 
 ```rust
 fn relook(&mut self) {
@@ -5982,7 +5999,7 @@ fn relook(&mut self) {
 
 Lance le travail, puis choisit le résultat.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 938
+`crates/shade-win/src/fichiers/win.rs` ligne 939
 
 ```rust
 fn work(&mut self, t: Task) {

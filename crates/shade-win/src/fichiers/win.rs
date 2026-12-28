@@ -1026,10 +1026,8 @@ impl App {
     // [FEN-39]
     pub fn set_view(&mut self, v: View) {
         let p = self.tabs[self.tab].path.clone();
-        if !p.as_os_str().is_empty() {
-            self.cfg.set_view(&p, v);
-            self.save();
-        }
+        self.cfg.set_view(&p, v);
+        self.save();
         self.reveal();
     }
 
@@ -1514,8 +1512,8 @@ fn context(hwnd: HWND, row: Option<usize>) {
         }
         let ok = !home && t.search.is_none();
         vec![
-            Row::sub("Affichage", views(a)).icon(icons::EYE).when(ok),
-            sorts(a).icon(icons::ROWS),
+            Row::sub("Affichage", views(a)).icon(icons::EYE).when(t.search.is_none()),
+            sorts(a).icon(icons::ROWS).when(!home),
             Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
             Row::Line,
             Row::new("Nouveau dossier\tCtrl+Maj+N", Act::Folder).icon(icons::FOLDER_NEW).when(ok),
@@ -1611,8 +1609,8 @@ fn act(hwnd: HWND, x: Act) {
             a.set_view(View::Icones);
         }
         Act::Everywhere => {
-            a.cfg.vue = a.plan().view;
-            a.cfg.vues.clear();
+            let v = a.plan().view;
+            a.cfg.everywhere(v);
             a.save();
         }
         Act::Sort(s) => {
@@ -1808,8 +1806,8 @@ fn settings(a: &App) -> Vec<Row<Act>> {
     let p = t.path.display().to_string();
     let fav = a.cfg.favoris.contains(&p);
     vec![
-        Row::sub("Affichage", views(a)).icon(icons::EYE).when(!p.is_empty()),
-        sorts(a).icon(icons::ROWS),
+        Row::sub("Affichage", views(a)).icon(icons::EYE).when(t.search.is_none()),
+        sorts(a).icon(icons::ROWS).when(!p.is_empty()),
         Row::new("Fichiers cachés\tCtrl+H", Act::Hidden).check(a.cfg.caches),
         Row::new("Panneau d’aperçu", Act::Preview).check(a.cfg.apercu),
         Row::new("Barre d’actions", Act::Deeds).check(a.cfg.actions),

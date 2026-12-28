@@ -7,7 +7,7 @@ use shade_core::ui::{Box2, Edit};
 use shade_core::views::{Plan, View, line};
 
 use super::ops;
-use super::scan::date;
+use super::scan::{Volume, date};
 use super::tab::State;
 use super::thumbs::{Kind, kind_of};
 use super::win::{App, Focus};
@@ -389,8 +389,8 @@ impl App {
             (Deed::Paste, "Coller", icons::PASTE, here && ops::can_paste()),
             (Deed::Rename, "Renommer", icons::PENCIL, n == 1),
             (Deed::Trash, "Supprimer", icons::TRASH, n > 0),
-            (Deed::Sort, "Trier", icons::ROWS, true),
-            (Deed::View, "Affichage", icons::EYE, here),
+            (Deed::Sort, "Trier", icons::ROWS, !home),
+            (Deed::View, "Affichage", icons::EYE, t.search.is_none()),
             (Deed::More, "Plus", icons::MORE, true),
         ];
         let size = 13.0;
@@ -418,8 +418,7 @@ impl App {
     // [VUE-15]
     pub fn plan(&self) -> Plan {
         let t = &self.tabs[self.tab];
-        let plain = t.path.as_os_str().is_empty() || t.search.is_some();
-        let v = if plain { View::Details } else { t.show.unwrap_or_else(|| self.cfg.view_of(&t.path)) };
+        let v = if t.search.is_some() { View::Details } else { t.show.unwrap_or_else(|| self.cfg.view_of(&t.path)) };
         Plan::new(v, self.list_box().w - 18.0, t.view.len(), self.cfg.hauteur_ligne, self.cfg.taille_icones, self.cfg.texte)
     }
 
@@ -433,16 +432,27 @@ impl App {
         let cols = self.columns(l.w);
         let first = l.w - cols.iter().sum::<f32>() - 14.0;
         let mut x = l.x;
-        let head = [("Nom", Sort::Nom, first), ("Modifié", Sort::Date, cols[0]), ("Type", Sort::Type, cols[1]), ("Taille", Sort::Taille, cols[2])];
-        for (n, s, w) in head.into_iter().filter(|c| c.2 > 0.0) {
-            let r = Box2::new(x, l.y - HEAD, w, HEAD);
-            let hot = self.zone(r, Hit::Column(s));
-            let on = self.cfg.tri == s;
-            let c = if on || hot { ink.fg } else { ink.soft };
-            let t = if on { format!("{n} {}", if self.cfg.decroissant { "↓" } else { "↑" }) } else { n.into() };
-            let (tx, a) = if s == Sort::Taille { (x + w - 10.0, Align::Right) } else { (x + 14.0, Align::Left) };
-            self.text(tx, l.y - 10.0, 13.0, &t, a, on, c);
-            x += w;
+        let home = self.tabs[self.tab].path.as_os_str().is_empty();
+        if home {
+            self.text(l.x + 14.0, l.y - 10.0, 13.0, "Disques et lecteurs", Align::Left, true, ink.fg);
+            if self.plan().view == View::Details && cols[2] > 0.0 {
+                if cols[0] > 0.0 {
+                    self.text(l.x + first + 14.0, l.y - 10.0, 13.0, "Espace utilisé", Align::Left, false, ink.soft);
+                }
+                self.text(l.x + l.w - 24.0, l.y - 10.0, 13.0, "Libre", Align::Right, false, ink.soft);
+            }
+        } else {
+            let head = [("Nom", Sort::Nom, first), ("Modifié", Sort::Date, cols[0]), ("Type", Sort::Type, cols[1]), ("Taille", Sort::Taille, cols[2])];
+            for (n, s, w) in head.into_iter().filter(|c| c.2 > 0.0) {
+                let r = Box2::new(x, l.y - HEAD, w, HEAD);
+                let hot = self.zone(r, Hit::Column(s));
+                let on = self.cfg.tri == s;
+                let c = if on || hot { ink.fg } else { ink.soft };
+                let t = if on { format!("{n} {}", if self.cfg.decroissant { "↓" } else { "↑" }) } else { n.into() };
+                let (tx, a) = if s == Sort::Taille { (x + w - 10.0, Align::Right) } else { (x + 14.0, Align::Left) };
+                self.text(tx, l.y - 10.0, 13.0, &t, a, on, c);
+                x += w;
+            }
         }
         self.fill(Box2::new(l.x, l.y - 1.0, l.w, 1.0), ink.fg.alpha(0.1));
         self.zone(l, Hit::Blank);
@@ -457,6 +467,8 @@ impl App {
             let Some(e) = self.tabs[self.tab].at(i).cloned() else { continue };
             if p.view == View::Details {
                 self.draw_row(ink, l, r, i, &e, hot, first, cols);
+            } else if let Some(d) = self.drive(&e) {
+                self.draw_drive(ink, r, i, &e, &d, hot, p.view);
             } else {
                 self.draw_cell(ink, l, r, i, &e, hot, p.view);
             }
@@ -498,7 +510,8 @@ impl App {
         let dim = if e.hidden || self.cut_paths.contains(&self.tabs[self.tab].path.join(&*e.name)) { 0.5 } else { 1.0 };
         let base = r.y + rh / 2.0 + size * 0.35;
         let s = (rh * 0.56).clamp(14.0, 26.0);
-        let (d, col) = if home { (icons::DRIVE, None) } else { face(e) };
+        let vol = self.drive(e);
+        let (d, col) = vol.as_ref().map(|v| (v.sort().1, None)).unwrap_or_else(|| face(e));
         let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
         let col = if self.dark_text { Color { r: col.r / 2, g: col.g / 2, b: col.b / 2, a: 1.0 } } else { col };
         if !self.own_icon(e, r.x + 10.0, r.y + (rh - s) / 2.0, s) {
@@ -506,7 +519,6 @@ impl App {
         }
         let nx = r.x + 20.0 + s;
         let room = l.x + first - nx - 10.0;
-        let vol = home.then(|| self.volumes.iter().find(|v| *v.root == *e.name).cloned()).flatten();
         if self.focus == Focus::Rename && self.tabs[self.tab].focus == i {
             let f = Box2::new(nx - 6.0, r.y + 2.0, room + 10.0, rh - 4.0);
             self.round(f, 6.0, if self.dark_text { Color::WHITE } else { Color::INK });
@@ -640,6 +652,111 @@ impl App {
         }
     }
 
+    // [VUE-22]
+    fn drive(&self, e: &Entry) -> Option<Volume> {
+        let home = self.tabs[self.tab].path.as_os_str().is_empty();
+        self.volumes.iter().find(|v| home && *v.root == *e.name).cloned()
+    }
+
+    // [VUE-23]
+    fn gauge(&mut self, ink: &Ink, r: Box2, used: f32) {
+        self.round(r, r.h / 2.0, ink.fg.alpha(0.14));
+        self.round(Box2::new(r.x, r.y, (r.w * used).max(r.h), r.h), r.h / 2.0, if used > 0.9 { ink.accent } else { ink.fg.alpha(0.6) });
+    }
+
+    fn wheel_of(&mut self, ink: &Ink, x: f32, y: f32, r: f32, d: &Volume) {
+        let (k, w) = (self.k, (r * 0.13).clamp(4.0, 12.0));
+        if d.total > 0 {
+            self.frame.ring(x * k, y * k, r * k, w * k, 1.0, ink.fg.alpha(0.14));
+            self.frame.ring(x * k, y * k, r * k, w * k, d.used(), ink.accent);
+        }
+        self.icon(d.sort().1, x - r * 0.4, y - r * 0.4, r * 0.8, ink.fg, true);
+    }
+
+    // [VUE-24]
+    #[allow(clippy::too_many_arguments)]
+    fn draw_drive(&mut self, ink: &Ink, r: Box2, i: usize, e: &Entry, d: &Volume, hot: bool, v: View) {
+        let t = &self.tabs[self.tab];
+        let on = t.picked.contains(&e.name);
+        let aim = t.focus == i && self.focus == Focus::List && self.active;
+        let z = r.inset(2.0);
+        if on || hot {
+            self.round(z, 9.0, if on { ink.accent.alpha(if hot { 0.36 } else { 0.28 }) } else { ink.hover });
+        } else if aim {
+            self.round(z, 9.0, ink.fg.alpha(0.05));
+        }
+        let (size, face, mid) = (self.cfg.texte, d.sort().1, r.x + r.w / 2.0);
+        let col = if self.dark_text { Color { r: ink.accent.r / 2, g: ink.accent.g / 2, b: ink.accent.b / 2, a: 1.0 } } else { ink.accent };
+        let known = d.total > 0;
+        match v {
+            View::Liste => {
+                let s = (r.h * 0.56).clamp(14.0, 26.0);
+                let base = r.y + r.h / 2.0 + size * 0.35;
+                self.icon(face, r.x + 10.0, r.y + (r.h - s) / 2.0, s, col, true);
+                let side = if known { 54.0 } else { 0.0 };
+                self.cut(r.x + s + 20.0, base, size, &d.title(), r.w - s - 34.0 - side, false, ink.fg);
+                if known {
+                    self.text(r.x + r.w - 14.0, base, size - 1.0, &format!("{:.0} %", d.used() * 100.0), Align::Right, false, ink.soft);
+                }
+            }
+            View::Tuiles => {
+                self.icon(face, r.x + 14.0, r.y + 14.0, 40.0, col, true);
+                let (x, room) = (r.x + 68.0, r.w - 84.0);
+                if known {
+                    self.cut(x, r.y + 23.0, size, &d.title(), room, false, ink.fg);
+                    self.gauge(ink, Box2::new(x, r.y + 32.0, room, 6.0), d.used());
+                    self.cut(x, r.y + 56.0, 12.0, &format!("{} libres sur {}", weight(d.free), weight(d.total)), room, false, ink.soft);
+                } else {
+                    self.cut(x, r.y + 31.0, size, &d.title(), room, false, ink.fg);
+                    self.cut(x, r.y + 48.0, 12.0, d.sort().0, room, false, ink.soft);
+                }
+            }
+            View::Galerie => {
+                let foot = line(size) + 24.0;
+                let q = ((r.h - foot) / 2.0 - 10.0).max(16.0);
+                self.wheel_of(ink, mid, r.y + 10.0 + q, q * 0.92, d);
+                let y = r.y + r.h - foot + size + 1.0;
+                self.middle(mid, y, size, &d.title(), r.w - 16.0, ink.fg);
+                let m = if known { format!("{} libres", weight(d.free)) } else { d.sort().0.into() };
+                self.middle(mid, y + line(size), 12.0, &m, r.w - 16.0, ink.soft);
+            }
+            _ => {
+                let s = self.cfg.taille_icones;
+                let q = (s * 0.72).min(128.0);
+                self.icon(face, mid - q / 2.0, r.y + 8.0 + (s - q) / 2.0, q, col, true);
+                let y = r.y + 8.0 + s + line(size) + 1.0;
+                self.middle(mid, y, size - 0.5, &d.title(), r.w - 14.0, ink.fg);
+                if known {
+                    let w = (r.w - 32.0).min(150.0);
+                    self.gauge(ink, Box2::new(mid - w / 2.0, y + 9.0, w, 6.0), d.used());
+                }
+            }
+        }
+    }
+
+    fn middle(&mut self, x: f32, y: f32, s: f32, t: &str, room: f32, c: Color) {
+        let t = self.brush.elide(t, s, false, room);
+        self.text(x, y, s, &t, Align::Center, false, c);
+    }
+
+    // [VUE-25]
+    fn drive_panel(&mut self, ink: &Ink, r: Box2, d: &Volume) {
+        self.wheel_of(ink, r.x + r.w / 2.0, r.y + 86.0, 58.0, d);
+        let (x, w) = (r.x + 18.0, r.w - 36.0);
+        self.cut(x, r.y + 184.0, 15.0, &d.title(), w, true, ink.fg);
+        let mut facts = vec![("Type", d.sort().0.to_string())];
+        if d.total > 0 {
+            facts.push(("Utilisé", format!("{}  ·  {:.0} %", weight(d.total.saturating_sub(d.free)), d.used() * 100.0)));
+            facts.push(("Libre", weight(d.free)));
+            facts.push(("Capacité", weight(d.total)));
+        }
+        for (i, (a, b)) in facts.into_iter().enumerate() {
+            let y = r.y + 210.0 + i as f32 * 22.0;
+            self.text(x, y, 13.0, a, Align::Left, false, ink.faint);
+            self.cut(x + 78.0, y, 13.0, &b, w - 78.0, false, ink.soft);
+        }
+    }
+
     // [VUE-12]
     fn notice(&mut self, ink: &Ink, l: Box2, total: usize) {
         let t = &self.tabs[self.tab];
@@ -671,6 +788,10 @@ impl App {
             return self.clip(None);
         };
         let full = t.full(&e);
+        if let Some(d) = self.drive(&e) {
+            self.drive_panel(ink, r, &d);
+            return self.clip(None);
+        }
         let mut y = r.y + 14.0;
         let ok = self.preview.path == full;
         if let Some(i) = self.preview.image.take().filter(|_| ok) {

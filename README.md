@@ -45,6 +45,7 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 - **Miniatures** des images, vidéos et PDF, chargées à côté de l’affichage. Un fichier « en ligne seulement » (OneDrive) n’est jamais téléchargé pour un aperçu.
 
 - Onglets, historique, chemin cliquable, favoris, disques avec leur occupation, volet d’aperçu.
+- « Ce PC » dans la vue de votre choix : détails, liste, icônes, tuiles ou galerie, avec l’espace libre de chaque disque.
 - Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
 - Copie, déplacement et corbeille confiés à Windows, avec sa fenêtre de progression et ses questions en cas de conflit.
 - Glisser-déposer et presse-papiers compatibles avec les autres applications.

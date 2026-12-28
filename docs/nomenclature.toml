@@ -1637,7 +1637,7 @@ definition = "Coupe un nom à un endroit lisible."
 
 [codes.VUE-15]
 titre = "Vue courante"
-definition = "Vue du dossier affiché. « Ce PC » et les résultats de recherche restent en détails."
+definition = "Vue du dossier affiché, « Ce PC » compris. Les résultats de recherche restent en détails."
 
 [codes.VUE-16]
 titre = "Ligne"
@@ -2534,3 +2534,31 @@ definition = "Nom lisible quand l’application n’est pas dans la liste des ap
 [codes.DAP-48]
 titre = "Messages des panneaux"
 definition = "Souris et molette."
+
+[codes.FIC-21]
+titre = "Vue partout"
+definition = "La vue devient celle de tous les dossiers. « Ce PC » garde la sienne, en tuiles au départ."
+
+[codes.CTR-07]
+titre = "Nom d’un programme"
+definition = "Nom du fichier sans « .x64 » ni autre suffixe technique, avec une majuscule."
+
+[codes.EXP-19]
+titre = "Genre d’un disque"
+definition = "Nom et icône : local, amovible, réseau ou optique."
+
+[codes.VUE-22]
+titre = "Disque visé"
+definition = "Disque qui correspond à une ligne de « Ce PC »."
+
+[codes.VUE-23]
+titre = "Occupation"
+definition = "Barre ou anneau de l’espace utilisé."
+
+[codes.VUE-24]
+titre = "Disque en grille"
+definition = "Disque dans les vues Liste, Icônes, Tuiles et Galerie."
+
+[codes.VUE-25]
+titre = "Aperçu d’un disque"
+definition = "Anneau, type, espace utilisé, libre et capacité."

@@ -28,6 +28,13 @@ pub struct Sound {
     pub voices: Vec<Voice>,
 }
 
+// [CTR-07]
+pub fn program(stem: &str) -> String {
+    let cut = ["-win64-shipping", "-wingdk-shipping", ".x64", "_x64", ".x86"].iter().find(|s| stem.to_ascii_lowercase().ends_with(**s));
+    let s = cut.and_then(|c| stem.get(..stem.len() - c.len())).filter(|s| !s.is_empty()).unwrap_or(stem);
+    s.chars().take(1).flat_map(char::to_uppercase).chain(s.chars().skip(1)).collect()
+}
+
 // [CTR-02]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Wifi {
@@ -191,6 +198,14 @@ mod tests {
         assert_eq!(toast(y), Some(("A".into(), String::new(), None)));
         assert_eq!(toast("<toast><visual/></toast>"), None);
         assert_eq!(toast("<toast"), None);
+    }
+
+    #[test]
+    fn nom_d_un_programme() {
+        assert_eq!(program("Warframe.x64"), "Warframe");
+        assert_eq!(program("jeu-Win64-Shipping"), "Jeu");
+        assert_eq!(program("été"), "Été");
+        assert_eq!((program(".x64"), program("")), (".x64".into(), String::new()));
     }
 
     #[test]

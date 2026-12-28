@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use shade_core::archive::{self, ArchiveError, Kind, kind};
 use shade_core::files::{Entry, Family, count, extension, family, fold, place_name, weight};
 use shade_core::glass::Backdrop;
+use shade_core::icons;
 use shade_win::{screen, sys};
 use tiny_skia::Pixmap;
 use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HWND, LPARAM, SYSTEMTIME, WAIT_OBJECT_0, WPARAM};
@@ -36,14 +37,21 @@ pub struct Volume {
 
 impl Volume {
     pub fn title(&self) -> String {
-        let n = match (self.label.as_str(), self.kind) {
-            ("", DRIVE_REMOTE) => "Lecteur réseau",
-            ("", DRIVE_REMOVABLE) => "Disque amovible",
-            ("", DRIVE_CDROM) => "Lecteur optique",
-            ("", _) => "Disque local",
-            (l, _) => l,
+        let n = match self.label.as_str() {
+            "" => self.sort().0,
+            l => l,
         };
         format!("{n} ({})", self.root.trim_end_matches('\\'))
+    }
+
+    // [EXP-19]
+    pub fn sort(&self) -> (&'static str, &'static str) {
+        match self.kind {
+            DRIVE_REMOTE => ("Lecteur réseau", icons::SERVER),
+            DRIVE_REMOVABLE => ("Disque amovible", icons::USB),
+            DRIVE_CDROM => ("Lecteur optique", icons::DISC),
+            _ => ("Disque local", icons::DRIVE),
+        }
     }
 
     pub fn used(&self) -> f32 {

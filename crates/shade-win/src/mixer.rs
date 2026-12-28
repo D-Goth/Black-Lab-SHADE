@@ -62,7 +62,11 @@ fn sessions() -> Result<Vec<(String, String, ISimpleAudioVolume)>> {
                 continue;
             }
             let system = c.IsSystemSoundsSession() == HRESULT(0);
-            let path = if system { String::new() } else { program(c.GetProcessId().unwrap_or(0)) };
+            let pid = c.GetProcessId().unwrap_or(0);
+            if pid == std::process::id() {
+                continue;
+            }
+            let path = if system { String::new() } else { program(pid) };
             if path.is_empty() && !system {
                 continue;
             }
@@ -72,7 +76,7 @@ fn sessions() -> Result<Vec<(String, String, ISimpleAudioVolume)>> {
             let name = match () {
                 _ if system => "Sons de Windows".into(),
                 _ if !own.is_empty() && !own.starts_with('@') => own,
-                _ => stem.chars().take(1).flat_map(char::to_uppercase).chain(stem.chars().skip(1)).collect(),
+                _ => shade_core::center::program(stem),
             };
             v.push((path, name, c.cast()?));
         }

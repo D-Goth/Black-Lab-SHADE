@@ -327,19 +327,30 @@ impl FilesConfig {
 
     // [FIC-16]
     pub fn view_of(&self, dir: &Path) -> View {
-        self.vues.get(&fold(&dir.to_string_lossy())).copied().unwrap_or(self.vue)
+        let pc = dir.as_os_str().is_empty();
+        self.vues.get(&fold(&dir.to_string_lossy())).copied().unwrap_or(if pc { View::Tuiles } else { self.vue })
     }
 
     pub fn set_view(&mut self, dir: &Path, v: View) {
         let k = fold(&dir.to_string_lossy());
-        if v == self.vue {
+        if v == self.vue && !k.is_empty() {
             self.vues.remove(&k);
         } else {
-            if self.vues.len() >= 500 {
-                self.vues.pop_first();
+            if self.vues.len() >= 500
+                && let Some(old) = self.vues.keys().find(|o| !o.is_empty()).cloned()
+            {
+                self.vues.remove(&old);
             }
             self.vues.insert(k, v);
         }
+    }
+
+    // [FIC-21]
+    pub fn everywhere(&mut self, v: View) {
+        let pc = self.view_of(Path::new(""));
+        self.vue = v;
+        self.vues.clear();
+        self.vues.insert(String::new(), pc);
     }
 
     pub fn save(&self, p: &Path) -> Result<(), ConfigError> {
@@ -400,5 +411,19 @@ mod tests {
         assert!(shift(&mut v, "c", true) && v == ["a", "c", "b"]);
         assert!(!shift(&mut v, "a", true) && !shift(&mut v, "b", false) && !shift(&mut v, "x", true));
         assert!(shift(&mut v, "a", false) && v == ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn vue_de_ce_pc() {
+        let (pc, d) = (Path::new(""), Path::new("C:\\a"));
+        let mut c = FilesConfig::default();
+        assert_eq!((c.view_of(pc), c.view_of(d)), (View::Tuiles, View::Details));
+        c.set_view(pc, View::Details);
+        assert_eq!(c.view_of(pc), View::Details);
+        for i in 0..600 {
+            c.set_view(Path::new(&format!("C:\\{i}")), View::Liste);
+        }
+        c.everywhere(View::Icones);
+        assert_eq!((c.view_of(pc), c.view_of(d), c.vues.len()), (View::Details, View::Icones, 1));
     }
 }

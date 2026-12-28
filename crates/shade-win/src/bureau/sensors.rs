@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use shade_core::modules::{Drive, Snapshot, Track};
+use shade_core::modules::{Drive, Snapshot, Track, busiest};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Sessions,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
@@ -16,7 +16,7 @@ use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Performance::{
-    PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA, PdhAddEnglishCounterW, PdhCollectQueryData,
+    PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA, PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData,
     PdhGetFormattedCounterArrayW, PdhOpenQueryW,
 };
 use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
@@ -47,7 +47,7 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, life: Life) {
 // [SEN-02]
 fn watch(snap: &Mutex<Snapshot>, life: Life) {
     let (cpu_name, gpu_name, host) = (cpu_name(), gpu_name(), host());
-    let gpu = Gpu::open();
+    let mut gpu = Gpu::open();
     let mut prev = cpu_times();
     let (mut bytes, mut at) = (traffic(), Instant::now());
     let mut hist: VecDeque<(f32, f32)> = VecDeque::from(vec![(0.0, 0.0); 40]);
@@ -68,6 +68,9 @@ fn watch(snap: &Mutex<Snapshot>, life: Life) {
         hist.push_back((rx, tx));
         let (ram, ram_text) = memory();
         let g = gpu.as_ref().and_then(Gpu::read);
+        if turn % 15 == 14 {
+            gpu = Gpu::open();
+        }
         let disks = (turn % 15 == 0).then(drives);
         let ip = (turn % 15 == 0).then(local_ip);
         let Ok(mut s) = snap.lock() else { return };
@@ -161,7 +164,7 @@ impl Gpu {
         let mut g = Gpu { query: Default::default(), counter: Default::default() };
         unsafe {
             if PdhOpenQueryW(PCWSTR::null(), 0, &mut g.query) != 0
-                || PdhAddEnglishCounterW(g.query, w!("\\GPU Engine(*engtype_3D)\\Utilization Percentage"), 0, &mut g.counter) != 0
+                || PdhAddEnglishCounterW(g.query, w!("\\GPU Engine(*)\\Utilization Percentage"), 0, &mut g.counter) != 0
             {
                 return None;
             }
@@ -176,7 +179,7 @@ impl Gpu {
                 return None;
             }
             let (mut size, mut n) = (0, 0);
-            if PdhGetFormattedCounterArrayW(self.counter, PDH_FMT_DOUBLE, &mut size, &mut n, None) != PDH_MORE_DATA || size > 4_000_000 {
+            if PdhGetFormattedCounterArrayW(self.counter, PDH_FMT_DOUBLE, &mut size, &mut n, None) != PDH_MORE_DATA || size > 16_000_000 {
                 return None;
             }
             let item = size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>();
@@ -185,9 +188,15 @@ impl Gpu {
             if PdhGetFormattedCounterArrayW(self.counter, PDH_FMT_DOUBLE, &mut size, &mut n, Some(buf.as_mut_ptr())) != 0 {
                 return None;
             }
-            let sum: f64 = buf.iter().take(n as usize).filter(|v| v.FmtValue.CStatus <= 1).map(|v| v.FmtValue.Anonymous.doubleValue).sum();
-            Some((sum as f32).clamp(0.0, 100.0))
+            let good = buf.iter().take(n as usize).filter(|v| v.FmtValue.CStatus <= 1);
+            Some(busiest(good.map(|v| (v.szName.to_string().unwrap_or_default(), v.FmtValue.Anonymous.doubleValue))))
         }
+    }
+}
+
+impl Drop for Gpu {
+    fn drop(&mut self) {
+        unsafe { PdhCloseQuery(self.query) };
     }
 }
 

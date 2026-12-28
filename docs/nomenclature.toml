@@ -38,6 +38,9 @@ MEN = "Menus en verre"
 IMG = "Images de Windows"
 MIN = "Miniatures"
 AFF = "Vues de l’explorateur (shade-core)"
+ZNE = "Zone de notification (shade-core)"
+ZNT = "Zone de notification"
+APV = "Aperçus des fenêtres"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -1354,8 +1357,8 @@ titre = "Plein écran"
 definition = "Reconnaît un jeu ou une vidéo en plein écran."
 
 [codes.DAP-18]
-titre = "Barre de Windows momentanée"
-definition = "Montre la barre de Windows tant que la souris reste près d’elle."
+titre = "Survol prolongé"
+definition = "Ouvre et ferme les aperçus, les autres icônes et les messages."
 
 [codes.DAP-19]
 titre = "Souris"
@@ -1832,3 +1835,99 @@ definition = "Déplacement au clavier dans la grille."
 [codes.AFF-06]
 titre = "Cadre"
 definition = "Éléments touchés par le cadre de sélection."
+
+[codes.MOD-29]
+titre = "Charge de la carte graphique"
+definition = "Additionne les programmes par moteur, puis garde le moteur le plus chargé, comme le Gestionnaire des tâches."
+
+[codes.ZNE-01]
+titre = "Demande"
+definition = "Ajout, changement ou retrait d’une icône."
+
+[codes.ZNE-02]
+titre = "Lecture"
+definition = "Lit le bloc envoyé par une application, sans jamais lire hors du bloc."
+
+[codes.ZNE-03]
+titre = "Icône"
+definition = "Icône reçue et fenêtre à prévenir."
+
+[codes.ZNE-04]
+titre = "Application"
+definition = "Met à jour la liste."
+
+[codes.ZNE-05]
+titre = "Clic"
+definition = "Messages attendus par l’application selon sa version."
+
+[codes.ZNT-01]
+titre = "Hôte"
+definition = "Fenêtre qui reçoit les icônes à la place de la barre de Windows."
+
+[codes.ZNT-02]
+titre = "Fil"
+definition = "Demande aux applications d’ajouter leurs icônes, au début et à la fin."
+
+[codes.ZNT-03]
+titre = "Relais"
+definition = "Transmet tout à l’Explorateur, s’il tourne, pour qu’il garde une liste complète."
+
+[codes.ZNT-04]
+titre = "Messages"
+definition = "Reçoit les demandes et retire les icônes des programmes fermés."
+
+[codes.ZNT-05]
+titre = "Envoi d’un clic"
+definition = "Prévient l’application."
+
+[codes.ZNT-06]
+titre = "Icônes choisies dans Windows"
+definition = "Reprend le choix « toujours visible » de Windows."
+
+[codes.IMG-03]
+titre = "Icône reçue"
+definition = "Convertit une icône, avec sa transparence."
+
+[codes.TSK-04]
+titre = "Programme"
+definition = "Programme d’une fenêtre."
+
+[codes.APV-01]
+titre = "État"
+definition = "Cartes affichées."
+
+[codes.APV-02]
+titre = "Dessin"
+definition = "Une carte par fenêtre, au-dessus de l’icône."
+
+[codes.APV-03]
+titre = "Images en direct"
+definition = "Fournies par Windows, sans copie en mémoire."
+
+[codes.DOC-09]
+titre = "Icônes de notification"
+definition = "Icônes choisies pour la barre, ou les autres."
+
+[codes.DOC-10]
+titre = "Autres icônes"
+definition = "Grille ouverte par la flèche."
+
+[codes.DOC-11]
+titre = "Message"
+definition = "Bulle d’une application, seulement si Windows ne l’affiche pas."
+
+[codes.DAP-40]
+titre = "Remplacement"
+definition = "Indique si SHADE tient lieu de barre."
+
+[codes.DAP-41]
+titre = "Zone de notification"
+definition = "Lance ou arrête l’hôte et relit les icônes."
+
+[codes.DAP-42]
+titre = "Clic sur une icône"
+definition = "Distingue le double clic."
+
+[codes.DAP-43]
+titre = "Fenêtres de la barre"
+definition = "Souris sur les aperçus, les icônes et les messages."

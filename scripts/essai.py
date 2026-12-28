@@ -97,8 +97,21 @@ def rect(h):
     return tuple(r)
 
 
+def owner(h):
+    pid = ctypes.c_ulong()
+    user.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    try:
+        return psutil.Process(pid.value).name().lower()
+    except psutil.Error:
+        return ""
+
+
 def bar():
-    return bool(user.IsWindowVisible(user.FindWindowW("Shell_TrayWnd", None)))
+    h = 0
+    while h := user.FindWindowExW(None, h, "Shell_TrayWnd", None):
+        if owner(h) == "explorer.exe":
+            return bool(user.IsWindowVisible(h))
+    return False
 
 
 def title(h):
@@ -124,6 +137,38 @@ def timed(args):
     until(lambda: find("ShadeFichiers"))
     return (time.perf_counter() - at) * 1000
 
+
+ICON = '''
+import ctypes, sys
+from ctypes import wintypes as w
+u, k, sh = ctypes.windll.user32, ctypes.windll.kernel32, ctypes.windll.shell32
+P = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+u.DefWindowProcW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+u.DefWindowProcW.restype = ctypes.c_ssize_t
+u.LoadIconW.restype = w.HICON
+u.LoadIconW.argtypes = [w.HINSTANCE, ctypes.c_void_p]
+class C(ctypes.Structure):
+    _fields_ = [("s", w.UINT), ("p", P), ("a", ctypes.c_int), ("b", ctypes.c_int), ("i", w.HINSTANCE), ("h", w.HICON), ("c", w.HANDLE), ("g", w.HBRUSH), ("m", w.LPCWSTR), ("n", w.LPCWSTR)]
+class N(ctypes.Structure):
+    _fields_ = [("cb", w.DWORD), ("hwnd", w.HWND), ("uid", w.UINT), ("flags", w.UINT), ("msg", w.UINT), ("icon", w.HICON), ("tip", w.WCHAR * 128), ("state", w.DWORD), ("mask", w.DWORD), ("info", w.WCHAR * 256), ("ver", w.UINT), ("title", w.WCHAR * 64), ("iflags", w.DWORD), ("guid", ctypes.c_byte * 16), ("bicon", w.HICON)]
+def proc(h, m, a, b):
+    if m == 0x8001:
+        with open(sys.argv[2], "a") as f:
+            f.write(f"{b & 0xFFFF:x} ")
+    return u.DefWindowProcW(h, m, a, b)
+keep = P(proc)
+c = C(p=keep, n="EssaiIcone")
+u.RegisterClassW(ctypes.byref(c))
+u.CreateWindowExW.restype = w.HWND
+h = u.CreateWindowExW(0, "EssaiIcone", "essai", 0, 0, 0, 0, 0, None, None, None, None)
+d = N(cb=ctypes.sizeof(N), hwnd=h, uid=3, flags=7, msg=0x8001, icon=u.LoadIconW(None, 32516 + int(sys.argv[1])), tip="Essai " + sys.argv[1])
+sh.Shell_NotifyIconW(0, ctypes.byref(d))
+d.ver = 4
+sh.Shell_NotifyIconW(4, ctypes.byref(d))
+m = w.MSG()
+while u.GetMessageW(ctypes.byref(m), None, 0, 0) > 0:
+    u.DispatchMessageW(ctypes.byref(m))
+'''
 
 start = area()
 print(f"MESURE explorer.exe : {sum(p.memory_info().private for p in psutil.process_iter(['name']) if p.info['name'] == 'explorer.exe') / 2**20:.1f} Mo privés")
@@ -217,6 +262,21 @@ press(0x0D)
 check("barre de Windows masquée", until(lambda: not bar()))
 time.sleep(4)
 check("place réservée", area()[3] < user.GetSystemMetrics(1) and area()[3] > start[3] - 120, area())
+with open(os.path.join(out, "icone.py"), "w", encoding="utf-8") as f:
+    f.write(ICON)
+icons = [subprocess.Popen([sys.executable, os.path.join(out, "icone.py"), str(i), os.path.join(out, f"icone-{i}.txt")]) for i in range(2)]
+time.sleep(4)
+l, t, r, b = rect(dock)
+user.SetCursorPos(l + 30, t - 200)
+time.sleep(1)
+shot("7a-notification")
+user.SetCursorPos(l + 78, b - 25)
+time.sleep(1.5)
+shot("7b-miniatures")
+check("miniatures au survol", bool(find("ShadeDock", "Aperçus SHADE")))
+user.SetCursorPos(l + 30, t - 300)
+time.sleep(1.2)
+check("miniatures refermées", not find("ShadeDock", "Aperçus SHADE"))
 press(0x5B)
 time.sleep(2.5)
 menu = user.FindWindowW("ShadeDock", "Menu SHADE")
@@ -231,6 +291,26 @@ user.ShowWindow(user.GetForegroundWindow(), 3)
 time.sleep(2.5)
 shot("8-agrandie")
 
+d = read("dock.json")
+exes = os.path.basename(sys.executable).lower()
+l, t, r, b = rect(dock)
+user.SetCursorPos(l + 30, t - 200)
+time.sleep(0.5)
+click(r - 262, b - 25)
+time.sleep(0.5)
+shot("8b-autres-icones")
+h = find("ShadeDock", "Icônes SHADE")
+check("autres icônes", bool(h))
+if h:
+    x0, y0, x1, y1 = rect(h)
+    for n in range(8):
+        click(x0 + 28 + n % 5 * 40, y0 + 28 + n // 5 * 40, True)
+        if not find("ShadeDock", "Icônes SHADE"):
+            press(0x1B)
+            click(r - 262, b - 25)
+got = [open(os.path.join(out, f"icone-{i}.txt")).read() if os.path.exists(os.path.join(out, f"icone-{i}.txt")) else "" for i in range(2)]
+check("les applications reçoivent les clics", all("7b" in g for g in got), got)
+[i.kill() for i in icons]
 c = read("reglages.json")
 c["verre"] = c.get("verre", {}) | {"accent": "#17b8a6", "teinte": "#12332c"}
 write("reglages.json", c)

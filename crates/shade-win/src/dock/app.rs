@@ -12,12 +12,13 @@ use shade_core::dock::{self, App, Click, DockConfig, Item, Pin, WinTap};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::paint::Font;
+use shade_core::tray::{Bubble, Icon, Touch};
 use shade_core::ui::{Box2, Brush, Edit};
 use shade_win::audio::{Source, Volume};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor, Wallpaper};
-use shade_win::{bus, prompt, shell, sys};
+use shade_win::{bus, image, prompt, shell, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -33,9 +34,11 @@ use windows::core::{PCWSTR, w};
 use super::apps;
 use super::bar::{Icons, Spot, down};
 use super::launcher::{self, Launcher};
+use super::previews::Previews;
 use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::Tasks;
+use super::tray::{self, Zone};
 use crate::{fichiers, host};
 use shade_win::panel::Panel;
 
@@ -84,6 +87,7 @@ pub enum Act {
     Modules,
     Replace,
     WinKey,
+    Zone(String),
     Size(f32),
     Autostart,
     Look(Look),
@@ -114,6 +118,18 @@ pub struct Dock {
     pub bar: Panel,
     pub start: Panel,
     pub tip: Panel,
+    pub view: Panel,
+    pub previews: Previews,
+    pub rest: Panel,
+    pub rest_open: bool,
+    pub rest_over: Option<usize>,
+    pub rest_hits: Vec<(Box2, usize)>,
+    pub toast: Panel,
+    pub bubble: Option<(Bubble, Instant)>,
+    pub zone: Vec<Icon>,
+    host: Option<Zone>,
+    since: Instant,
+    tapped: Option<(usize, Instant)>,
     pub icons: Icons,
     pub items: Vec<Item>,
     pub status: Status,
@@ -137,7 +153,6 @@ pub struct Dock {
     apps_rx: Option<Receiver<Vec<App>>>,
     ticks: u32,
     tries: HashMap<String, (RECT, u32)>,
-    peek: Option<u32>,
     closed: Instant,
     pressed: Option<Spot>,
     windows: Vec<isize>,
@@ -201,7 +216,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         bus::leave(root);
         ROOT.store(0, Ordering::Relaxed);
         if let Some(d) = DOCK.with(|d| d.borrow_mut().take()) {
-            [d.bar.hwnd, d.start.hwnd, d.tip.hwnd].into_iter().for_each(|h| {
+            [d.bar.hwnd, d.start.hwnd, d.tip.hwnd, d.view.hwnd, d.rest.hwnd, d.toast.hwnd].into_iter().for_each(|h| {
                 let _ = DestroyWindow(h);
             });
         }
@@ -311,6 +326,18 @@ impl Dock {
             brush: Brush::new(Font::sans()?.with_fallback(shell::fallback)),
             start: Panel::new(CLASS, "Menu SHADE", WINDOW_EX_STYLE(0))?,
             tip: Panel::new(CLASS, "", WS_EX_NOACTIVATE | WS_EX_TRANSPARENT)?,
+            view: Panel::new(CLASS, "Aperçus SHADE", WS_EX_NOACTIVATE)?,
+            previews: Previews::default(),
+            rest: Panel::new(CLASS, "Icônes SHADE", WS_EX_NOACTIVATE)?,
+            rest_open: false,
+            rest_over: None,
+            rest_hits: Vec::new(),
+            toast: Panel::new(CLASS, "Message SHADE", WS_EX_NOACTIVATE)?,
+            bubble: None,
+            zone: Vec::new(),
+            host: None,
+            since: Instant::now(),
+            tapped: None,
             icons,
             items: Vec::new(),
             status: Status::default(),
@@ -335,7 +362,6 @@ impl Dock {
             apps_rx: None,
             ticks: 0,
             tries: HashMap::new(),
-            peek: None,
             closed: Instant::now(),
             pressed: None,
             windows: Vec::new(),
@@ -369,6 +395,7 @@ impl Dock {
         self.monitor = m;
         self.tries.clear();
         watch_key(self.cfg.remplacer_barre && self.cfg.touche_windows);
+        self.notify();
         self.keep();
         self.refresh();
         self.keep();
@@ -381,9 +408,7 @@ impl Dock {
     fn keep(&mut self) {
         let bars = taskbar::bars();
         let replace = self.cfg.remplacer_barre;
-        if self.peek.is_none() {
-            taskbar::show(!replace);
-        }
+        taskbar::show(!replace);
         for m in screen::monitors() {
             let mut want = if replace { m.rect } else { taskbar::room(&m, &bars) };
             if m.name == self.monitor.name {
@@ -418,11 +443,15 @@ impl Dock {
         let pins = self.cfg.epingles.as_deref().unwrap_or_default();
         let v = dock::merge(pins, &t, &mut self.order);
         if v.len() != self.items.len() {
+            self.close_previews();
             (self.over, self.drag) = (None, None);
         }
         self.items = v;
         self.ease();
         self.paint_bar();
+        if let Some(i) = self.previews.item {
+            self.paint_previews(i);
+        }
     }
 
     // [DAP-14]
@@ -442,6 +471,8 @@ impl Dock {
     // [DAP-15]
     fn wake(&mut self) {
         let mut any = self.icons.receive();
+        self.notify();
+        any |= self.host.is_some();
         while let Ok(s) = self.status_rx.try_recv() {
             self.status = s;
             any = true;
@@ -477,8 +508,8 @@ impl Dock {
         if self.drag.is_none() && DIRTY.swap(false, Ordering::Relaxed) {
             self.refresh();
         }
-        self.peeking();
-        self.bar.show(self.peek.is_none() && (mine || !self.fullscreen(f)));
+        self.hovering();
+        self.bar.show(mine || !self.fullscreen(f));
         if self.ticks.is_multiple_of(10) {
             self.relook();
             self.keep();
@@ -516,14 +547,76 @@ impl Dock {
         )
     }
 
+    // [DAP-40]
+    pub fn replacing(&self) -> bool {
+        self.cfg.remplacer_barre
+    }
+
+    // [DAP-41]
+    fn notify(&mut self) {
+        let on = self.replacing();
+        if on && self.host.is_none() {
+            self.host = Zone::start(self.bar.hwnd);
+        } else if !on {
+            self.host = None;
+            self.rest_open = false;
+        }
+        if on && self.cfg.zone.is_none() {
+            self.cfg.zone = Some(tray::promoted());
+            self.save();
+        }
+        let size = (18.0 * self.k).round() as u32;
+        let (v, b) = tray::read(|t| (t.icons.clone(), t.bubbles.drain(..).next_back())).unwrap_or_default();
+        self.zone = v
+            .into_iter()
+            .map(|mut i| {
+                i.picture = i.picture.and_then(|p| image::fit(p, size, size, false));
+                i
+            })
+            .collect();
+        if let Some(b) = b {
+            tray::answer(b.hwnd, b.uid, 0x402);
+            self.bubble = Some((b, Instant::now()));
+            self.paint_bubble();
+        }
+        self.paint_rest();
+    }
+
     // [DAP-18]
-    fn peeking(&mut self) {
-        let Some(n) = self.peek else { return };
+    fn hovering(&mut self) {
         let p = cursor();
-        let near = self.monitor.contains(p.x, p.y) && p.y > self.monitor.rect.bottom - (420.0 * self.k) as i32;
-        self.peek = if near { Some(0) } else { (n < 10).then_some(n + 1) };
-        if self.peek.is_none() {
-            taskbar::show(false);
+        let within = |a: [i32; 4], e: i32| p.x >= a[0] - e && p.y >= a[1] - e && p.x < a[0] + a[2] + e && p.y < a[1] + a[3] + e;
+        let pressed = [VK_LBUTTON, VK_RBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0);
+        if self.rest_open && pressed && !within(self.rest.at, 0) && !within(self.bar.at, 0) {
+            self.rest_open = false;
+            self.paint_rest();
+        }
+        if self.bubble.as_ref().is_some_and(|b| b.1.elapsed().as_secs() >= 6) {
+            if let Some((b, _)) = self.bubble.take() {
+                tray::answer(b.hwnd, b.uid, 0x404);
+            }
+            self.paint_bubble();
+        }
+        let still = self.since.elapsed().as_millis();
+        match (self.over, self.previews.item) {
+            _ if self.open || self.drag.is_some() || pressed && !within(self.view.at, 0) => self.close_previews(),
+            (Some(Spot::App(i)), now) if now != Some(i) => {
+                if still >= if now.is_some() { 180 } else { 350 } {
+                    if self.items.get(i).is_some_and(|t| !t.windows.is_empty()) {
+                        self.paint_previews(i);
+                    } else {
+                        self.close_previews();
+                    }
+                }
+            }
+            (_, Some(i)) => {
+                let on = self.over == Some(Spot::App(i)) || within(self.view.at, (10.0 * self.k) as i32);
+                self.previews.away = if on { 0 } else { self.previews.away + 1 };
+                if self.previews.away > 3 {
+                    self.close_previews();
+                }
+            }
+            _ => {}
         }
     }
 
@@ -541,6 +634,7 @@ impl Dock {
         let s = self.hits.iter().find(|h| h.0.has(x, y)).map(|h| h.1);
         if s != self.over {
             self.over = s;
+            self.since = Instant::now();
             self.paint_tip();
             self.next();
         }
@@ -587,9 +681,13 @@ impl Dock {
             Some(Spot::Ai) => Then::Menu(self.ai(), mid),
             Some(Spot::Drawer) => Then::Menu(self.drawer(), mid),
             Some(Spot::Tray) => {
-                self.peek = Some(0);
-                taskbar::show(true);
+                self.rest_open = !self.rest_open;
                 self.tip.show(false);
+                self.paint_rest();
+                Then::Nothing
+            }
+            Some(Spot::Notice(i)) => {
+                self.notice(i, Touch::Left);
                 Then::Nothing
             }
             Some(Spot::Volume) => {
@@ -600,6 +698,15 @@ impl Dock {
             Some(Spot::Net | Spot::Battery) => Then::Keys(VK_A),
             Some(Spot::Clock) => Then::Keys(VK_N),
             None => Then::Nothing,
+        }
+    }
+
+    // [DAP-42]
+    fn notice(&mut self, i: usize, t: Touch) {
+        let twice = t == Touch::Left && self.tapped.is_some_and(|p| p.0 == i && p.1.elapsed().as_millis() < unsafe { GetDoubleClickTime() } as u128);
+        self.tapped = (t == Touch::Left && !twice).then(|| (i, Instant::now()));
+        if let Some(z) = self.zone.get(i) {
+            tray::touch(z, if twice { Touch::Double } else { t });
         }
     }
 
@@ -674,6 +781,17 @@ impl Dock {
         if self.cfg.remplacer_barre {
             v.push(Row::new("Touche Windows : menu SHADE", Act::WinKey).check(self.cfg.touche_windows));
         }
+        if self.replacing() {
+            let mut names: Vec<(String, String)> =
+                self.zone.iter().filter(|z| !z.program.is_empty()).map(|z| (z.program.clone(), z.tip.lines().next().unwrap_or("").to_string())).collect();
+            names.sort();
+            names.dedup_by(|a, b| a.0 == b.0);
+            let on = self.cfg.zone.clone().unwrap_or_default();
+            let rows = names
+                .into_iter()
+                .map(|(p, t)| Row::new(&if t.is_empty() { p.clone() } else { format!("{t}\t{p}") }, Act::Zone(p.clone())).check(on.contains(&p)));
+            v.push(Row::sub("Icônes toujours visibles", rows.collect()));
+        }
         let sizes = [24.0, 28.0, 32.0, 36.0, 42.0, 48.0, 56.0];
         v.extend([
             look::rows(&self.glass, Act::Look),
@@ -744,6 +862,15 @@ impl Dock {
             Act::WinKey => {
                 self.cfg.touche_windows = !self.cfg.touche_windows;
                 self.place();
+            }
+            Act::Zone(p) => {
+                let v = self.cfg.zone.get_or_insert_default();
+                match v.iter().position(|n| *n == p) {
+                    Some(i) => {
+                        v.remove(i);
+                    }
+                    None => v.push(p),
+                }
             }
             Act::Size(s) => {
                 self.cfg.taille = s;
@@ -983,12 +1110,78 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
     Some(LRESULT(0))
 }
 
+// [DAP-43]
+fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
+    let (x, y) = point(l);
+    match (n, m) {
+        (1, WM_MOUSEMOVE) => {
+            with(|d| {
+                let o = d.previews.cards.iter().position(|c| c.0.has(x, y));
+                if o != d.previews.over {
+                    d.previews.over = o;
+                    if let Some(i) = d.previews.item {
+                        d.paint_previews(i);
+                    }
+                }
+            });
+        }
+        (1, WM_LBUTTONUP | WM_MBUTTONUP) => {
+            let c = with(|d| d.previews.cards.iter().find(|c| c.0.has(x, y)).copied()).flatten();
+            if let Some((_, close, h)) = c {
+                if m == WM_MBUTTONUP || close.has(x, y) {
+                    bus::post(h, WM_CLOSE, 0, 0);
+                } else {
+                    with(Dock::close_previews);
+                    reveal(h);
+                }
+            }
+        }
+        (2, WM_MOUSEMOVE) => {
+            with(|d| {
+                let o = d.rest_hits.iter().find(|h| h.0.has(x, y)).map(|h| h.1);
+                if o != d.rest_over {
+                    d.rest_over = o;
+                    d.paint_rest();
+                }
+            });
+        }
+        (2, WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP) => {
+            let t = match m {
+                WM_LBUTTONUP => Touch::Left,
+                WM_RBUTTONUP => Touch::Right,
+                _ => Touch::Middle,
+            };
+            with(|d| {
+                if let Some(i) = d.rest_hits.iter().find(|h| h.0.has(x, y)).map(|h| h.1) {
+                    d.notice(i, t);
+                    d.rest_open = t == Touch::Left;
+                    d.paint_rest();
+                }
+            });
+        }
+        (3, WM_LBUTTONUP) => {
+            with(|d| {
+                if let Some((b, _)) = d.bubble.take() {
+                    tray::answer(b.hwnd, b.uid, 0x405);
+                }
+                d.paint_bubble();
+            });
+        }
+        _ => return None,
+    }
+    Some(LRESULT(0))
+}
+
 // [DAP-38]
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if h.0 as isize != ROOT.load(Ordering::Relaxed) {
-        if with(|d| h == d.start.hwnd).unwrap_or(false)
-            && let Some(r) = start_message(m, w, l)
-        {
+        let which = with(|d| [d.start.hwnd, d.view.hwnd, d.rest.hwnd, d.toast.hwnd].iter().position(|p| *p == h)).flatten();
+        let r = match which {
+            Some(0) => start_message(m, w, l),
+            Some(n) => side_message(n, m, l),
+            None => None,
+        };
+        if let Some(r) = r {
             return r;
         }
         return unsafe { DefWindowProcW(h, m, w, l) };
@@ -1032,10 +1225,24 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         WM_MBUTTONUP => {
             let t = with(|d| match d.hits.iter().find(|h| h.0.has(x, y)).map(|h| h.1) {
                 Some(Spot::App(i)) => d.items.get(i).map(|i| Then::Launch(i.pin.cible.clone())),
+                Some(Spot::Notice(i)) => {
+                    d.notice(i, Touch::Middle);
+                    None
+                }
                 _ => None,
             });
             then(t.flatten());
         }
+        WM_RBUTTONUP
+            if with(|d| {
+                if let Some(Spot::Notice(i)) = d.over {
+                    d.notice(i, Touch::Right);
+                    true
+                } else {
+                    false
+                }
+            })
+            .unwrap_or(false) => {}
         WM_RBUTTONUP => {
             let v = with(|d| d.context(d.hits.iter().find(|h| h.0.has(x, y)).map(|h| h.1)));
             let px = cursor().x;

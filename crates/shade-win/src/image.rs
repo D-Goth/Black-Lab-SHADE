@@ -1,9 +1,11 @@
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDIBits, GetObjectW, HBITMAP,
+    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GdiFlush, GetDIBits,
+    GetObjectW, HBITMAP, SelectObject,
 };
 use windows::Win32::UI::Shell::{IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF, SIIGBF_ICONONLY};
+use windows::Win32::UI::WindowsAndMessaging::{DI_NORMAL, DrawIconEx, HICON};
 use windows::core::{Error, HSTRING, Interface, Result};
 
 // [IMG-01]
@@ -29,6 +31,48 @@ pub fn fit(p: Pixmap, w: u32, h: u32, cover: bool) -> Option<Pixmap> {
     let paint = PixmapPaint { quality: FilterQuality::Bilinear, ..Default::default() };
     o.draw_pixmap(0, 0, p.as_ref(), &paint, Transform::from_row(k, 0.0, 0.0, k, x, y), None);
     Some(o)
+}
+
+// [IMG-03]
+pub fn of_icon(icon: HICON, size: i32) -> Option<Pixmap> {
+    unsafe {
+        let draw = |white: bool| {
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: size,
+                    biHeight: -size,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let dc = CreateCompatibleDC(None);
+            let mut bits = std::ptr::null_mut();
+            let r = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).ok().filter(|_| !bits.is_null()).map(|b| {
+                let old = SelectObject(dc, b.into());
+                let n = (size * size) as usize;
+                let px = std::slice::from_raw_parts_mut(bits.cast::<[u8; 4]>(), n);
+                px.fill([if white { 255 } else { 0 }; 4]);
+                let ok = DrawIconEx(dc, 0, 0, icon, size, size, 0, None, DI_NORMAL).is_ok();
+                let _ = GdiFlush();
+                let v = px.to_vec();
+                SelectObject(dc, old);
+                let _ = DeleteObject(b.into());
+                ok.then_some(v)
+            });
+            let _ = DeleteDC(dc);
+            r.flatten()
+        };
+        let (dark, light) = (draw(false)?, draw(true)?);
+        let mut p = Pixmap::new(size as u32, size as u32)?;
+        for ((o, d), l) in p.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(dark).zip(light) {
+            let a = 255 - (0..3).map(|i| l[i].saturating_sub(d[i])).max().unwrap_or(0);
+            *o = [d[2].min(a), d[1].min(a), d[0].min(a), a];
+        }
+        Some(p)
+    }
 }
 
 // [APL-07]

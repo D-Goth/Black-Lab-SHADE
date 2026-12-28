@@ -168,6 +168,16 @@ pub fn animated(k: Kind) -> bool {
     matches!(k, Kind::Media | Kind::Mic)
 }
 
+// [MOD-29]
+pub fn busiest(engines: impl IntoIterator<Item = (String, f64)>) -> f32 {
+    let mut sums = std::collections::HashMap::new();
+    for (name, v) in engines {
+        let engine = name.find("luid_").map(|i| name[i..].to_string()).unwrap_or(name);
+        *sums.entry(engine).or_insert(0.0) += v.max(0.0);
+    }
+    sums.into_values().fold(0.0, f64::max).min(100.0) as f32
+}
+
 // [MOD-27]
 pub fn gliding(k: Kind, s: Style) -> bool {
     s == Style::Monolith && matches!(k, Kind::System | Kind::Network)
@@ -708,6 +718,14 @@ mod tests {
     use super::*;
     use crate::paint::Font;
     use tiny_skia::Transform;
+
+    #[test]
+    fn carte_graphique_comme_le_gestionnaire_des_taches() {
+        let e = |p: u32, n: u32, v: f64| (format!("pid_{p}_luid_0x0_0xC5_phys_0_eng_{n}_engtype_3D"), v);
+        assert_eq!(busiest([e(1, 0, 60.0), e(2, 0, 12.5), e(1, 3, 47.5)]), 72.5);
+        assert_eq!(busiest([e(1, 0, 90.0), e(2, 0, 30.0)]), 100.0);
+        assert_eq!(busiest([]), 0.0);
+    }
 
     #[test]
     fn decoupage_du_texte() {

@@ -6,8 +6,9 @@ use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::{ABM_GETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetWindowRect, IsWindowVisible, IsZoomed, SPI_SETWORKAREA, SPIF_SENDCHANGE, SWP_ASYNCWINDOWPOS, SWP_HIDEWINDOW, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos, SystemParametersInfoW,
+    EnumWindows, GetClassNameW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, IsZoomed, SPI_SETWORKAREA, SPIF_SENDCHANGE, SWP_ASYNCWINDOWPOS,
+    SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos,
+    SystemParametersInfoW,
 };
 use windows::core::BOOL;
 
@@ -20,7 +21,11 @@ pub fn class(h: HWND) -> String {
 // [BAR-01]
 pub fn bars() -> Vec<(HWND, RECT)> {
     unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
-        if matches!(class(h).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
+        let mut pid = 0;
+        if matches!(class(h).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
+            && unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) } != 0
+            && pid != std::process::id()
+        {
             let mut r = RECT::default();
             let _ = unsafe { GetWindowRect(h, &mut r) };
             unsafe { &mut *(out.0 as *mut Vec<(HWND, RECT)>) }.push((h, r));

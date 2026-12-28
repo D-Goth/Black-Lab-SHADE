@@ -37,6 +37,7 @@ pub struct DockConfig {
     pub taille: f32,
     pub epingles: Option<Vec<Pin>>,
     pub ia: Vec<Pin>,
+    pub zone: Option<Vec<String>>,
     pub utilises: HashMap<String, u32>,
 }
 
@@ -53,6 +54,7 @@ impl Default for DockConfig {
                 Pin::new("Gemini", "https://gemini.google.com"),
                 Pin::new("Le Chat", "https://chat.mistral.ai"),
             ],
+            zone: None,
             utilises: HashMap::new(),
         }
     }

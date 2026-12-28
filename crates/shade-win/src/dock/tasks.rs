@@ -39,8 +39,8 @@ pub fn title(h: HWND) -> String {
     wide(&b)
 }
 
-// [TSK-02]
-fn identity(h: HWND) -> (String, String) {
+// [TSK-04]
+pub fn program(h: HWND) -> String {
     unsafe {
         let mut pid = 0;
         GetWindowThreadProcessId(h, Some(&mut pid));
@@ -52,6 +52,14 @@ fn identity(h: HWND) -> (String, String) {
             }
             let _ = CloseHandle(p);
         }
+        exe
+    }
+}
+
+// [TSK-02]
+fn identity(h: HWND) -> (String, String) {
+    unsafe {
+        let exe = program(h);
         let id = SHGetPropertyStoreForWindow::<IPropertyStore>(h).and_then(|s| s.GetValue(&APP_ID)).map(|v| v.to_string()).unwrap_or_default();
         (exe, id)
     }

@@ -4,6 +4,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use shade_core::dock::{Item, slot};
 use shade_core::icons;
 use shade_core::paint::{Align, Color};
+use shade_core::tray::Icon;
 use shade_core::ui::Box2;
 use tiny_skia::Pixmap;
 use windows::Win32::System::SystemInformation::GetLocalTime;
@@ -26,6 +27,7 @@ pub enum Spot {
     Ai,
     Drawer,
     Tray,
+    Notice(usize),
     Net,
     Battery,
     Volume,
@@ -99,9 +101,10 @@ impl Dock {
     // [DOC-04]
     fn tools(&self) -> Vec<(Spot, &'static str)> {
         let mut v = vec![(Spot::Ai, icons::SPARK), (Spot::Drawer, icons::BLOCKS)];
-        if self.cfg.remplacer_barre {
+        if self.replacing() && self.notices(false).next().is_some() {
             v.push((Spot::Tray, icons::CARET));
         }
+        v.extend(self.notices(true).map(|(i, _)| (Spot::Notice(i), icons::APP)));
         v.push((
             Spot::Net,
             match self.status.net {
@@ -217,7 +220,14 @@ impl Dock {
             if self.over == Some(s) {
                 f.round(b, z, ir.min(tool / 2.0), ink.alpha(0.12));
             }
-            f.icon(b, d, at + 8.0 * k, (h - 18.0 * k) / 2.0, 18.0 * k, ink.alpha(0.88), false);
+            match s {
+                Spot::Notice(i) if self.zone.get(i).is_some_and(|z| z.picture.is_some()) => {
+                    if let Some(p) = &self.zone[i].picture {
+                        f.image(p, at + (tool - p.width() as f32) / 2.0, (h - p.height() as f32) / 2.0);
+                    }
+                }
+                _ => f.icon(b, d, at + 8.0 * k, (h - 18.0 * k) / 2.0, 18.0 * k, ink.alpha(0.88), false),
+            }
             self.hits.push((z, s));
             at += tool;
         }
@@ -248,7 +258,8 @@ impl Dock {
             }
             Spot::Ai => "Assistants IA".into(),
             Spot::Drawer => "Tiroir à modules".into(),
-            Spot::Tray => "Icônes de notification".into(),
+            Spot::Tray => "Autres icônes".into(),
+            Spot::Notice(i) => self.zone.get(i).map(|z| z.tip.clone()).filter(|t| !t.is_empty())?,
             Spot::Net => match self.status.net {
                 Net::Off => "Hors connexion",
                 Net::Wired => "Réseau filaire",
@@ -265,12 +276,73 @@ impl Dock {
         })
     }
 
+    // [DOC-09]
+    pub fn notices(&self, chosen: bool) -> impl Iterator<Item = (usize, &Icon)> {
+        let list = self.cfg.zone.as_deref().unwrap_or_default();
+        self.zone.iter().enumerate().filter(move |(_, z)| !z.hidden && z.picture.is_some() && list.contains(&z.program) == chosen)
+    }
+
+    // [DOC-10]
+    pub fn paint_rest(&mut self) {
+        let v: Vec<(usize, Option<Pixmap>)> = self.notices(false).map(|(i, z)| (i, z.picture.clone())).collect();
+        if v.is_empty() || !self.rest_open {
+            self.rest_open = false;
+            return self.rest.show(false);
+        }
+        let k = self.k;
+        let (cell, pad) = (40.0 * k, 8.0 * k);
+        let cols = v.len().min(5);
+        let (w, h) = ((cols as f32 * cell + 2.0 * pad) as i32, (v.len().div_ceil(cols) as f32 * cell + 2.0 * pad) as i32);
+        let m = self.monitor.clone();
+        let mid = self.hits.iter().find(|h| h.1 == Spot::Tray).map(|h| h.0.x + h.0.w / 2.0).unwrap_or(0.0);
+        let at = [self.bar.at[0] + mid as i32 - w / 2, self.bar.at[1] - h - (8.0 * k) as i32, w, h];
+        let (ink, r) = (self.ink(), self.radius().min(16.0 * k));
+        let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        self.rest.begin(at, r, &skin);
+        self.rest_hits.clear();
+        for (n, (i, p)) in v.into_iter().enumerate() {
+            let z = Box2::new(pad + (n % cols) as f32 * cell, pad + (n / cols) as f32 * cell, cell, cell);
+            if self.rest_over == Some(i) {
+                self.rest.frame.round(&mut self.brush, z, r * 0.6, ink.alpha(0.13));
+            }
+            if let Some(p) = p {
+                self.rest.frame.image(&p, z.x + (cell - p.width() as f32) / 2.0, z.y + (cell - p.height() as f32) / 2.0);
+            }
+            self.rest_hits.push((z, i));
+        }
+        self.rest.present();
+        self.rest.show(true);
+    }
+
+    // [DOC-11]
+    pub fn paint_bubble(&mut self) {
+        let Some((b, _)) = self.bubble.clone() else { return self.toast.show(false) };
+        let k = self.k;
+        let size = 13.0 * k;
+        let (w, h) = ((340.0 * k) as i32, (84.0 * k) as i32);
+        let m = self.monitor.clone();
+        let x = (self.bar.at[0] + self.bar.at[2] - w).min(m.rect.right - w - 8);
+        let (ink, r) = (self.ink(), self.radius().min(16.0 * k));
+        let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        self.toast.begin([x, self.bar.at[1] - h - (8.0 * k) as i32, w, h], r, &skin);
+        let room = w as f32 - 32.0 * k;
+        let t = self.brush.elide(&b.title, 14.0 * k, true, room);
+        let (l1, l2) = self.brush.wrap(&b.text.replace(['\r', '\n'], " "), size, room);
+        let f = &mut self.toast.frame;
+        f.text(&mut self.brush, 16.0 * k, 26.0 * k, 14.0 * k, &t, Align::Left, true, ink);
+        f.text(&mut self.brush, 16.0 * k, 48.0 * k, size, &l1, Align::Left, false, ink.alpha(0.85));
+        f.text(&mut self.brush, 16.0 * k, 66.0 * k, size, &l2, Align::Left, false, ink.alpha(0.85));
+        self.toast.present();
+        self.toast.show(true);
+    }
+
     // [DOC-07]
     pub fn paint_tip(&mut self) {
-        let text = if self.open || self.drag.is_some_and(|d| d.moved) { None } else { self.label() };
+        let text = if self.open || self.previews.item.is_some() || self.drag.is_some_and(|d| d.moved) { None } else { self.label() };
         let Some(t) = text else { return self.tip.show(false) };
         let Some(z) = self.hits.iter().find(|h| Some(h.1) == self.over).map(|h| h.0) else { return };
         let k = self.k;
+        let t = t.replace(['\r', '\n'], "  ");
         let t = self.brush.elide(&t, 13.0 * k, false, 360.0 * k);
         let (w, h) = ((self.brush.width(&t, 13.0 * k, false) + 24.0 * k).ceil() as i32, (30.0 * k) as i32);
         let m = self.monitor.clone();

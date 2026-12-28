@@ -17,6 +17,14 @@ thread_local! {
 
 // [PRM-01]
 pub fn ask(title: &str, help: &str, value: &str, lines: bool) -> Option<String> {
+    show(title, help, value, lines, false)
+}
+
+pub fn secret(title: &str, help: &str) -> Option<String> {
+    show(title, help, "", false, true)
+}
+
+fn show(title: &str, help: &str, value: &str, lines: bool, hide: bool) -> Option<String> {
     unsafe {
         let inst = GetModuleHandleW(None).ok()?;
         let class = WNDCLASSW {
@@ -71,7 +79,13 @@ pub fn ask(title: &str, help: &str, value: &str, lines: bool) -> Option<String> 
             c
         };
         let extra = if lines { 140 } else { 0 };
-        let multi = if lines { (ES_MULTILINE | ES_WANTRETURN) as u32 | WS_VSCROLL.0 } else { 0 };
+        let multi = if lines {
+            (ES_MULTILINE | ES_WANTRETURN) as u32 | WS_VSCROLL.0
+        } else if hide {
+            ES_PASSWORD as u32
+        } else {
+            0
+        };
         let _ = child(w!("STATIC"), help, WINDOW_EX_STYLE(0), 0, [16, 14, 455, 48], 0);
         let edit =
             child(w!("EDIT"), &value.replace('\n', "\r\n"), WS_EX_CLIENTEDGE, WS_TABSTOP.0 | ES_AUTOHSCROLL as u32 | multi, [16, 68, 452, 28 + extra], 0)

@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use shade_core::archive::{self, ArchiveError, Kind, kind};
 use shade_core::files::{Entry, Family, count, extension, family, fold, weight};
 use shade_core::glass::Backdrop;
 use shade_win::{screen, sys};
@@ -67,6 +68,7 @@ pub enum News {
     Preview(u64, Preview),
     Glass(Box<Option<(Arc<Backdrop>, screen::Monitor)>>),
     Thumb(u64, Option<Pixmap>),
+    Worked(std::result::Result<Vec<PathBuf>, ArchiveError>),
 }
 
 // [EXP-04]
@@ -332,6 +334,16 @@ pub fn preview(post: Post) -> (Sender<Ask>, Arc<AtomicU64>) {
                     if let Ok((i, w, h)) = screen::picture(&name, side, side) {
                         p.facts.push(("Dimensions", format!("{w} × {h}")));
                         p.image = Some(i);
+                    }
+                }
+                Family::Archive if kind(&name) == Some(Kind::Zip) => {
+                    if let Ok((n, size, locked, v)) = archive::list(&path, 80) {
+                        p.facts.push(("Contenu", count(n, "élément", "éléments")));
+                        p.facts.push(("Extrait", weight(size)));
+                        if locked {
+                            p.facts.push(("Accès", "Mot de passe".into()));
+                        }
+                        p.text = v;
                     }
                 }
                 Family::Code | Family::Text | Family::Sheet | Family::Other => p.text = lines(&path),

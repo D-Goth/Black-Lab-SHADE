@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize, Orderin
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::Instant;
 
+use shade_core::archive::{ArchiveError, Meter, stem};
 use shade_core::config::Glass;
 use shade_core::files::{Entry, FilesConfig, Sort, extension, fold, valid_name};
 use shade_core::glass::{Backdrop, text_is_dark};
@@ -34,7 +35,8 @@ use super::scan::{self, Ask, News, Post, Preview, Volume};
 use super::tab::{State, Tab};
 use super::thumbs::Thumbs;
 use super::view::Hit;
-use crate::host;
+use super::work::{self, Task};
+use crate::{host, session};
 
 const CLASS: PCWSTR = w!("ShadeFichiers");
 
@@ -58,6 +60,14 @@ enum Then {
     Quit,
     Send(WPARAM),
     Min,
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        if let Some((_, m)) = &self.work {
+            m.stop.store(true, Ordering::Relaxed);
+        }
+    }
 }
 
 // [FEN-37]
@@ -110,6 +120,8 @@ pub struct App {
     moved: Instant,
     config: Option<PathBuf>,
     named: String,
+    pub work: Option<(String, Arc<Meter>)>,
+    enter: bool,
 }
 
 thread_local! {
@@ -279,6 +291,8 @@ impl App {
             moved: Instant::now(),
             config,
             named: String::new(),
+            work: None,
+            enter: false,
         };
         scan::volumes(a.post.clone());
         a.open_tab(path);
@@ -549,6 +563,7 @@ impl App {
                         self.dirty();
                     }
                 }
+                News::Worked(r) => self.worked(r),
                 News::Thumb(k, p) => {
                     self.thumbs.receive(k, p);
                     self.dirty();
@@ -622,12 +637,17 @@ impl App {
         }
     }
 
-    fn start(&self, p: &Path) -> Option<PathBuf> {
+    fn start(&mut self, p: &Path) -> Option<PathBuf> {
+        if session::alone() && work::archives(&[p.to_path_buf()]) {
+            self.enter = true;
+            self.work(Task::Folder(vec![p.to_path_buf()]));
+            return None;
+        }
         ops::launch(self.hwnd, p, PCWSTR::null(), None, None);
         None
     }
 
-    fn follow(&self, p: &Path) -> Option<PathBuf> {
+    fn follow(&mut self, p: &Path) -> Option<PathBuf> {
         ops::target(p).filter(|t| t.is_dir()).or_else(|| self.start(p))
     }
 
@@ -862,6 +882,11 @@ impl App {
                 self.save();
                 self.after();
             }
+            Hit::Stop => {
+                if let Some((_, m)) = &self.work {
+                    m.stop.store(true, Ordering::Relaxed);
+                }
+            }
             Hit::Views => return Then::Views,
             Hit::Menu => return Then::Settings,
             Hit::Min => return Then::Min,
@@ -908,6 +933,45 @@ impl App {
             v.extend(self.plan().within(r).into_iter().filter_map(|i| t.at(i)).map(|e| e.name.clone()));
         }
         self.tabs[self.tab].picked = v;
+    }
+
+    // [FEN-42]
+    fn work(&mut self, t: Task) {
+        if self.work.is_some() {
+            return sys::alert("Une archive est déjà en cours dans cette fenêtre.");
+        }
+        let m = Arc::new(Meter::default());
+        self.work = Some((t.label(), m.clone()));
+        let post = self.post.clone();
+        work::start(t, m, move |r| {
+            post.send(News::Worked(r));
+        });
+        unsafe { SetTimer(Some(self.hwnd), 3, 100, None) };
+        self.dirty();
+    }
+
+    fn worked(&mut self, r: Result<Vec<PathBuf>, ArchiveError>) {
+        self.work = None;
+        let enter = std::mem::take(&mut self.enter);
+        let _ = unsafe { KillTimer(Some(self.hwnd), 3) };
+        match r {
+            Ok(v) => {
+                let Some(p) = v.first() else { return };
+                if enter {
+                    return self.go(p.clone(), true);
+                }
+                let t = &mut self.tabs[self.tab];
+                if p.parent() == Some(&t.path) {
+                    t.wanted = p.file_name().map(|n| n.to_string_lossy().into_owned());
+                }
+                self.reload();
+            }
+            Err(ArchiveError::Stopped) => self.reload(),
+            Err(e) => {
+                let t = e.to_string();
+                std::thread::spawn(move || sys::alert(&t));
+            }
+        }
     }
 
     // [FEN-39]
@@ -1231,6 +1295,9 @@ enum Act {
     Paste,
     Rename,
     Trash,
+    Here,
+    Unpack,
+    Pack,
     Favourite,
     More,
     Properties,
@@ -1287,6 +1354,12 @@ fn context(hwnd: HWND, row: Option<usize>) {
         let t = &a.tabs[a.tab];
         let (n, dir) = (t.picked.len(), t.current().is_some_and(|e| e.dir));
         let (home, one) = (t.path.as_os_str().is_empty(), n == 1);
+        let v = if home || n > 200 { Vec::new() } else { t.chosen() };
+        let arch = work::archives(&v);
+        let into = match v.as_slice() {
+            [p] => format!("Extraire dans « {} »", stem(&p.file_name().unwrap_or_default().to_string_lossy())),
+            _ => "Extraire chacune dans son dossier".into(),
+        };
         if row.is_some() && n > 0 {
             let mut v = vec![Row::new("Ouvrir\tEntrée", Act::Open).icon(icons::EXTERNAL)];
             if dir {
@@ -1301,12 +1374,19 @@ fn context(hwnd: HWND, row: Option<usize>) {
                 Row::new("Copier\tCtrl+C", Act::Copy).icon(icons::COPY).when(!home),
                 Row::new("Copier le chemin", Act::CopyPath).icon(icons::LINK),
                 Row::Line,
+                Row::new("Extraire ici", Act::Here).icon(icons::ARCHIVE).when(arch && !home),
+                Row::new(&into, Act::Unpack).icon(icons::FOLDER_NEW).when(arch && !home),
+                Row::new("Compresser en ZIP", Act::Pack).icon(icons::ARCHIVE).when(!home),
+                Row::Line,
                 Row::new("Renommer\tF2", Act::Rename).icon(icons::PENCIL).when(!home && one),
                 Row::new("Supprimer\tSuppr", Act::Trash).icon(icons::TRASH).when(!home),
                 Row::Line,
             ]);
             if dir && one && !home {
                 v.push(Row::new("Ajouter aux favoris", Act::Favourite).icon(icons::STAR));
+            }
+            if !arch {
+                v.retain(|r| !matches!(r, Row::Item(_, Act::Here | Act::Unpack)));
             }
             v.push(Row::new("Options des applications…\tMaj+clic droit", Act::More).icon(icons::MORE));
             v.push(Row::new("Propriétés\tAlt+Entrée", Act::Properties).icon(icons::INFO));
@@ -1377,6 +1457,9 @@ fn act(hwnd: HWND, x: Act) {
         Act::Paste => a.paste(),
         Act::Rename => a.rename(),
         Act::Trash => a.remove(false),
+        Act::Here => a.work(Task::Here(a.tabs[a.tab].chosen())),
+        Act::Unpack => a.work(Task::Folder(a.tabs[a.tab].chosen())),
+        Act::Pack => a.work(Task::Pack(a.tabs[a.tab].chosen())),
         Act::Favourite => {
             let t = &a.tabs[a.tab];
             let p = t.chosen().first().unwrap_or(&t.path).display().to_string();
@@ -1568,6 +1651,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         WM_SETTINGCHANGE if w.0 == SPI_SETDESKWALLPAPER.0 as usize => {
             with(|a| a.reglass());
+        }
+        WM_TIMER if w.0 == 3 => {
+            with(|a| a.dirty());
         }
         scan::WAKE => {
             with(App::news);

@@ -4,6 +4,7 @@ use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use shade_core::archive::ArchiveError;
 use shade_core::desk::{DeskConfig, place};
 use shade_core::files::natural;
 use shade_core::icons;
@@ -24,6 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use super::dock::{app::WAKE, apps, bar::Icons};
+use super::fichiers::work::{self, Task};
 use super::fichiers::{self, ops};
 use super::{host, session};
 
@@ -351,6 +353,10 @@ fn open(h: HWND, v: Vec<Item>) {
         } else if i.dir {
             fichiers::win::open(i.path.clone(), false);
         } else {
+            if work::archives(std::slice::from_ref(&i.path)) {
+                act(h, Act::Unpack);
+                continue;
+            }
             match shell::target(&i.path).filter(|t| t.is_dir()) {
                 Some(t) => fichiers::win::open(t, false),
                 None => shell::launch(h, &i.path, PCWSTR::null(), None, None),
@@ -372,6 +378,9 @@ enum Act {
     Paste,
     Rename,
     Trash,
+    Here,
+    Unpack,
+    Pack,
     More,
     Properties,
     Empty,
@@ -386,6 +395,7 @@ enum Act {
 // [PLA-10]
 fn context(h: HWND) {
     let v = picked();
+    let arch = work::archives(&v.iter().map(|i| i.path.clone()).collect::<Vec<_>>());
     let real = v.iter().all(|i| !virtual_(&i.path));
     let rows = if v.is_empty() {
         vec![
@@ -403,19 +413,27 @@ fn context(h: HWND) {
         ]
     } else if real {
         let one = v.len() == 1;
-        vec![
+        let mut r = vec![
             Row::new("Ouvrir\tEntrée", Act::Open).icon(icons::EXTERNAL),
             Row::new("Ouvrir avec…", Act::With).icon(icons::APP).when(one && !v[0].dir),
             Row::Line,
             Row::new("Couper\tCtrl+X", Act::Cut).icon(icons::CUT),
             Row::new("Copier\tCtrl+C", Act::Copy).icon(icons::COPY),
             Row::Line,
+            Row::new("Extraire ici", Act::Here).icon(icons::ARCHIVE).when(arch),
+            Row::new("Extraire dans un dossier", Act::Unpack).icon(icons::FOLDER_NEW).when(arch),
+            Row::new("Compresser en ZIP", Act::Pack).icon(icons::ARCHIVE),
+            Row::Line,
             Row::new("Renommer…\tF2", Act::Rename).icon(icons::PENCIL).when(one),
             Row::new("Supprimer\tSuppr", Act::Trash).icon(icons::TRASH),
             Row::Line,
             Row::new("Options des applications…", Act::More).icon(icons::MORE),
             Row::new("Propriétés", Act::Properties).icon(icons::INFO).when(one),
-        ]
+        ];
+        if !arch {
+            r.retain(|r| !matches!(r, Row::Item(_, Act::Here | Act::Unpack)));
+        }
+        r
     } else {
         let bin = v.iter().any(|i| i.path.to_string_lossy() == BIN);
         let mut r = vec![Row::new("Ouvrir", Act::Open).icon(icons::EXTERNAL)];
@@ -451,6 +469,20 @@ fn act(h: HWND, a: Act) {
                     Err(m) => sys::alert(m),
                 }
             }
+        }
+        Act::Here | Act::Unpack | Act::Pack if !v.is_empty() => {
+            let t = match a {
+                Act::Here => Task::Here(v),
+                Act::Unpack => Task::Folder(v),
+                _ => Task::Pack(v),
+            };
+            work::start(t, Default::default(), |r| {
+                if let Err(e) = r
+                    && !matches!(e, ArchiveError::Stopped)
+                {
+                    sys::alert(&e.to_string());
+                }
+            });
         }
         Act::Trash if !v.is_empty() => ops::run(h, ops::Job::Trash(v)),
         Act::More if !v.is_empty() => {

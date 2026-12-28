@@ -31,6 +31,7 @@ pub enum Hit {
     Bar,
     Panel,
     Views,
+    Stop,
     Menu,
     Min,
     Max,
@@ -621,6 +622,18 @@ impl App {
     fn draw_foot(&mut self, ink: &Ink) {
         let (w, h) = (self.frame.w as f32 / self.k, self.frame.h as f32 / self.k);
         let left = self.list_box().x + 14.0;
+        if let Some((label, part)) = self.work.as_ref().map(|(l, m)| (l.clone(), m.part())) {
+            let t = part.map(|p| format!("{label}  ·  {:.0} %", p * 100.0)).unwrap_or(format!("{label}…"));
+            let t = self.brush.elide(&t, 13.0, false, (w - left - 230.0).max(60.0));
+            self.text(left, h - 9.0, 13.0, &t, Align::Left, false, ink.fg);
+            let x = left + self.brush.width(&t, 13.0, false) + 14.0;
+            self.round(Box2::new(x, h - 16.0, 140.0, 5.0), 2.5, ink.fg.alpha(0.16));
+            if let Some(p) = part.filter(|p| *p > 0.0) {
+                self.round(Box2::new(x, h - 16.0, (140.0 * p).max(5.0), 5.0), 2.5, ink.accent);
+            }
+            self.button(Box2::new(x + 146.0, h - 25.0, 22.0, 22.0), icons::CLOSE, Hit::Stop, true, ink);
+            return;
+        }
         let t = &self.tabs[self.tab];
         let (n, size) = t.weigh();
         let mut s = count(t.view.len(), if t.search.is_some() { "résultat" } else { "élément" }, if t.search.is_some() { "résultats" } else { "éléments" });

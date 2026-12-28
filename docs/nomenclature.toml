@@ -44,6 +44,8 @@ APV = "Aperçus des fenêtres"
 SES = "Session sans l’Explorateur"
 PLN = "Bureau (shade-core)"
 PLA = "Bureau"
+ARC = "Archives (shade-core)"
+TRV = "Travaux sur les archives"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -2066,3 +2068,71 @@ definition = "Exécute l’action choisie."
 [codes.PLA-12]
 titre = "Messages"
 definition = "Souris, clavier, écrans et fichiers déposés."
+
+[codes.ARC-01]
+titre = "Erreurs"
+definition = "Causes d’échec, en clair."
+
+[codes.ARC-02]
+titre = "Avancement"
+definition = "Part faite et demande d’arrêt."
+
+[codes.ARC-03]
+titre = "Genre"
+definition = "ZIP lu par SHADE ; les autres formats sont confiés à Windows."
+
+[codes.ARC-04]
+titre = "Nom libre"
+definition = "Ajoute un numéro plutôt que d’écraser."
+
+[codes.ARC-05]
+titre = "Nom sûr"
+definition = "Refuse de sortir du dossier et remplace les noms interdits par Windows."
+
+[codes.ARC-06]
+titre = "Dates"
+definition = "Passe des dates du ZIP, en heure locale, à celles du système."
+
+[codes.ARC-07]
+titre = "Parcours"
+definition = "Liste les fichiers sans suivre les liens."
+
+[codes.ARC-08]
+titre = "Compression"
+definition = "Écrit dans un fichier provisoire, renommé à la fin."
+
+[codes.ARC-09]
+titre = "Extraction"
+definition = "Vérifie la place, puis retire ce qui a été créé en cas d’échec."
+
+[codes.ARC-10]
+titre = "Contenu"
+definition = "Liste pour l’aperçu, sans rien extraire."
+
+[codes.TRV-01]
+titre = "Travail"
+definition = "Compresser, extraire ici ou dans un dossier."
+
+[codes.TRV-02]
+titre = "Fil"
+definition = "Travaille à côté de l’affichage."
+
+[codes.TRV-03]
+titre = "Exécution"
+definition = "Choisit les noms et la méthode."
+
+[codes.TRV-04]
+titre = "Mot de passe"
+definition = "Demande le mot de passe, sans jamais l’enregistrer."
+
+[codes.TRV-05]
+titre = "Autres formats"
+definition = "7z, RAR et tar, avec le programme `tar.exe` fourni par Windows."
+
+[codes.TRV-06]
+titre = "Origine Internet"
+definition = "Reporte la marque des fichiers téléchargés, pour que Windows garde ses avertissements."
+
+[codes.FEN-42]
+titre = "Archive en cours"
+definition = "Lance le travail, puis choisit le résultat."

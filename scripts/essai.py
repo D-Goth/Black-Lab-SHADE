@@ -238,6 +238,52 @@ press(0x24)
 press(0x2E)
 check("corbeille", until(lambda: len(os.listdir(photos)) == 30))
 
+press(0x08)
+time.sleep(1.5)
+
+
+def menu(letters):
+    press(0x5D)
+    time.sleep(0.4)
+    for c in letters:
+        press(ord(c))
+    press(0x0D)
+
+
+zips = os.path.join(out, "archives")
+os.makedirs(os.path.join(zips, "Album"))
+for i in range(4):
+    with open(os.path.join(zips, "Album", f"note {i}.txt"), "w") as f2:
+        f2.write("texte " * 100000)
+with open(os.path.join(zips, "Album", "note 0.txt:Zone.Identifier"), "w") as f2:
+    f2.write("[ZoneTransfer]\nZoneId=3\n")
+subprocess.run(["7z", "a", "-bso0", os.path.join(zips, "Sept.7z"), os.path.join(zips, "Album")], check=True)
+subprocess.run([exe, zips], env=env, check=True)
+time.sleep(2)
+press(0x24)
+menu("CCCC")
+zp = os.path.join(zips, "Album.zip")
+check("compresser", until(lambda: os.path.exists(zp)), os.listdir(zips))
+with open(zp + ":Zone.Identifier", "w") as f2:
+    f2.write("[ZoneTransfer]\nZoneId=3\n")
+time.sleep(1.5)
+shot("4b-archive")
+press(0x5D)
+shot("4c-menu-archive")
+press(0x1B)
+menu("E")
+again = os.path.join(zips, "Album (2)")
+check("extraire ici, sans rien écraser", until(lambda: len(os.listdir(again)) == 4 if os.path.isdir(again) else False), os.listdir(zips))
+time.sleep(0.5)
+check("origine Internet gardée", until(lambda: os.path.exists(os.path.join(again, "note 3.txt:Zone.Identifier")), 5))
+time.sleep(1.2)
+press(ord("S"))
+time.sleep(0.5)
+menu("EE")
+check("extraire un 7z dans son dossier", until(lambda: os.path.exists(os.path.join(zips, "Sept", "Album", "note 3.txt")), 20), os.listdir(zips))
+press(0x11, ord("W"))
+time.sleep(1)
+
 subprocess.run([exe, big], env=env, check=True)
 time.sleep(2.5)
 check("nouvel onglet dans la même fenêtre", title(f) and user.GetForegroundWindow() == f)

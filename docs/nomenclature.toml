@@ -46,6 +46,7 @@ PLN = "Bureau (shade-core)"
 PLA = "Bureau"
 ARC = "Archives (shade-core)"
 TRV = "Travaux sur les archives"
+TMP = "Cadence"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -2140,3 +2141,27 @@ definition = "Lance le travail, puis choisit le résultat."
 [codes.SYS-08]
 titre = "Icône de l’application"
 definition = "Icône intégrée au programme, à la taille demandée par Windows. `scripts/icone.py` la prépare ; le trait rouge est épaissi dans les petites tailles pour rester lisible."
+
+[codes.MOD-30]
+titre = "Cadence"
+definition = "Fréquence de l’écran divisée par un nombre entier, sans dépasser 75 images par seconde : l’animation reste régulière."
+
+[codes.SCR-10]
+titre = "Fréquence de l’écran"
+definition = "Images par seconde réglées dans Windows."
+
+[codes.SCR-11]
+titre = "Écran couvert"
+definition = "Une fenêtre en plein écran ou agrandie ne couvre que son écran : les modules des autres écrans continuent."
+
+[codes.TMP-01]
+titre = "Attente précise"
+definition = "Minuterie de haute précision, que Windows ne ralentit pas en arrière-plan."
+
+[codes.TMP-02]
+titre = "Bridage d’arrière-plan"
+definition = "Demande à Windows de ne pas brider SHADE quand un jeu est au premier plan. Ce réglage ne concerne que SHADE."
+
+[codes.TMP-03]
+titre = "Priorité des fils"
+definition = "Fils d’animation et de son un peu plus prioritaires. Les calculs lourds gardent la priorité normale."

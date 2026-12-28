@@ -178,6 +178,12 @@ pub fn busiest(engines: impl IntoIterator<Item = (String, f64)>) -> f32 {
     sums.into_values().fold(0.0, f64::max).min(100.0) as f32
 }
 
+// [MOD-30]
+pub fn beat(hz: u32) -> u32 {
+    let hz = hz.clamp(24, 1000);
+    1_000_000 * hz.div_ceil(75) / hz
+}
+
 // [MOD-27]
 pub fn gliding(k: Kind, s: Style) -> bool {
     s == Style::Monolith && matches!(k, Kind::System | Kind::Network)
@@ -718,6 +724,13 @@ mod tests {
     use super::*;
     use crate::paint::Font;
     use tiny_skia::Transform;
+
+    #[test]
+    fn cadence_calee_sur_l_ecran() {
+        let fps = |hz| (1_000_000.0 / beat(hz) as f32).round() as u32;
+        assert_eq!([60, 75, 120, 144, 165, 240].map(fps), [60, 75, 60, 72, 55, 60]);
+        assert!(beat(0) > 0);
+    }
 
     #[test]
     fn carte_graphique_comme_le_gestionnaire_des_taches() {

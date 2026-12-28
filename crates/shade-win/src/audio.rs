@@ -12,6 +12,8 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree};
 use windows::core::Result;
 
+use crate::tempo::{self, Tempo};
+
 const TUNINGS: [Tuning; 4] = [BULLSEYE, KITT, KARR, VOX];
 
 // [AUD-01]
@@ -39,6 +41,7 @@ impl Meter {
         let (l, a) = (m.levels.clone(), m.active.clone());
         thread::spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+            tempo::listening();
             while Arc::strong_count(&a) > 1 {
                 if a.load(Ordering::Relaxed) {
                     let _ = listen(src, &l, &a, &loud);
@@ -135,11 +138,12 @@ fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool, loud: &Ato
         c.Start()?;
         (c, cap, fmt)
     };
+    let tempo = Tempo::default();
     let mut an = Analyzer::default();
     let mut lv = [Levels::default(); 4];
     let (mut last, mut heard, mut checked) = (Instant::now(), Instant::now(), Instant::now());
     let r = loop {
-        thread::sleep(Duration::from_millis(8));
+        tempo.wait(Duration::from_millis(8));
         if !active.load(Ordering::Relaxed) {
             break Ok(());
         }

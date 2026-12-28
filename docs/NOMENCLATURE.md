@@ -28,11 +28,11 @@ ne pas le modifier à la main.
 | [`SPC`](#spc) | Analyse du son (shade-core) | 7 |
 | [`FLX`](#flx) | Flux et services (shade-core) | 11 |
 | [`LAY`](#lay) | Placement (shade-core) | 6 |
-| [`MOD`](#mod) | Modules (shade-core) | 29 |
+| [`MOD`](#mod) | Modules (shade-core) | 30 |
 | [`APP`](#app) | Application Windows | 31 |
 | [`SYS`](#sys) | Outils Windows | 8 |
 | [`SRF`](#srf) | Affichage des fenêtres | 4 |
-| [`SCR`](#scr) | Écrans et fond d’écran | 9 |
+| [`SCR`](#scr) | Écrans et fond d’écran | 11 |
 | [`AUD`](#aud) | Son | 9 |
 | [`SEN`](#sen) | Capteurs | 11 |
 | [`SVC`](#svc) | Services en ligne | 9 |
@@ -69,6 +69,7 @@ ne pas le modifier à la main.
 | [`PLA`](#pla) | Bureau | 12 |
 | [`ARC`](#arc) | Archives (shade-core) | 10 |
 | [`TRV`](#trv) | Travaux sur les archives | 6 |
+| [`TMP`](#tmp) | Cadence | 3 |
 
 ## CFG
 
@@ -1390,7 +1391,7 @@ pub fn animated(k: Kind) -> bool {
 
 Point d’entrée du dessin.
 
-`crates/shade-core/src/modules.rs` ligne 186
+`crates/shade-core/src/modules.rs` ligne 192
 
 ```rust
 pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: &Look) {
@@ -1406,7 +1407,7 @@ pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: 
 
 Contexte de dessin d’un module.
 
-`crates/shade-core/src/modules.rs` ligne 195
+`crates/shade-core/src/modules.rs` ligne 201
 
 ```rust
 struct Pen<'a, 'b> {
@@ -1421,7 +1422,7 @@ struct Pen<'a, 'b> {
 
 Débit lisible.
 
-`crates/shade-core/src/modules.rs` ligne 207
+`crates/shade-core/src/modules.rs` ligne 213
 
 ```rust
 pub fn rate(bytes: f32) -> String {
@@ -1440,7 +1441,7 @@ pub fn rate(bytes: f32) -> String {
 
 Coupe un texte trop long.
 
-`crates/shade-core/src/modules.rs` ligne 219
+`crates/shade-core/src/modules.rs` ligne 225
 
 ```rust
 pub fn clip(t: &str, n: usize) -> String {
@@ -1452,7 +1453,7 @@ pub fn clip(t: &str, n: usize) -> String {
 
 Répartit un texte sur quelques lignes.
 
-`crates/shade-core/src/modules.rs` ligne 224
+`crates/shade-core/src/modules.rs` ligne 230
 
 ```rust
 pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
@@ -1474,7 +1475,7 @@ pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
 
 Titre d’un module et son trait d’accent.
 
-`crates/shade-core/src/modules.rs` ligne 274
+`crates/shade-core/src/modules.rs` ligne 280
 
 ```rust
 fn title(&mut self, x: f32, y: f32, t: &str) {
@@ -1488,7 +1489,7 @@ fn title(&mut self, x: f32, y: f32, t: &str) {
 
 Jauge en anneau.
 
-`crates/shade-core/src/modules.rs` ligne 281
+`crates/shade-core/src/modules.rs` ligne 287
 
 ```rust
 fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
@@ -1501,7 +1502,7 @@ fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
 
 Six anneaux qui s’ouvrent depuis le bas, ou depuis le haut en variante inversée.
 
-`crates/shade-core/src/modules.rs` ligne 287
+`crates/shade-core/src/modules.rs` ligne 293
 
 ```rust
 fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
@@ -1518,7 +1519,7 @@ fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
 
 Cinq colonnes en miroir sur neuf niveaux (K.I.T.T., K.A.R.R., Vox Box).
 
-`crates/shade-core/src/modules.rs` ligne 297
+`crates/shade-core/src/modules.rs` ligne 303
 
 ```rust
 fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) {
@@ -1540,7 +1541,7 @@ fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) 
 
 Message affiché quand une donnée distante manque.
 
-`crates/shade-core/src/modules.rs` ligne 315
+`crates/shade-core/src/modules.rs` ligne 321
 
 ```rust
 fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
@@ -1561,7 +1562,7 @@ fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
 
 Dessin d’un module en style Monolith.
 
-`crates/shade-core/src/modules.rs` ligne 342
+`crates/shade-core/src/modules.rs` ligne 348
 
 ```rust
 fn tile(&mut self, k: Kind) {
@@ -1583,7 +1584,7 @@ fn tile(&mut self, k: Kind) {
 
 Avancement, anneaux sonores et bouton de lecture.
 
-`crates/shade-core/src/modules.rs` ligne 521
+`crates/shade-core/src/modules.rs` ligne 527
 
 ```rust
 fn target(&mut self, x: f32, y: f32, t: &Track) {
@@ -1603,7 +1604,7 @@ fn target(&mut self, x: f32, y: f32, t: &Track) {
 
 Petite courbe d’historique.
 
-`crates/shade-core/src/modules.rs` ligne 534
+`crates/shade-core/src/modules.rs` ligne 540
 
 ```rust
 fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: Color, floor: f32) {
@@ -1622,7 +1623,7 @@ fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: C
 
 Dessin d’un module en style Orbit.
 
-`crates/shade-core/src/modules.rs` ligne 575
+`crates/shade-core/src/modules.rs` ligne 581
 
 ```rust
 fn orbit(&mut self, k: Kind) {
@@ -1644,7 +1645,7 @@ fn orbit(&mut self, k: Kind) {
 
 État d’une donnée distante, sans son contenu.
 
-`crates/shade-core/src/modules.rs` ligne 701
+`crates/shade-core/src/modules.rs` ligne 707
 
 ```rust
 pub fn kind(&self) -> Remote<()> {
@@ -1679,7 +1680,7 @@ pub fn new(png: &[u8]) -> Self {
 
 Modules dont une partie bouge en continu.
 
-`crates/shade-core/src/modules.rs` ligne 181
+`crates/shade-core/src/modules.rs` ligne 187
 
 ```rust
 pub fn gliding(k: Kind, s: Style) -> bool {
@@ -1691,7 +1692,7 @@ pub fn gliding(k: Kind, s: Style) -> bool {
 
 Courbe du réseau qui glisse entre deux mesures.
 
-`crates/shade-core/src/modules.rs` ligne 546
+`crates/shade-core/src/modules.rs` ligne 552
 
 ```rust
 fn flow(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], col: Color) {
@@ -1726,6 +1727,19 @@ pub fn busiest(engines: impl IntoIterator<Item = (String, f64)>) -> f32 {
 }
 ```
 
+### [MOD-30] Cadence
+
+Fréquence de l’écran divisée par un nombre entier, sans dépasser 75 images par seconde : l’animation reste régulière.
+
+`crates/shade-core/src/modules.rs` ligne 181
+
+```rust
+pub fn beat(hz: u32) -> u32 {
+    let hz = hz.clamp(24, 1000);
+    1_000_000 * hz.div_ceil(75) / hz
+}
+```
+
 
 ## APP
 
@@ -1739,7 +1753,7 @@ Lance l’application et affiche l’erreur éventuelle.
 
 Fenêtre d’un module, sa position et son verre déjà calculé.
 
-`crates/shade-win/src/bureau/app.rs` ligne 37
+`crates/shade-win/src/bureau/app.rs` ligne 36
 
 ```rust
 struct Module {
@@ -1757,7 +1771,7 @@ struct Module {
 
 Déplacement en cours à la souris.
 
-`crates/shade-win/src/bureau/app.rs` ligne 48
+`crates/shade-win/src/bureau/app.rs` ligne 47
 
 ```rust
 struct Drag {
@@ -1772,7 +1786,7 @@ struct Drag {
 
 État complet de l’application, sur le fil principal.
 
-`crates/shade-win/src/bureau/app.rs` ligne 56
+`crates/shade-win/src/bureau/app.rs` ligne 55
 
 ```rust
 struct App {
@@ -1794,7 +1808,7 @@ struct App {
 
 Accès protégé contre les appels imbriqués de Windows.
 
-`crates/shade-win/src/bureau/app.rs` ligne 88
+`crates/shade-win/src/bureau/app.rs` ligne 87
 
 ```rust
 fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
@@ -1806,12 +1820,13 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 
 Instance unique, densité par écran, fenêtre de contrôle et boucle de messages.
 
-`crates/shade-win/src/bureau/app.rs` ligne 93
+`crates/shade-win/src/bureau/app.rs` ligne 92
 
 ```rust
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        tempo::ahead();
         let inst = GetModuleHandleW(None)?;
         let class = WNDCLASSW {
             lpfnWndProc: Some(proc),
@@ -1820,7 +1835,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             ..Default::default()
         };
-        RegisterClassW(&class);
 …
 ```
 
@@ -1909,7 +1923,7 @@ fn layout(&mut self) {
 
 N’ouvre le son et le micro que si un module visible en a besoin.
 
-`crates/shade-win/src/bureau/app.rs` ligne 280
+`crates/shade-win/src/bureau/app.rs` ligne 282
 
 ```rust
 fn listen(&self) {
@@ -1923,7 +1937,7 @@ fn listen(&self) {
 
 Prépare le verre d’un module à sa position.
 
-`crates/shade-win/src/bureau/app.rs` ligne 287
+`crates/shade-win/src/bureau/app.rs` ligne 289
 
 ```rust
 fn glaze(&mut self, n: usize) {
@@ -1944,7 +1958,7 @@ fn glaze(&mut self, n: usize) {
 
 Dessine un module sur son verre et l’envoie à l’écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 301
+`crates/shade-win/src/bureau/app.rs` ligne 303
 
 ```rust
 fn paint(&mut self, n: usize) {
@@ -1966,7 +1980,7 @@ fn paint(&mut self, n: usize) {
 
 Trente fois par seconde : ne redessine que ce qui a changé, et suspend les animations pendant un jeu ou une vidéo en plein écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 319
+`crates/shade-win/src/bureau/app.rs` ligne 321
 
 ```rust
 fn tick(&mut self) {
@@ -1988,7 +2002,7 @@ fn tick(&mut self) {
 
 Heure, volume, nombre de disques, fichier de réglages et fond d’écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 363
+`crates/shade-win/src/bureau/app.rs` ligne 365
 
 ```rust
 fn each_second(&mut self, now: Moment) {
@@ -2010,7 +2024,7 @@ fn each_second(&mut self, now: Moment) {
 
 Applique un fichier de réglages modifié à la main.
 
-`crates/shade-win/src/bureau/app.rs` ligne 391
+`crates/shade-win/src/bureau/app.rs` ligne 393
 
 ```rust
 fn reload(&mut self) {
@@ -2029,7 +2043,7 @@ fn reload(&mut self) {
 
 Garde les modules au niveau du bureau, y compris avec « Afficher le bureau ».
 
-`crates/shade-win/src/bureau/app.rs` ligne 432
+`crates/shade-win/src/bureau/app.rs` ligne 434
 
 ```rust
 fn sink(&mut self) {
@@ -2051,7 +2065,7 @@ fn sink(&mut self) {
 
 Déplace un module, avec l’aimant.
 
-`crates/shade-win/src/bureau/app.rs` ligne 457
+`crates/shade-win/src/bureau/app.rs` ligne 459
 
 ```rust
 fn drag_to(&mut self, h: HWND, p: POINT) {
@@ -2073,7 +2087,7 @@ fn drag_to(&mut self, h: HWND, p: POINT) {
 
 Enregistre la nouvelle position.
 
-`crates/shade-win/src/bureau/app.rs` ligne 506
+`crates/shade-win/src/bureau/app.rs` ligne 508
 
 ```rust
 fn drop_at(&mut self, h: HWND) -> Option<usize> {
@@ -2095,7 +2109,7 @@ fn drop_at(&mut self, h: HWND) -> Option<usize> {
 
 Applique un choix du menu.
 
-`crates/shade-win/src/bureau/app.rs` ligne 521
+`crates/shade-win/src/bureau/app.rs` ligne 523
 
 ```rust
 fn apply(&mut self, index: Option<usize>, a: Action) {
@@ -2117,7 +2131,7 @@ fn apply(&mut self, index: Option<usize>, a: Action) {
 
 Coupe le son ou le micro, met en pause, ouvre un titre.
 
-`crates/shade-win/src/bureau/app.rs` ligne 551
+`crates/shade-win/src/bureau/app.rs` ligne 553
 
 ```rust
 fn click(&mut self, index: usize) {
@@ -2139,7 +2153,7 @@ fn click(&mut self, index: usize) {
 
 Titre du flux RSS sous la souris.
 
-`crates/shade-win/src/bureau/app.rs` ligne 569
+`crates/shade-win/src/bureau/app.rs` ligne 571
 
 ```rust
 fn headline(&self, index: usize, y: f32) -> Option<Headline> {
@@ -2159,7 +2173,7 @@ fn headline(&self, index: usize, y: f32) -> Option<Headline> {
 
 Fenêtre transparente, sans bouton dans la barre des tâches et qui ne prend pas le focus.
 
-`crates/shade-win/src/bureau/app.rs` ligne 587
+`crates/shade-win/src/bureau/app.rs` ligne 589
 
 ```rust
 fn window() -> Option<HWND> {
@@ -2175,18 +2189,19 @@ fn window() -> Option<HWND> {
 
 Détecte un jeu, une présentation ou une vidéo en plein écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 596
+`crates/shade-win/src/bureau/app.rs` ligne 598
 
 ```rust
 fn covered(m: &Monitor) -> bool {
     unsafe {
-        if SHQueryUserNotificationState().is_ok_and(|s| matches!(s, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)) {
-            return true;
-        }
         let h = GetForegroundWindow();
         let mut r = RECT::default();
-        let c = |a: i32, b: i32| (a + b) / 2;
-        IsZoomed(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && m.contains(c(r.left, r.right), c(r.top, r.bottom))
+        if h.is_invalid() || GetWindowRect(h, &mut r).is_err() || !screen::covers(m, &r, IsZoomed(h).as_bool()) {
+            return false;
+        }
+        let mut b = [0u16; 32];
+        let n = GetClassNameW(h, &mut b).max(0) as usize;
+        !matches!(String::from_utf16_lossy(&b[..n]).as_str(), "Progman" | "WorkerW" | "ShadePlan")
     }
 }
 ```
@@ -2195,7 +2210,7 @@ fn covered(m: &Monitor) -> bool {
 
 Détecte que Windows a placé le bureau devant les autres fenêtres.
 
-`crates/shade-win/src/bureau/app.rs` ligne 627
+`crates/shade-win/src/bureau/app.rs` ligne 633
 
 ```rust
 fn desktop_raised() -> Option<HWND> {
@@ -2217,7 +2232,7 @@ fn desktop_raised() -> Option<HWND> {
 
 Affiche le menu et traite les choix qui demandent une saisie.
 
-`crates/shade-win/src/bureau/app.rs` ligne 657
+`crates/shade-win/src/bureau/app.rs` ligne 663
 
 ```rust
 fn open_menu(h: HWND) {
@@ -2239,7 +2254,7 @@ fn open_menu(h: HWND) {
 
 Messages Windows reçus par les modules.
 
-`crates/shade-win/src/bureau/app.rs` ligne 718
+`crates/shade-win/src/bureau/app.rs` ligne 724
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -2261,7 +2276,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Suit la souris même hors de la fenêtre pendant un déplacement.
 
-`crates/shade-win/src/bureau/app.rs` ligne 493
+`crates/shade-win/src/bureau/app.rs` ligne 495
 
 ```rust
 fn follow(&mut self) {
@@ -2281,14 +2296,14 @@ fn follow(&mut self) {
 
 Redessine les modules animés au rythme de l’écran, sauf s’ils sont cachés.
 
-`crates/shade-win/src/bureau/app.rs` ligne 336
+`crates/shade-win/src/bureau/app.rs` ligne 338
 
 ```rust
 fn pulse(&mut self) {
     self.follow();
     let mut live = self.drag.is_some();
     let hidden: Vec<bool> = self.monitors.iter().map(covered).collect();
-    let glide = self.last.elapsed().as_millis() >= 45;
+    let glide = self.last.elapsed().as_millis() >= 22;
     if glide {
         self.last = Instant::now();
     }
@@ -2303,21 +2318,21 @@ fn pulse(&mut self) {
 
 Suit le rafraîchissement de l’écran pendant une animation, et ralentit sinon.
 
-`crates/shade-win/src/bureau/app.rs` ligne 609
+`crates/shade-win/src/bureau/app.rs` ligne 614
 
 ```rust
 fn pace(root: HWND, want: Arc<AtomicBool>, idle: Arc<AtomicBool>) {
     let h = root.0 as isize;
     std::thread::spawn(move || {
+        tempo::ahead();
+        let t = Tempo::default();
+        let mut next = Instant::now();
         loop {
-            let at = Instant::now();
-            if !want.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(48));
-            } else if unsafe { DwmFlush() }.is_err() || at.elapsed() < Duration::from_millis(3) {
-                std::thread::sleep(Duration::from_millis(12));
-            }
+            let beat = Duration::from_micros(if want.load(Ordering::Relaxed) { BEAT.load(Ordering::Relaxed) } else { 33_000 } as u64);
+            let now = Instant::now();
+            next = (next + beat).max(now).min(now + beat);
+            t.wait(next - now);
             if idle.swap(false, Ordering::Acquire) && unsafe { PostMessageW(Some(HWND(h as *mut _)), PULSE, WPARAM(0), LPARAM(0)) }.is_err() {
-                return;
 …
 ```
 
@@ -2336,7 +2351,7 @@ pub struct Life(u64);
 
 Pose les modules juste au-dessus du bureau de SHADE.
 
-`crates/shade-win/src/bureau/app.rs` ligne 403
+`crates/shade-win/src/bureau/app.rs` ligne 405
 
 ```rust
 fn settle(&self) {
@@ -2570,7 +2585,7 @@ pub fn show(&mut self, hwnd: HWND, f: &Frame, mask: &[u8], at: (i32, i32)) -> Re
 
 Nom, zones et densité d’un écran.
 
-`crates/shade-win/src/screen.rs` ligne 21
+`crates/shade-win/src/screen.rs` ligne 23
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -2587,7 +2602,7 @@ pub struct Monitor {
 
 Écrans branchés, le principal en premier.
 
-`crates/shade-win/src/screen.rs` ligne 41
+`crates/shade-win/src/screen.rs` ligne 43
 
 ```rust
 pub fn monitors() -> Vec<Monitor> {
@@ -2609,7 +2624,7 @@ pub fn monitors() -> Vec<Monitor> {
 
 Fichier, position et couleur.
 
-`crates/shade-win/src/screen.rs` ligne 65
+`crates/shade-win/src/screen.rs` ligne 81
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -2624,7 +2639,7 @@ pub struct Wallpaper {
 
 Fond propre à chaque écran, avec repli sur le réglage général.
 
-`crates/shade-win/src/screen.rs` ligne 73
+`crates/shade-win/src/screen.rs` ligne 89
 
 ```rust
 pub fn wallpaper(m: &Monitor) -> Wallpaper {
@@ -2640,7 +2655,7 @@ pub fn wallpaper(m: &Monitor) -> Wallpaper {
 
 Prépare le fond utilisé par le verre.
 
-`crates/shade-win/src/screen.rs` ligne 106
+`crates/shade-win/src/screen.rs` ligne 122
 
 ```rust
 pub fn backdrop(m: &Monitor, all: &[Monitor], wp: &Wallpaper, blur: f32) -> Option<Backdrop> {
@@ -2660,7 +2675,7 @@ pub fn backdrop(m: &Monitor, all: &[Monitor], wp: &Wallpaper, blur: f32) -> Opti
 
 Décode l’image à la taille utile avec le composant de Windows, sans la charger en pleine résolution.
 
-`crates/shade-win/src/screen.rs` ligne 148
+`crates/shade-win/src/screen.rs` ligne 164
 
 ```rust
 fn paint(pix: &mut Pixmap, m: &Monitor, all: &[Monitor], wp: &Wallpaper, k: f32) -> Result<()> {
@@ -2682,7 +2697,7 @@ fn paint(pix: &mut Pixmap, m: &Monitor, all: &[Monitor], wp: &Wallpaper, k: f32)
 
 Décode une image à la taille demandée.
 
-`crates/shade-win/src/screen.rs` ligne 200
+`crates/shade-win/src/screen.rs` ligne 216
 
 ```rust
 pub fn picture(path: &str, w: u32, h: u32) -> Result<(Pixmap, u32, u32)> {
@@ -2704,7 +2719,7 @@ pub fn picture(path: &str, w: u32, h: u32) -> Result<(Pixmap, u32, u32)> {
 
 Un seul fond flouté par écran pour toute l’application, libéré quand plus rien ne l’utilise.
 
-`crates/shade-win/src/screen.rs` ligne 119
+`crates/shade-win/src/screen.rs` ligne 135
 
 ```rust
 type Shared = (String, RECT, Wallpaper, u32, Weak<Backdrop>);
@@ -2714,7 +2729,7 @@ type Shared = (String, RECT, Wallpaper, u32, Weak<Backdrop>);
 
 Image complète d’un écran, préparée seulement quand il faut la redessiner.
 
-`crates/shade-win/src/screen.rs` ligne 135
+`crates/shade-win/src/screen.rs` ligne 151
 
 ```rust
 pub fn picture_of(m: &Monitor, all: &[Monitor]) -> Vec<u32> {
@@ -2730,6 +2745,34 @@ pub fn picture_of(m: &Monitor, all: &[Monitor]) -> Vec<u32> {
 }
 ```
 
+### [SCR-10] Fréquence de l’écran
+
+Images par seconde réglées dans Windows.
+
+`crates/shade-win/src/screen.rs` ligne 67
+
+```rust
+pub fn refresh(m: &Monitor) -> u32 {
+    let mut d = DEVMODEW { dmSize: size_of::<DEVMODEW>() as u16, ..Default::default() };
+    let ok = unsafe { EnumDisplaySettingsW(&HSTRING::from(&m.name), ENUM_CURRENT_SETTINGS, &mut d) }.as_bool();
+    if ok && d.dmDisplayFrequency > 1 { d.dmDisplayFrequency } else { 60 }
+}
+```
+
+### [SCR-11] Écran couvert
+
+Une fenêtre en plein écran ou agrandie ne couvre que son écran : les modules des autres écrans continuent.
+
+`crates/shade-win/src/screen.rs` ligne 74
+
+```rust
+pub fn covers(m: &Monitor, r: &RECT, zoomed: bool) -> bool {
+    let a = &m.rect;
+    let full = r.left <= a.left && r.top <= a.top && r.right >= a.right && r.bottom >= a.bottom;
+    full || zoomed && m.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+}
+```
+
 
 ## AUD
 
@@ -2739,7 +2782,7 @@ Son
 
 Son du PC ou micro.
 
-`crates/shade-win/src/audio.rs` ligne 17
+`crates/shade-win/src/audio.rs` ligne 19
 
 ```rust
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2753,7 +2796,7 @@ pub enum Source {
 
 Fil d’écoute d’une source, actif seulement si un module visible l’utilise.
 
-`crates/shade-win/src/audio.rs` ligne 30
+`crates/shade-win/src/audio.rs` ligne 32
 
 ```rust
 pub struct Meter {
@@ -2766,7 +2809,7 @@ pub struct Meter {
 
 Niveaux correspondant à la variante affichée.
 
-`crates/shade-win/src/audio.rs` ligne 55
+`crates/shade-win/src/audio.rs` ligne 58
 
 ```rust
 pub fn levels(&self, src: Source, variant: usize) -> Levels {
@@ -2784,7 +2827,7 @@ pub fn levels(&self, src: Source, variant: usize) -> Levels {
 
 Périphérique par défaut.
 
-`crates/shade-win/src/audio.rs` ligne 73
+`crates/shade-win/src/audio.rs` ligne 76
 
 ```rust
 fn device(src: Source) -> Result<IMMDevice> {
@@ -2799,7 +2842,7 @@ fn device(src: Source) -> Result<IMMDevice> {
 
 Format du son fourni par Windows.
 
-`crates/shade-win/src/audio.rs` ligne 90
+`crates/shade-win/src/audio.rs` ligne 93
 
 ```rust
 #[derive(Clone, Copy)]
@@ -2815,7 +2858,7 @@ struct Format {
 
 Convertit un échantillon.
 
-`crates/shade-win/src/audio.rs` ligne 111
+`crates/shade-win/src/audio.rs` ligne 114
 
 ```rust
 fn sample(b: &[u8], f: Format) -> f32 {
@@ -2833,7 +2876,7 @@ fn sample(b: &[u8], f: Format) -> f32 {
 
 Boucle d’écoute, qui suit les changements de périphérique. Le son est analysé en mémoire, jamais enregistré ni transmis.
 
-`crates/shade-win/src/audio.rs` ligne 122
+`crates/shade-win/src/audio.rs` ligne 125
 
 ```rust
 fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool, loud: &AtomicBool) -> Result<()> {
@@ -2855,7 +2898,7 @@ fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool, loud: &Ato
 
 Vide le tampon de Windows.
 
-`crates/shade-win/src/audio.rs` ligne 177
+`crates/shade-win/src/audio.rs` ligne 181
 
 ```rust
 fn drain(cap: &IAudioCaptureClient, an: &mut Analyzer, f: Format) -> Result<bool> {
@@ -2877,7 +2920,7 @@ fn drain(cap: &IAudioCaptureClient, an: &mut Analyzer, f: Format) -> Result<bool
 
 Lecture et réglage du volume et de la coupure.
 
-`crates/shade-win/src/audio.rs` ligne 200
+`crates/shade-win/src/audio.rs` ligne 204
 
 ```rust
 pub struct Volume;
@@ -7300,7 +7343,7 @@ pub fn give_back() {
 
 Lance le gardien hors du groupe de la barre, pour qu’il lui survive.
 
-`crates/shade-win/src/host.rs` ligne 313
+`crates/shade-win/src/host.rs` ligne 314
 
 ```rust
 pub fn start_guard() -> bool {
@@ -7322,7 +7365,7 @@ pub fn start_guard() -> bool {
 
 Attend la fin de la barre, même en cas de plantage, puis remet Windows en état.
 
-`crates/shade-win/src/host.rs` ligne 334
+`crates/shade-win/src/host.rs` ligne 335
 
 ```rust
 pub fn guard(pid: Option<u32>) {
@@ -8211,7 +8254,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
 
 Lit les réglages, puis lance les parties choisies.
 
-`crates/shade-win/src/host.rs` ligne 181
+`crates/shade-win/src/host.rs` ligne 182
 
 ```rust
 fn resident() -> Result<(), Box<dyn std::error::Error>> {
@@ -8233,7 +8276,7 @@ fn resident() -> Result<(), Box<dyn std::error::Error>> {
 
 Remplace les réglages laissés par les anciens programmes séparés.
 
-`crates/shade-win/src/host.rs` ligne 205
+`crates/shade-win/src/host.rs` ligne 206
 
 ```rust
 fn adopt() {
@@ -8251,7 +8294,7 @@ fn adopt() {
 
 Icône près de l’horloge de Windows.
 
-`crates/shade-win/src/host.rs` ligne 216
+`crates/shade-win/src/host.rs` ligne 217
 
 ```rust
 fn tray(h: HWND, on: bool) {
@@ -8273,7 +8316,7 @@ fn tray(h: HWND, on: bool) {
 
 Parties, apparence et démarrage.
 
-`crates/shade-win/src/host.rs` ligne 250
+`crates/shade-win/src/host.rs` ligne 251
 
 ```rust
 fn open_menu() {
@@ -8295,7 +8338,7 @@ fn open_menu() {
 
 Messages de l’hôte.
 
-`crates/shade-win/src/host.rs` ligne 273
+`crates/shade-win/src/host.rs` ligne 274
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -10079,4 +10122,50 @@ fn mark(zip: &Path, got: &[PathBuf]) {
         if d.is_dir() && !d.is_symlink() {
             todo.extend(std::fs::read_dir(&p).into_iter().flatten().flatten().map(|e| e.path()));
 …
+```
+
+
+## TMP
+
+Cadence
+
+### [TMP-01] Attente précise
+
+Minuterie de haute précision, que Windows ne ralentit pas en arrière-plan.
+
+`crates/shade-win/src/tempo.rs` ligne 7
+
+```rust
+pub struct Tempo(Option<HANDLE>);
+```
+
+### [TMP-02] Bridage d’arrière-plan
+
+Demande à Windows de ne pas brider SHADE quand un jeu est au premier plan. Ce réglage ne concerne que SHADE.
+
+`crates/shade-win/src/tempo.rs` ligne 37
+
+```rust
+pub fn unbridle() {
+    let s = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        StateMask: 0,
+    };
+    let _ = unsafe {
+        SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, (&raw const s).cast(), size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32)
+    };
+}
+```
+
+### [TMP-03] Priorité des fils
+
+Fils d’animation et de son un peu plus prioritaires. Les calculs lourds gardent la priorité normale.
+
+`crates/shade-win/src/tempo.rs` ligne 49
+
+```rust
+pub fn ahead() {
+    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
+}
 ```

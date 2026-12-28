@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -8,23 +8,22 @@ use shade_core::config::{Config, Kind, Placement, Style};
 use shade_core::feeds::Headline;
 use shade_core::glass::{Backdrop, render, text_is_dark};
 use shade_core::layout::{Area, Item, arrange, snap};
-use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, draw, gliding, shapes, size};
+use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, beat, draw, gliding, shapes, size};
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
 use tiny_skia::{Pixmap, Transform};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, ReleaseCapture, SetCapture, VK_LBUTTON};
-use windows::Win32::UI::Shell::{QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, w};
 
 use shade_win::audio::{Meter, Source, Volume};
 use shade_win::screen::{self, Monitor, Wallpaper};
 use shade_win::surface::Surface;
+use shade_win::tempo::{self, Tempo};
 use shade_win::{bus, look, prompt, sys};
 
 use super::menu::{self, Action};
@@ -94,6 +93,7 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        tempo::ahead();
         let inst = GetModuleHandleW(None)?;
         let class = WNDCLASSW {
             lpfnWndProc: Some(proc),
@@ -275,6 +275,8 @@ impl App {
         self.raised = false;
         self.sink();
         self.listen();
+        let hz = self.modules.iter().filter_map(|m| self.monitors.get(m.screen)).map(screen::refresh).max().unwrap_or(60);
+        BEAT.store(beat(hz), Ordering::Relaxed);
     }
 
     // [APP-12]
@@ -338,7 +340,7 @@ impl App {
         self.follow();
         let mut live = self.drag.is_some();
         let hidden: Vec<bool> = self.monitors.iter().map(covered).collect();
-        let glide = self.last.elapsed().as_millis() >= 45;
+        let glide = self.last.elapsed().as_millis() >= 22;
         if glide {
             self.last = Instant::now();
         }
@@ -596,27 +598,31 @@ fn window() -> Option<HWND> {
 // [APP-25]
 fn covered(m: &Monitor) -> bool {
     unsafe {
-        if SHQueryUserNotificationState().is_ok_and(|s| matches!(s, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)) {
-            return true;
-        }
         let h = GetForegroundWindow();
         let mut r = RECT::default();
-        let c = |a: i32, b: i32| (a + b) / 2;
-        IsZoomed(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && m.contains(c(r.left, r.right), c(r.top, r.bottom))
+        if h.is_invalid() || GetWindowRect(h, &mut r).is_err() || !screen::covers(m, &r, IsZoomed(h).as_bool()) {
+            return false;
+        }
+        let mut b = [0u16; 32];
+        let n = GetClassNameW(h, &mut b).max(0) as usize;
+        !matches!(String::from_utf16_lossy(&b[..n]).as_str(), "Progman" | "WorkerW" | "ShadePlan")
     }
 }
+
+static BEAT: AtomicU32 = AtomicU32::new(16_667);
 
 // [APP-31]
 fn pace(root: HWND, want: Arc<AtomicBool>, idle: Arc<AtomicBool>) {
     let h = root.0 as isize;
     std::thread::spawn(move || {
+        tempo::ahead();
+        let t = Tempo::default();
+        let mut next = Instant::now();
         loop {
-            let at = Instant::now();
-            if !want.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(48));
-            } else if unsafe { DwmFlush() }.is_err() || at.elapsed() < Duration::from_millis(3) {
-                std::thread::sleep(Duration::from_millis(12));
-            }
+            let beat = Duration::from_micros(if want.load(Ordering::Relaxed) { BEAT.load(Ordering::Relaxed) } else { 33_000 } as u64);
+            let now = Instant::now();
+            next = (next + beat).max(now).min(now + beat);
+            t.wait(next - now);
             if idle.swap(false, Ordering::Acquire) && unsafe { PostMessageW(Some(HWND(h as *mut _)), PULSE, WPARAM(0), LPARAM(0)) }.is_err() {
                 return;
             }

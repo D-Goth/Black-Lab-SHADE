@@ -3,7 +3,9 @@ use std::sync::{Arc, Mutex, Weak};
 use shade_core::glass::Backdrop;
 use tiny_skia::{Color, Pixmap};
 use windows::Win32::Foundation::{GENERIC_READ, LPARAM, RECT};
-use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW};
+use windows::Win32::Graphics::Gdi::{
+    DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+};
 use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPRGBA, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant,
     WICBitmapPaletteTypeCustom, WICDecodeMetadataCacheOnDemand,
@@ -60,6 +62,20 @@ pub fn monitors() -> Vec<Monitor> {
     let _ = unsafe { EnumDisplayMonitors(None, None, Some(each), LPARAM(&raw mut v as isize)) };
     v.sort_by_key(|m| (!m.primary, m.rect.left, m.rect.top));
     v
+}
+
+// [SCR-10]
+pub fn refresh(m: &Monitor) -> u32 {
+    let mut d = DEVMODEW { dmSize: size_of::<DEVMODEW>() as u16, ..Default::default() };
+    let ok = unsafe { EnumDisplaySettingsW(&HSTRING::from(&m.name), ENUM_CURRENT_SETTINGS, &mut d) }.as_bool();
+    if ok && d.dmDisplayFrequency > 1 { d.dmDisplayFrequency } else { 60 }
+}
+
+// [SCR-11]
+pub fn covers(m: &Monitor, r: &RECT, zoomed: bool) -> bool {
+    let a = &m.rect;
+    let full = r.left <= a.left && r.top <= a.top && r.right >= a.right && r.bottom >= a.bottom;
+    full || zoomed && m.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2)
 }
 
 // [SCR-03]
@@ -213,5 +229,23 @@ pub fn picture(path: &str, w: u32, h: u32) -> Result<(Pixmap, u32, u32)> {
         let mut pix = Pixmap::new(tw, th).ok_or_else(windows::core::Error::from_thread)?;
         conv.CopyPixels(std::ptr::null(), tw * 4, pix.data_mut())?;
         Ok((pix, sw, sh))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_jeu_ne_couvre_que_son_ecran() {
+        let m = |x: i32, w: i32| {
+            let rect = RECT { left: x, top: 0, right: x + w, bottom: 1440 };
+            Monitor { name: String::new(), rect, work: rect, dpi: 1.0, primary: x == 0 }
+        };
+        let (main, side) = (m(0, 2560), m(2560, 1920));
+        let game = RECT { left: 0, top: 0, right: 2560, bottom: 1440 };
+        assert!(covers(&main, &game, false) && !covers(&side, &game, false));
+        let large = RECT { left: 2552, top: -8, right: 4488, bottom: 1400 };
+        assert!(covers(&side, &large, true) && !covers(&main, &large, true) && !covers(&side, &large, false));
     }
 }

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use shade_core::config::Config;
 use shade_core::icons;
 use shade_win::menu::{self, Place, Row};
-use shade_win::{bus, look, sys};
+use shade_win::{bus, look, sys, tempo};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -138,6 +138,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         }
         return Ok(());
     }
+    tempo::unbridle();
     sys::dark_menus();
     let hwnd = unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);

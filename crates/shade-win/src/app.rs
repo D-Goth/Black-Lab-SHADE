@@ -683,7 +683,7 @@ fn open_menu(h: HWND) {
             }
         }
         Action::Autostart => {
-            let _ = sys::set_autostart(!sys::autostart());
+            sys::set_autostart("SHADE", !sys::autostart("SHADE"));
         }
         Action::City => {
             let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLaissez vide pour désactiver la météo.";

@@ -370,8 +370,8 @@ mod tests {
 
     #[test]
     fn icones_valides() {
-        for d in [crate::icons::CLOUD, crate::icons::MIC, crate::icons::BOLT, crate::icons::RSS, crate::icons::SUN] {
-            assert!(parse_icon(d).is_some());
+        for d in include_str!("icons.rs").split('"').skip(1).step_by(2) {
+            assert!(parse_icon(d).is_some(), "{d}");
         }
     }
 

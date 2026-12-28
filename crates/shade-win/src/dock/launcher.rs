@@ -1,0 +1,198 @@
+use shade_core::dock::{App, rank};
+use shade_core::icons;
+use shade_core::paint::{Align, Color};
+use shade_core::ui::{Box2, Edit};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    VIRTUAL_KEY, VK_A, VK_BACK, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_TAB, VK_UP,
+};
+
+use crate::app::{Dock, Then};
+use crate::apps::path_of;
+use crate::bar::down;
+
+pub const ROWS: usize = 9;
+const ROW: f32 = 44.0;
+const W: f32 = 460.0;
+const TOP: f32 = 66.0;
+const FOOT: f32 = 50.0;
+
+// [LAN-01]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Spot {
+    App(usize),
+    Run,
+    Power,
+    Settings,
+}
+
+// [LAN-02]
+#[derive(Default)]
+pub struct Launcher {
+    pub apps: Vec<App>,
+    pub query: Edit,
+    pub found: Vec<usize>,
+    pub at: usize,
+    pub top: usize,
+    pub hits: Vec<(Box2, Spot)>,
+    pub over: Option<Spot>,
+}
+
+impl Launcher {
+    pub fn command(&self) -> Option<String> {
+        let t = self.query.text().trim().to_string();
+        (!t.is_empty() && self.found.is_empty()).then_some(t)
+    }
+
+    pub fn hit(&self, x: f32, y: f32) -> Option<Spot> {
+        self.hits.iter().rev().find(|h| h.0.has(x, y)).map(|h| h.1)
+    }
+}
+
+impl Dock {
+    // [LAN-03]
+    pub fn search(&mut self) {
+        let l = &mut self.launcher;
+        l.found = rank(&l.apps, &l.query.text(), &self.cfg.utilises);
+        (l.at, l.top) = (0, 0);
+        self.paint_launcher();
+    }
+
+    // [LAN-04]
+    pub fn paint_launcher(&mut self) {
+        let k = self.k;
+        let (w, h) = ((W * k) as i32, ((TOP + ROWS as f32 * ROW + FOOT) * k) as i32);
+        let m = self.monitor.clone();
+        let x = self.bar.at[0].min(m.rect.right - w - (8.0 * k) as i32).max(m.rect.left + (8.0 * k) as i32);
+        let y = (self.bar.at[1] - h - (10.0 * k) as i32).max(m.rect.top);
+        let r = self.radius();
+        let (ink, accent) = (self.ink(), self.accent());
+        let skin = crate::panel::Skin { back: self.back.as_ref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        self.start.begin([x, y, w, h], r, &skin);
+        let (f, b, l) = (&mut self.start.frame, &mut self.brush, &mut self.launcher);
+        l.hits.clear();
+        let wf = w as f32;
+        let field = Box2::new(12.0 * k, 12.0 * k, wf - 24.0 * k, 42.0 * k);
+        f.round(b, field, (r * 0.6).min(21.0 * k), ink.alpha(0.09));
+        f.icon(b, icons::SEARCH, field.x + 13.0 * k, field.y + 12.0 * k, 18.0 * k, ink.alpha(0.6), false);
+        let (tx, base) = (field.x + 42.0 * k, field.y + 27.0 * k);
+        let size = 15.0 * k;
+        f.clip(Some(field.inset(4.0 * k)));
+        if l.query.is_empty() {
+            f.text(b, tx, base, size, "Rechercher une application", Align::Left, false, ink.alpha(0.45));
+        }
+        let (s0, s1) = l.query.span();
+        let (x0, x1) = (b.width(&l.query.head(s0), size, false), b.width(&l.query.head(s1), size, false));
+        if s1 > s0 {
+            f.fill(Box2::new(tx + x0, field.y + 11.0 * k, x1 - x0, 20.0 * k), accent.alpha(0.5));
+        }
+        f.text(b, tx, base, size, &l.query.text(), Align::Left, false, ink);
+        let c = b.width(&l.query.head(l.query.caret), size, false);
+        f.fill(Box2::new(tx + c, field.y + 11.0 * k, k.max(1.0), 20.0 * k), ink);
+        f.clip(None);
+        if l.at < l.top {
+            l.top = l.at;
+        } else if l.at >= l.top + ROWS {
+            l.top = l.at + 1 - ROWS;
+        }
+        let px = (26.0 * k) as u32;
+        for (n, i) in l.found.iter().skip(l.top).take(ROWS).enumerate() {
+            let a = &l.apps[*i];
+            let row = Box2::new(12.0 * k, (TOP + n as f32 * ROW) * k, wf - 24.0 * k, (ROW - 2.0) * k);
+            let i = l.top + n;
+            if i == l.at {
+                f.round(b, row, r * 0.5, accent.alpha(0.32));
+            } else if l.over == Some(Spot::App(i)) {
+                f.round(b, row, r * 0.5, ink.alpha(0.07));
+            }
+            match self.icons.get(&a.id, px, || path_of(&a.id)) {
+                Some(p) => f.image(p, row.x + 10.0 * k, row.y + 8.0 * k),
+                None => f.icon(b, icons::APP, row.x + 12.0 * k, row.y + 10.0 * k, 22.0 * k, ink.alpha(0.5), false),
+            }
+            let t = b.elide(&a.name, 14.0 * k, false, row.w - 64.0 * k);
+            f.text(b, row.x + 50.0 * k, row.y + 26.0 * k, 14.0 * k, &t, Align::Left, false, ink);
+            l.hits.push((row, Spot::App(i)));
+        }
+        if let Some(t) = l.command() {
+            let row = Box2::new(12.0 * k, TOP * k, wf - 24.0 * k, (ROW - 2.0) * k);
+            f.round(b, row, r * 0.5, accent.alpha(0.32));
+            f.icon(b, icons::RUN, row.x + 12.0 * k, row.y + 10.0 * k, 22.0 * k, ink, false);
+            let t = b.elide(&format!("Exécuter « {t} »"), 14.0 * k, false, row.w - 64.0 * k);
+            f.text(b, row.x + 50.0 * k, row.y + 26.0 * k, 14.0 * k, &t, Align::Left, false, ink);
+            l.hits.push((row, Spot::Run));
+        }
+        if l.found.len() > ROWS {
+            let (all, y0) = ((ROWS as f32 * ROW - 2.0) * k, TOP * k);
+            let len = (all * ROWS as f32 / l.found.len() as f32).max(24.0 * k);
+            let pos = (all - len) * l.top as f32 / (l.found.len() - ROWS) as f32;
+            f.round(b, Box2::new(wf - 8.0 * k, y0 + pos, 4.0 * k, len), 2.0 * k, ink.alpha(0.25));
+        }
+        let fy = h as f32 - FOOT * k;
+        f.fill(Box2::new(0.0, fy, wf, k.max(1.0)), ink.alpha(0.1));
+        let user = std::env::var("USERNAME").unwrap_or_default();
+        f.text(b, 22.0 * k, fy + 31.0 * k, 13.0 * k, &user, Align::Left, true, ink.alpha(0.75));
+        for (n, (d, s)) in [(icons::POWER, Spot::Power), (icons::SETTINGS, Spot::Settings)].into_iter().enumerate() {
+            let z = Box2::new(wf - (48.0 + 42.0 * n as f32) * k, fy + 7.0 * k, 36.0 * k, 36.0 * k);
+            if l.over == Some(s) {
+                f.round(b, z, r * 0.5, ink.alpha(0.1));
+            }
+            f.icon(b, d, z.x + 9.0 * k, z.y + 9.0 * k, 18.0 * k, ink.alpha(0.85), false);
+            l.hits.push((z, s));
+        }
+        self.start.present();
+    }
+
+    // [LAN-05]
+    pub fn launcher_key(&mut self, k: VIRTUAL_KEY) -> Then {
+        let (ctrl, shift) = (down(0x11), down(0x10));
+        let l = &mut self.launcher;
+        let last = l.found.len().saturating_sub(1);
+        let mut moved = true;
+        match k {
+            VK_ESCAPE if l.query.is_empty() => return Then::CloseStart,
+            VK_ESCAPE => {
+                l.query = Edit::default();
+                self.search();
+                return Then::Nothing;
+            }
+            VK_RETURN => return self.launcher_open(),
+            VK_DOWN => l.at = (l.at + 1).min(last),
+            VK_TAB if !shift => l.at = (l.at + 1).min(last),
+            VK_UP | VK_TAB => l.at = l.at.saturating_sub(1),
+            VK_NEXT => l.at = (l.at + ROWS).min(last),
+            VK_PRIOR => l.at = l.at.saturating_sub(ROWS),
+            _ => moved = false,
+        }
+        if !moved {
+            match k {
+                VK_LEFT => l.query.step(true, ctrl, shift),
+                VK_RIGHT => l.query.step(false, ctrl, shift),
+                VK_HOME => l.query.jump(0, shift),
+                VK_END => l.query.jump(usize::MAX, shift),
+                VK_A if ctrl => l.query.all(),
+                VK_BACK | VK_DELETE => {
+                    l.query.erase(k == VK_BACK, ctrl);
+                    self.search();
+                    return Then::Nothing;
+                }
+                _ => return Then::Nothing,
+            }
+        }
+        self.paint_launcher();
+        Then::Nothing
+    }
+
+    // [LAN-06]
+    pub fn launcher_open(&mut self) -> Then {
+        if let Some(c) = self.launcher.command() {
+            return Then::Command(c);
+        }
+        let Some(a) = self.launcher.found.get(self.launcher.at).map(|i| self.launcher.apps[*i].clone()) else { return Then::Nothing };
+        self.cfg.used(&a.id);
+        self.save();
+        Then::Launch(path_of(&a.id))
+    }
+
+    pub fn accent(&self) -> Color {
+        Color::hex(&self.glass.accent).unwrap_or(Color::WHITE)
+    }
+}

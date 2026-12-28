@@ -120,3 +120,76 @@ time.sleep(1)
 shot("fichiers-menu")
 press(0x1B)
 p.terminate()
+
+
+def area():
+    r = (ctypes.c_long * 4)()
+    user.SystemParametersInfoW(0x30, 0, r, 0)
+    return tuple(r)
+
+
+def visible():
+    return bool(user.IsWindowVisible(user.FindWindowW("Shell_TrayWnd", None)))
+
+
+def until(f, s=12):
+    end = time.time() + s
+    while time.time() < end and not f():
+        time.sleep(0.2)
+    return f()
+
+
+user.SetProcessDPIAware()
+start = area()
+dock = os.path.join(os.path.dirname(exe), "shade-dock.exe")
+env = os.environ | {"SHADE_REGLAGES": os.path.join(out, "barre", "reglages.json")}
+pad = subprocess.Popen(["notepad.exe"])
+p = subprocess.Popen([dock], env=env)
+time.sleep(5)
+bar = user.FindWindowW("ShadeDock", "Barre SHADE")
+print("barre : visible", bool(user.IsWindowVisible(bar)), "| Windows visible", visible(), "| zone", area())
+shot("barre-1")
+user.PostMessageW(bar, 0x10, 0, 0)
+p.wait(10)
+ok = until(lambda: area() == start)
+print("fermeture : zone rendue", ok, area())
+cfg = os.path.join(out, "barre", "dock.json")
+with open(cfg, encoding="utf-8") as f:
+    d = json.load(f)
+print("épingles :", [e["nom"] for e in d["epingles"]])
+d["remplacer_barre"] = True
+with open(cfg, "w", encoding="utf-8") as f:
+    json.dump(d, f)
+p = subprocess.Popen([dock], env=env)
+hidden = until(lambda: not visible())
+time.sleep(4)
+print("remplacement : Windows masquée", hidden, "| zone", area())
+press(0x5B)
+time.sleep(3)
+menu = user.FindWindowW("ShadeDock", "Menu SHADE")
+print("touche Windows : menu ouvert", bool(user.IsWindowVisible(menu)))
+shot("barre-2")
+for c in "NOTE":
+    press(ord(c))
+time.sleep(1)
+shot("barre-3")
+press(0x0D)
+time.sleep(4)
+h = user.GetForegroundWindow()
+t = ctypes.create_unicode_buffer(200)
+user.GetWindowTextW(h, t, 200)
+print("lancement :", t.value)
+user.ShowWindow(h, 3)
+time.sleep(2)
+q = psutil.Process(p.pid)
+q.cpu_percent()
+time.sleep(5)
+print(f"barre : {q.memory_info().private / 2**20:.1f} Mo privés, {q.cpu_percent() / psutil.cpu_count():.2f} % du processeur")
+shot("barre-4")
+p.kill()
+back = until(visible)
+print("barre : gardien actif", [q.pid for q in psutil.process_iter(["name"]) if q.info["name"] == "shade-dock.exe"])
+print("arrêt brutal : Windows rétablie", back, "| zone rendue", until(lambda: area() == start), area())
+pad.kill()
+if not (ok and hidden and back):
+    sys.exit("la barre de Windows n’a pas été rendue correctement")

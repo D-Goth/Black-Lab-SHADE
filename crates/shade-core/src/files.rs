@@ -290,13 +290,7 @@ impl FilesConfig {
     }
 
     pub fn save(&self, p: &Path) -> Result<(), ConfigError> {
-        if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d)?;
-        }
-        let tmp = p.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
-        std::fs::rename(&tmp, p)?;
-        Ok(())
+        crate::config::write_json(self, p)
     }
 }
 

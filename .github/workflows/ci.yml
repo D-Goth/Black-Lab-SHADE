@@ -45,4 +45,5 @@ jobs:
           path: |
             target/release/shade.exe
             target/release/shade-fichiers.exe
+            target/release/shade-dock.exe
             essai/*.png

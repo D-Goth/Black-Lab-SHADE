@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod config;
+pub mod dock;
 pub mod feeds;
 pub mod files;
 pub mod glass;

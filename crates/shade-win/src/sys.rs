@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use windows::Win32::Foundation::{ERROR_SUCCESS, WIN32_ERROR};
+use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
 use windows::Win32::UI::Shell::ShellExecuteW;
@@ -33,17 +33,21 @@ pub fn reg_text(root: HKEY, key: &str, value: &str) -> Option<String> {
 }
 
 // [SYS-05]
-pub fn autostart() -> bool {
-    reg_text(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "SHADE").is_some()
+pub fn autostart(name: &str) -> bool {
+    reg_text(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", name).is_some()
 }
 
-pub fn set_autostart(on: bool) -> WIN32_ERROR {
-    if !on {
-        return unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("SHADE")) };
-    }
-    let exe = std::env::current_exe().unwrap_or_default();
-    let v: Vec<u16> = format!("\"{}\"", exe.display()).encode_utf16().chain([0]).collect();
-    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("SHADE"), REG_SZ.0, Some(v.as_ptr().cast()), (v.len() * 2) as u32) }
+pub fn set_autostart(name: &str, on: bool) {
+    let n = HSTRING::from(name);
+    let _ = unsafe {
+        if on {
+            let exe = std::env::current_exe().unwrap_or_default();
+            let v: Vec<u16> = format!("\"{}\"", exe.display()).encode_utf16().chain([0]).collect();
+            RegSetKeyValueW(HKEY_CURRENT_USER, RUN, &n, REG_SZ.0, Some(v.as_ptr().cast()), (v.len() * 2) as u32)
+        } else {
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, &n)
+        }
+    };
 }
 
 // [SYS-06]

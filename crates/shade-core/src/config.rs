@@ -258,18 +258,23 @@ impl Config {
 
     // [CFG-12]
     pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
-        fs::rename(&tmp, path)?;
-        Ok(())
+        write_json(self, path)
     }
 
     pub fn style_of(&self, p: &Placement) -> Style {
         p.style.unwrap_or(self.style)
     }
+}
+
+// [CFG-16]
+pub fn write_json<T: Serialize>(v: &T, path: &Path) -> Result<(), ConfigError> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, serde_json::to_string_pretty(v)?)?;
+    fs::rename(&tmp, path)?;
+    Ok(())
 }
 
 // [CFG-13]

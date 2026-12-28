@@ -1,0 +1,303 @@
+use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, Sender};
+
+use shade_core::dock::{Item, slot};
+use shade_core::icons;
+use shade_core::paint::{Align, Color};
+use shade_core::ui::Box2;
+use tiny_skia::Pixmap;
+use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
+
+use crate::app::Dock;
+use crate::apps::{Order, Picture};
+use crate::panel::Skin;
+use crate::status::Net;
+
+pub fn down(k: i32) -> bool {
+    unsafe { GetKeyState(k) < 0 }
+}
+
+// [DOC-01]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Spot {
+    Start,
+    App(usize),
+    Ai,
+    Drawer,
+    Tray,
+    Net,
+    Battery,
+    Volume,
+    Clock,
+}
+
+// [DOC-02]
+pub struct Icons {
+    pub tx: Sender<Order>,
+    pub rx: Receiver<Picture>,
+    pub names: HashMap<String, String>,
+    done: HashMap<(String, u32), Option<Pixmap>>,
+}
+
+impl Icons {
+    pub fn new((tx, rx): (Sender<Order>, Receiver<Picture>)) -> Self {
+        Self { tx, rx, names: HashMap::new(), done: HashMap::new() }
+    }
+
+    pub fn get(&mut self, key: &str, size: u32, path: impl FnOnce() -> String) -> Option<&Pixmap> {
+        let k = (key.to_string(), size);
+        if !self.done.contains_key(&k) {
+            if self.done.len() > 600 {
+                self.done.clear();
+            }
+            let _ = self.tx.send((k.0.clone(), path(), size));
+            self.done.insert(k.clone(), None);
+        }
+        self.done.get(&k).and_then(|p| p.as_ref())
+    }
+
+    pub fn receive(&mut self) -> bool {
+        let mut any = false;
+        while let Ok(p) = self.rx.try_recv() {
+            if let Some(n) = p.name {
+                self.names.insert(p.key.clone(), n);
+            }
+            self.done.insert((p.key, p.size), p.icon);
+            any = true;
+        }
+        any
+    }
+}
+
+const DAYS: [&str; 7] = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+const MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+// [DOC-03]
+pub fn clock() -> (String, String) {
+    let t = unsafe { GetLocalTime() };
+    let month = MONTHS[(t.wMonth as usize).clamp(1, 12) - 1];
+    (format!("{:02}:{:02}", t.wHour, t.wMinute), format!("{} {} {month}", DAYS[t.wDayOfWeek as usize % 7], t.wDay))
+}
+
+impl Dock {
+    pub fn ink(&self) -> Color {
+        if self.dark_text { Color::INK } else { Color::WHITE }
+    }
+
+    pub fn radius(&self) -> f32 {
+        self.glass.arrondi * self.k
+    }
+
+    pub fn name_of(&self, i: &Item) -> String {
+        match (i.pinned, self.icons.names.get(&i.key)) {
+            (None, Some(n)) => n.clone(),
+            _ => i.pin.nom.clone(),
+        }
+    }
+
+    // [DOC-04]
+    fn tools(&self) -> Vec<(Spot, &'static str)> {
+        let mut v = vec![(Spot::Ai, icons::SPARK), (Spot::Drawer, icons::BLOCKS)];
+        if self.cfg.remplacer_barre {
+            v.push((Spot::Tray, icons::CARET));
+        }
+        v.push((
+            Spot::Net,
+            match self.status.net {
+                Net::Off => icons::OFFLINE,
+                Net::Wired => icons::NET,
+                Net::Wifi => icons::WIFI,
+            },
+        ));
+        if let Some((_, plugged)) = self.status.battery {
+            v.push((Spot::Battery, if plugged { icons::CHARGE } else { icons::BATTERY }));
+        }
+        let mute = self.status.volume.is_none_or(|(v, m)| m || v == 0);
+        v.push((Spot::Volume, if mute { icons::VOLUME_OFF } else { icons::VOLUME }));
+        v
+    }
+
+    // [DOC-05]
+    pub fn paint_bar(&mut self) {
+        let k = self.k;
+        let tools = self.tools();
+        let (hour, date) = clock();
+        let size = self.brush.width(&hour, 14.0 * k, true).max(self.brush.width(&date, 11.0 * k, false));
+        let clock_w = size + 24.0 * k;
+        let (pad, gap) = (8.0 * k, 4.0 * k);
+        let tool = 34.0 * k;
+        let fixed = 2.0 * pad + tools.len() as f32 * tool + clock_w + 40.0 * k;
+        let n = self.items.len() as f32 + 1.0;
+        let all = (self.monitor.rect.right - self.monitor.rect.left) as f32;
+        let icon = (self.cfg.taille * k).min((all - 32.0 * k - fixed) / n - gap - 8.0 * k).max(12.0).floor();
+        let cell = icon + 8.0 * k;
+        let h = (icon + 22.0 * k).max(44.0 * k).round();
+        let w = (fixed + n * (cell + gap)).ceil();
+        let x = self.monitor.rect.left + ((all - w) / 2.0) as i32;
+        let y = self.edge - (8.0 * k) as i32 - h as i32;
+        let r = self.radius().min(h / 2.0);
+        let (ink, accent) = (self.ink(), self.accent());
+        let m = self.monitor.clone();
+        let skin = Skin { back: self.back.as_ref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        self.bar.begin([x, y, w as i32, h as i32], r, &skin);
+        self.hits.clear();
+        let (f, b) = (&mut self.bar.frame, &mut self.brush);
+        let ir = (r * 0.7).min(cell / 2.0);
+        let cy = (h - cell) / 2.0;
+        let glow = |s: Spot| if self.over == Some(s) { 0.12 } else { 0.0 };
+        let mut at = pad;
+        let z = Box2::new(at, cy, cell, cell);
+        let on = if self.open { 0.18 } else { glow(Spot::Start) };
+        if on > 0.0 {
+            f.round(b, z, ir, ink.alpha(on));
+        }
+        let gs = (icon * 0.66).round();
+        f.icon(b, icons::GRID, at + (cell - gs) / 2.0, cy + (cell - gs) / 2.0, gs, accent, true);
+        self.hits.push((z, Spot::Start));
+        at += cell + gap;
+        let mut centers = Vec::new();
+        for (i, it) in self.items.iter().enumerate() {
+            let held = self.drag.filter(|d| d.moved && d.item == i);
+            let lift = self.lift.get(i).copied().unwrap_or(0.0);
+            let px = held.map(|d| (d.x - cell / 2.0).clamp(0.0, w - cell)).unwrap_or(at);
+            let z = Box2::new(at, cy, cell, cell);
+            let front = it.windows.iter().any(|t| t.0 == self.front);
+            let calls = it.windows.iter().any(|t| self.flash.contains(&t.0));
+            let a = if front { 0.13 } else { 0.0 } + lift * 0.09;
+            if calls {
+                f.round(b, Box2::new(px, cy, cell, cell), ir, accent.alpha(0.4));
+            } else if a > 0.0 && held.is_none() {
+                f.round(b, z, ir, ink.alpha(a));
+            }
+            let iy = cy + 4.0 * k - lift * 3.0 * k;
+            if it.pin.programme.ends_with("\\shade-fichiers.exe") {
+                f.icon(b, icons::FOLDER, px + 4.0 * k, iy, icon, accent, true);
+            } else {
+                match self.icons.get(&it.key, icon as u32, || it.pin.cible.clone()) {
+                    Some(p) => f.image(p, px + 4.0 * k, iy),
+                    None => {
+                        let t: String = it.pin.nom.chars().take(1).flat_map(char::to_uppercase).collect();
+                        f.round(b, Box2::new(px + 4.0 * k, iy, icon, icon), ir * 0.8, ink.alpha(0.14));
+                        f.text(b, px + cell / 2.0, iy + icon * 0.68, icon * 0.5, &t, Align::Center, true, ink);
+                    }
+                }
+            }
+            let n = it.windows.len().min(3);
+            if n > 0 {
+                let (dot, wide) = (4.0 * k, if front { 14.0 * k } else { 4.0 * k });
+                let total = wide + (n - 1) as f32 * (dot + 2.0 * k);
+                let mut dx = px + (cell - total) / 2.0;
+                let dy = h - 6.5 * k;
+                for j in 0..n {
+                    let dw = if j == 0 { wide } else { dot };
+                    f.round(b, Box2::new(dx, dy, dw, 3.0 * k), 1.5 * k, if front { accent } else { ink.alpha(0.55) });
+                    dx += dw + 2.0 * k;
+                }
+            }
+            self.hits.push((z, Spot::App(i)));
+            if it.pinned.is_some() && held.is_none() {
+                centers.push(at + cell / 2.0);
+            }
+            at += cell + gap;
+        }
+        if let Some(d) = self.drag.filter(|d| d.moved) {
+            let i = slot(&centers, d.x);
+            let c = if i == 0 { centers.first().map(|c| c - cell / 2.0) } else { centers.get(i - 1).map(|c| c + cell / 2.0) };
+            if let Some(c) = c {
+                f.round(b, Box2::new(c, cy, 2.0 * k, cell), k, accent);
+            }
+            self.target = i;
+        }
+        at += 6.0 * k;
+        f.fill(Box2::new(at, h * 0.26, k.max(1.0), h * 0.48), ink.alpha(0.16));
+        at += 8.0 * k;
+        for (s, d) in tools {
+            let z = Box2::new(at, (h - tool) / 2.0, tool, tool);
+            if self.over == Some(s) {
+                f.round(b, z, ir.min(tool / 2.0), ink.alpha(0.12));
+            }
+            f.icon(b, d, at + 8.0 * k, (h - 18.0 * k) / 2.0, 18.0 * k, ink.alpha(0.88), false);
+            self.hits.push((z, s));
+            at += tool;
+        }
+        let z = Box2::new(at + 4.0 * k, (h - 38.0 * k) / 2.0, w - pad - at - 4.0 * k, 38.0 * k);
+        if self.over == Some(Spot::Clock) {
+            f.round(b, z, ir.min(z.h / 2.0), ink.alpha(0.12));
+        }
+        let cx = z.x + z.w / 2.0;
+        f.text(b, cx, h / 2.0 - k, 14.0 * k, &hour, Align::Center, true, ink);
+        f.text(b, cx, h / 2.0 + 13.0 * k, 11.0 * k, &date, Align::Center, false, ink.alpha(0.7));
+        self.hits.push((z, Spot::Clock));
+        self.shown_time = hour;
+        self.bar.present();
+    }
+
+    // [DOC-06]
+    pub fn label(&self) -> Option<String> {
+        let s = self.over?;
+        Some(match s {
+            Spot::Start => "Applications".into(),
+            Spot::App(i) => {
+                let it = self.items.get(i)?;
+                match it.windows.as_slice() {
+                    [(_, t)] => t.clone(),
+                    [] => self.name_of(it),
+                    v => format!("{} : {} fenêtres", self.name_of(it), v.len()),
+                }
+            }
+            Spot::Ai => "Assistants IA".into(),
+            Spot::Drawer => "Tiroir à modules".into(),
+            Spot::Tray => "Icônes de notification".into(),
+            Spot::Net => match self.status.net {
+                Net::Off => "Hors connexion",
+                Net::Wired => "Réseau filaire",
+                Net::Wifi => "Wi-Fi",
+            }
+            .into(),
+            Spot::Battery => self.status.battery.map(|(p, _)| format!("Batterie : {p} %"))?,
+            Spot::Volume => match self.status.volume {
+                Some((v, false)) => format!("Volume : {v} %"),
+                Some(_) => "Son coupé".into(),
+                None => "Aucune sortie audio".into(),
+            },
+            Spot::Clock => return None,
+        })
+    }
+
+    // [DOC-07]
+    pub fn paint_tip(&mut self) {
+        let text = if self.open || self.drag.is_some_and(|d| d.moved) { None } else { self.label() };
+        let Some(t) = text else { return self.tip.show(false) };
+        let Some(z) = self.hits.iter().find(|h| Some(h.1) == self.over).map(|h| h.0) else { return };
+        let k = self.k;
+        let t = self.brush.elide(&t, 13.0 * k, false, 360.0 * k);
+        let (w, h) = ((self.brush.width(&t, 13.0 * k, false) + 24.0 * k).ceil() as i32, (30.0 * k) as i32);
+        let m = self.monitor.clone();
+        let x = (self.bar.at[0] + (z.x + z.w / 2.0) as i32 - w / 2).clamp(m.rect.left + 4, (m.rect.right - w - 4).max(m.rect.left + 4));
+        let y = self.bar.at[1] - h - (8.0 * k) as i32;
+        let (ink, r) = (self.ink(), self.radius().min(10.0 * k));
+        let skin = Skin { back: self.back.as_ref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        self.tip.begin([x, y, w, h], r, &skin);
+        self.tip.frame.text(&mut self.brush, w as f32 / 2.0, 20.0 * k, 13.0 * k, &t, Align::Center, false, ink);
+        self.tip.present();
+        self.tip.show(true);
+    }
+
+    // [DOC-08]
+    pub fn ease(&mut self) -> bool {
+        self.lift.resize(self.items.len(), 0.0);
+        let mut moving = false;
+        for (i, l) in self.lift.iter_mut().enumerate() {
+            let to = if self.over == Some(Spot::App(i)) { 1.0 } else { 0.0 };
+            let d = to - *l;
+            if d.abs() < 0.02 {
+                *l = to;
+            } else {
+                *l += d * 0.28;
+                moving = true;
+            }
+        }
+        moving
+    }
+}

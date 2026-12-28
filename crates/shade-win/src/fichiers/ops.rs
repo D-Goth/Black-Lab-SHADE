@@ -1,11 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::thread;
 
+pub use shade_win::shell::{fallback, launch, target};
 use shade_win::sys;
 use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, HGLOBAL, HWND, POINT};
-use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IDataObject, IPersistFile, STGM_READ,
-};
+use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IDataObject};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
@@ -15,7 +14,7 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyVa
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, Interface, PCSTR, PCWSTR, Result, w};
+use windows::core::{HSTRING, Interface, PCSTR, Result, w};
 
 // [OPE-01]
 pub enum Job {
@@ -258,36 +257,6 @@ thread_local! {
     pub static MENU: std::cell::Cell<Option<IContextMenu2>> = const { std::cell::Cell::new(None) };
 }
 
-// [OPE-11]
-pub fn launch(owner: HWND, p: &Path, verb: PCWSTR, args: Option<&str>, dir: Option<&Path>) {
-    let (f, a) = (HSTRING::from(p.as_os_str()), args.map(HSTRING::from));
-    let d = dir.or(p.parent()).map(|d| HSTRING::from(d.as_os_str()));
-    let mut i = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_INVOKEIDLIST | SEE_MASK_ASYNCOK,
-        hwnd: owner,
-        lpVerb: verb,
-        lpFile: PCWSTR(f.as_ptr()),
-        lpParameters: a.as_ref().map(|a| PCWSTR(a.as_ptr())).unwrap_or(PCWSTR::null()),
-        lpDirectory: d.as_ref().map(|a| PCWSTR(a.as_ptr())).unwrap_or(PCWSTR::null()),
-        nShow: SW_SHOWNORMAL.0,
-        ..Default::default()
-    };
-    let _ = unsafe { ShellExecuteExW(&mut i) };
-}
-
-// [OPE-12]
-pub fn target(lnk: &Path) -> Option<PathBuf> {
-    unsafe {
-        let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_ALL).ok()?;
-        l.cast::<IPersistFile>().ok()?.Load(&HSTRING::from(lnk.as_os_str()), STGM_READ).ok()?;
-        let mut b = [0u16; 1024];
-        l.GetPath(&mut b, std::ptr::null_mut(), 0).ok()?;
-        let s = sys::wide(&b);
-        (!s.is_empty()).then(|| PathBuf::from(s))
-    }
-}
-
 // [OPE-13]
 pub fn known(id: &windows::core::GUID) -> Option<PathBuf> {
     unsafe {
@@ -348,18 +317,6 @@ pub fn set_default(on: bool) -> Result<()> {
     }
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     Ok(())
-}
-
-// [OPE-16]
-pub fn fallback(c: char) -> Option<Vec<u8>> {
-    let dir = std::env::var_os("WINDIR").map(PathBuf::from)?.join("Fonts");
-    let n = match c as u32 {
-        0x3000..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF => "msyh.ttc",
-        0xAC00..=0xD7AF => "malgun.ttf",
-        0x2190..=0x2BFF | 0x1F000..=0x1FFFF => "seguisym.ttf",
-        _ => "segoeui.ttf",
-    };
-    std::fs::read(dir.join(n)).ok()
 }
 
 #[cfg(test)]

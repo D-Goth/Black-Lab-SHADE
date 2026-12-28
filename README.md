@@ -4,7 +4,7 @@
 
 ![Explorateur de fichiers](docs/images/fichiers.jpg)
 
-> **État : en développement.** L’explorateur de fichiers et les modules de bureau sont utilisables. La barre des tâches, puis le remplacement complet d’`explorer.exe`, sont les étapes suivantes.
+> **État : en développement.** L’explorateur de fichiers, la barre des tâches et les modules de bureau sont utilisables. Le remplacement complet d’`explorer.exe` est l’étape suivante.
 
 ## Explorateur de fichiers
 
@@ -32,6 +32,29 @@
 Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+E avec SHADE. Ce choix ne touche que votre compte et se retire au même endroit. Décochez-le avant de supprimer `shade-fichiers.exe`.
 
 Limites actuelles : pas d’annulation (Ctrl+Z), et certaines applications ouvrent encore l’Explorateur de Windows pour « Afficher dans le dossier ».
+
+## Barre des tâches
+
+![Barre et menu](docs/images/barre.jpg)
+
+`shade-dock.exe` affiche une barre flottante sur l’écran principal : menu avec recherche, applications épinglées et ouvertes, assistants IA, tiroir à modules, réseau, batterie, volume et horloge.
+
+- **Essai sans risque** : au premier lancement, la barre s’affiche au-dessus de celle de Windows et reprend ses épingles. Clic droit, puis « Remplacer la barre de Windows », pour masquer celle de Windows.
+- **Retour garanti** : un processus gardien rétablit la barre de Windows dès que SHADE s’arrête, même après un plantage. En dernier recours, `shade-dock.exe --rendre` fait la même chose.
+- **Aucun réglage de Windows n’est modifié** : la barre est masquée pour la session en cours seulement.
+
+| Action | Effet |
+|---|---|
+| Clic | Lancer, montrer ou réduire ; liste des fenêtres s’il y en a plusieurs |
+| Maj+clic ou clic du milieu | Nouvelle fenêtre |
+| Glisser une icône épinglée | Changer l’ordre |
+| Clic droit | Menu de l’application, ou réglages de la barre |
+| Molette ou clic sur le volume | Régler ou couper le son |
+| Touche Windows | Menu SHADE, quand la barre de Windows est remplacée (désactivable) |
+
+Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
+
+Limites actuelles : les icônes de notification restent dans la barre de Windows, que la flèche `^` affiche momentanément. Il n’y a pas encore de miniatures des fenêtres.
 
 ## Modules
 
@@ -80,7 +103,7 @@ La source des cours de bourse n’est pas une interface officielle : elle peut c
 
 1. **Modules de bureau** : en cours d’essai.
 2. **Explorateur de fichiers** : en cours d’essai.
-3. **Barre des tâches** : dock flottant, applications épinglées, fenêtres ouvertes, dock IA, tiroir à modules.
+3. **Barre des tâches** : en cours d’essai. À venir : icônes de notification et miniatures des fenêtres.
 4. **Remplacement d’`explorer.exe`** : en option, avec un gardien qui rétablit le bureau de Windows en cas de problème.
 
 ## Compilation
@@ -101,6 +124,8 @@ docs/                nomenclature du code
 ```
 
 Le code `unsafe` est limité à `shade-win`, pour les appels à Windows ; le moteur n’en contient pas.
+
+Merci à [RustyFiles](https://github.com/gelenmedya/rustyfiles) (MIT) : ses notes sur la zone de travail de Windows ont servi à mettre au point la barre des tâches.
 
 Le code ne contient pas de commentaires : chaque élément porte un code de référence, expliqué dans [docs/NOMENCLATURE.md](docs/NOMENCLATURE.md).
 

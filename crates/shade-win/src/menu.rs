@@ -120,7 +120,7 @@ pub fn show(owner: HWND, cfg: &Config, index: Option<usize>, monitors: &[Monitor
     b.line(root);
     b.item(root, "Replacer les modules", false, Action::Reset);
     b.item(root, "Ouvrir le fichier de réglages", false, Action::OpenConfig);
-    b.item(root, "Démarrer avec Windows", sys::autostart(), Action::Autostart);
+    b.item(root, "Démarrer avec Windows", sys::autostart("SHADE"), Action::Autostart);
     b.line(root);
     b.item(root, "Quitter SHADE", false, Action::Quit);
     let mut p = POINT::default();

@@ -22,6 +22,15 @@ OPE = "Opérations de Windows"
 ONG = "Onglets"
 VUE = "Dessin de l’explorateur"
 FEN = "Fenêtre de l’explorateur"
+DCK = "Barre des tâches (shade-core)"
+DAP = "Barre : application"
+BAR = "Barre de Windows"
+TSK = "Fenêtres ouvertes"
+ETA = "État du PC"
+APL = "Applications et icônes"
+PAN = "Fenêtres de verre"
+LAN = "Menu SHADE"
+DOC = "Barre : dessin"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -1198,3 +1207,379 @@ definition = "Messages de la fenêtre."
 [codes.SYS-07]
 titre = "Menus sombres"
 definition = "Demande à Windows des menus sombres, par une fonction non documentée d’uxtheme (la même que celle de l’Explorateur). Si elle disparaît, les menus restent clairs. Le `unsafe` sert à appeler cette fonction par son numéro."
+
+[codes.CFG-16]
+titre = "Écriture d’un réglage"
+definition = "Écrit un fichier temporaire puis le renomme, pour ne jamais laisser de réglages à moitié écrits."
+
+[codes.SRF-04]
+titre = "Affichage d’une fenêtre arrondie"
+definition = "Applique le contour lissé, puis affiche."
+
+[codes.DCK-01]
+titre = "Raccourci"
+definition = "Nom, cible à lancer et identité de l’application, pour la relier à ses fenêtres."
+
+[codes.DCK-02]
+titre = "Réglages de la barre"
+definition = "Contenu de `dock.json`."
+
+[codes.DCK-03]
+titre = "Lecture"
+definition = "Lit et borne les réglages."
+
+[codes.DCK-04]
+titre = "Usage"
+definition = "Compte les lancements, sur ce PC seulement, pour classer le menu."
+
+[codes.DCK-05]
+titre = "Liste modifiable"
+definition = "Une ligne par raccourci : nom = cible."
+
+[codes.DCK-06]
+titre = "Fenêtre ouverte"
+definition = "Fenêtre et application. Les applications du Store partagent un même programme : leur identifiant sert à les distinguer."
+
+[codes.DCK-07]
+titre = "Élément de la barre"
+definition = "Application épinglée, ouverte, ou les deux."
+
+[codes.DCK-08]
+titre = "Rangement"
+definition = "Range les fenêtres par application, dans un ordre stable."
+
+[codes.DCK-09]
+titre = "Clic"
+definition = "Lance, montre, réduit ou propose la liste des fenêtres."
+
+[codes.DCK-10]
+titre = "Déplacement"
+definition = "Calcule la nouvelle place d’une icône."
+
+[codes.DCK-11]
+titre = "Application installée"
+definition = "Nom et identifiant."
+
+[codes.DCK-12]
+titre = "Recherche"
+definition = "Début du nom, début d’un mot, contenu, puis initiales. À égalité, la plus utilisée d’abord."
+
+[codes.DCK-13]
+titre = "Entrées inutiles"
+definition = "Écarte les désinstallateurs et les notices."
+
+[codes.DCK-14]
+titre = "Touche Windows seule"
+definition = "Reconnaît un appui sans autre touche. Ne retient que deux états, jamais les touches tapées."
+
+[codes.DAP-01]
+titre = "Démarrage"
+definition = "Lance la barre, le gardien (`--gardien`) ou la remise en état (`--rendre`)."
+
+[codes.DAP-02]
+titre = "Icône déplacée"
+definition = "Déplacement en cours."
+
+[codes.DAP-03]
+titre = "Suite"
+definition = "Action à faire une fois l’état libéré, et contenu des menus."
+
+[codes.DAP-04]
+titre = "État"
+definition = "État complet de la barre."
+
+[codes.DAP-05]
+titre = "Lancement"
+definition = "Démarre le gardien avant toute modification de Windows."
+
+[codes.DAP-06]
+titre = "Changements de fenêtres"
+definition = "Note qu’une fenêtre a changé ; la liste est relue ensuite, une seule fois."
+
+[codes.DAP-07]
+titre = "Écoute de la touche Windows"
+definition = "Ouvre le menu SHADE sur un appui seul. Les autres touches passent sans être lues ni gardées."
+
+[codes.DAP-08]
+titre = "Fil du clavier"
+definition = "Fil réservé, pour ne jamais ralentir la frappe."
+
+[codes.DAP-09]
+titre = "Touches simulées"
+definition = "Envoie une combinaison de touches."
+
+[codes.DAP-10]
+titre = "Création"
+definition = "Prépare l’état et reprend les épingles de Windows au premier lancement."
+
+[codes.DAP-11]
+titre = "Mise en place"
+definition = "Écran, fond, taille."
+
+[codes.DAP-12]
+titre = "Maintien"
+definition = "Garde la barre de Windows masquée et la place réservée. Abandonne après quatre refus."
+
+[codes.DAP-13]
+titre = "Relecture"
+definition = "Relit les fenêtres ouvertes."
+
+[codes.DAP-14]
+titre = "Applications installées"
+definition = "Relit la liste sur un fil séparé."
+
+[codes.DAP-15]
+titre = "Réception"
+definition = "Traite les icônes, l’état du PC et les applications reçus."
+
+[codes.DAP-16]
+titre = "Rythme"
+definition = "Contrôles périodiques."
+
+[codes.DAP-17]
+titre = "Plein écran"
+definition = "Reconnaît un jeu ou une vidéo en plein écran."
+
+[codes.DAP-18]
+titre = "Barre de Windows momentanée"
+definition = "Montre la barre de Windows tant que la souris reste près d’elle."
+
+[codes.DAP-19]
+titre = "Souris"
+definition = "Survol et déplacement."
+
+[codes.DAP-20]
+titre = "Image suivante"
+definition = "Anime le survol au rythme de l’écran."
+
+[codes.DAP-21]
+titre = "Appui"
+definition = "Début d’un clic."
+
+[codes.DAP-22]
+titre = "Relâchement"
+definition = "Fin d’un clic ou d’un déplacement."
+
+[codes.DAP-23]
+titre = "Clic sur une application"
+definition = "Applique la règle de clic."
+
+[codes.DAP-24]
+titre = "Menu contextuel"
+definition = "Menu d’une icône."
+
+[codes.DAP-25]
+titre = "Menu IA"
+definition = "Assistants choisis par l’utilisateur."
+
+[codes.DAP-26]
+titre = "Tiroir à modules"
+definition = "Affiche ou range les modules de bureau."
+
+[codes.DAP-27]
+titre = "Menu des réglages"
+definition = "Réglages de la barre."
+
+[codes.DAP-28]
+titre = "Menu SHADE"
+definition = "Ouvre ou ferme le menu."
+
+[codes.DAP-29]
+titre = "Actions sur l’état"
+definition = "Épingles et réglages."
+
+[codes.DAP-30]
+titre = "Menu"
+definition = "Affiche un menu Windows."
+
+[codes.DAP-31]
+titre = "Lancer"
+definition = "Lance une cible."
+
+[codes.DAP-32]
+titre = "Exécuter"
+definition = "Lance une commande tapée."
+
+[codes.DAP-33]
+titre = "Montrer"
+definition = "Met une fenêtre au premier plan."
+
+[codes.DAP-34]
+titre = "Alimentation"
+definition = "Verrouiller, veille, session, redémarrage, arrêt."
+
+[codes.DAP-35]
+titre = "Actions"
+definition = "Exécute l’action choisie, hors de l’état."
+
+[codes.DAP-36]
+titre = "Actions modales"
+definition = "Exécute la suite d’un clic."
+
+[codes.DAP-37]
+titre = "Messages du menu SHADE"
+definition = "Clavier et souris du menu."
+
+[codes.DAP-38]
+titre = "Messages de la barre"
+definition = "Messages de la fenêtre."
+
+[codes.BAR-01]
+titre = "Barres présentes"
+definition = "Barres de tous les écrans."
+
+[codes.BAR-02]
+titre = "Masquer ou montrer"
+definition = "Masque la fenêtre de la barre, sans modifier de réglage de Windows."
+
+[codes.BAR-03]
+titre = "Place disponible"
+definition = "Place laissée par la barre de Windows."
+
+[codes.BAR-04]
+titre = "Place réservée"
+definition = "Change la zone de travail, pour cette session seulement."
+
+[codes.BAR-05]
+titre = "Remise en état"
+definition = "Montre la barre de Windows et rend la place."
+
+[codes.BAR-06]
+titre = "Départ du gardien"
+definition = "Lance le gardien hors du groupe de la barre, pour qu’il lui survive."
+
+[codes.BAR-07]
+titre = "Gardien"
+definition = "Attend la fin de la barre, même en cas de plantage, puis remet Windows en état."
+
+[codes.TSK-01]
+titre = "Fenêtre à montrer"
+definition = "Écarte les fenêtres cachées, secondaires ou techniques."
+
+[codes.TSK-02]
+titre = "Identité"
+definition = "Programme et identifiant de l’application."
+
+[codes.TSK-03]
+titre = "Liste"
+definition = "Fenêtres ouvertes, de la plus récente à la plus ancienne."
+
+[codes.ETA-01]
+titre = "État"
+definition = "Volume, réseau et batterie."
+
+[codes.ETA-02]
+titre = "Lecture"
+definition = "Lit l’état sans rien envoyer sur le réseau."
+
+[codes.ETA-03]
+titre = "Fil d’état"
+definition = "Vérifie chaque seconde et prévient seulement d’un changement."
+
+[codes.APL-01]
+titre = "Applications installées"
+definition = "Même liste que le menu Démarrer, Store compris."
+
+[codes.APL-02]
+titre = "Épingler depuis le menu"
+definition = "Prépare le raccourci d’une application."
+
+[codes.APL-03]
+titre = "Épingles de Windows"
+definition = "Reprend les raccourcis de la barre de Windows, sans les modifier."
+
+[codes.APL-04]
+titre = "Icône reçue"
+definition = "Icône et nom du programme."
+
+[codes.APL-05]
+titre = "Fil des icônes"
+definition = "Charge les icônes sur un fil séparé."
+
+[codes.APL-06]
+titre = "Nom du programme"
+definition = "Description lue dans le programme."
+
+[codes.APL-07]
+titre = "Icône"
+definition = "Icône à la taille exacte."
+
+[codes.APL-08]
+titre = "Pixels"
+definition = "Convertit une image Windows."
+
+[codes.PAN-01]
+titre = "Fenêtre"
+definition = "Fenêtre de verre arrondie."
+
+[codes.PAN-02]
+titre = "Apparence"
+definition = "Fond, écran et réglages du verre."
+
+[codes.PAN-03]
+titre = "Fond"
+definition = "Recalcule le verre seulement si la place ou l’apparence change."
+
+[codes.PAN-04]
+titre = "Affichage"
+definition = "Envoie l’image à l’écran."
+
+[codes.LAN-01]
+titre = "Zone active"
+definition = "Ce qui se trouve sous la souris."
+
+[codes.LAN-02]
+titre = "État"
+definition = "Applications, recherche et choix."
+
+[codes.LAN-03]
+titre = "Recherche"
+definition = "Met à jour les résultats."
+
+[codes.LAN-04]
+titre = "Dessin"
+definition = "Dessine le menu."
+
+[codes.LAN-05]
+titre = "Clavier"
+definition = "Touches du menu."
+
+[codes.LAN-06]
+titre = "Validation"
+definition = "Lance le choix."
+
+[codes.DOC-01]
+titre = "Zone active"
+definition = "Ce qui se trouve sous la souris."
+
+[codes.DOC-02]
+titre = "Icônes"
+definition = "Icônes en mémoire."
+
+[codes.DOC-03]
+titre = "Horloge"
+definition = "Heure et date."
+
+[codes.DOC-04]
+titre = "Outils"
+definition = "Icônes de droite selon l’état du PC."
+
+[codes.DOC-05]
+titre = "Dessin"
+definition = "Dessine la barre. Les icônes rétrécissent si la place manque."
+
+[codes.DOC-06]
+titre = "Bulle"
+definition = "Texte de l’élément survolé."
+
+[codes.DOC-07]
+titre = "Dessin de la bulle"
+definition = "Affiche la bulle au-dessus de l’élément."
+
+[codes.DOC-08]
+titre = "Survol"
+definition = "Anime le survol."
+
+[codes.BAR-08]
+titre = "Fenêtres agrandies"
+definition = "Ajuste les fenêtres agrandies à la place disponible. Le changement de zone de travail n’est pas annoncé aux applications, car l’Explorateur l’annulerait aussitôt."

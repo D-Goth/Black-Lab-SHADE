@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use shade_core::archive::{ArchiveError, Meter, stem};
 use shade_core::config::Glass;
+use shade_core::dock::{reorder, slot};
 use shade_core::files::{Entry, FilesConfig, Sort, extension, fold, shift, valid_name};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
@@ -83,6 +84,13 @@ pub struct Band {
     kept: HashSet<Box<str>>,
 }
 
+// [FEN-50]
+pub struct Hold {
+    pub path: PathBuf,
+    pub from: f32,
+    pub to: Option<usize>,
+}
+
 // [FEN-04]
 pub struct App {
     pub hwnd: HWND,
@@ -103,6 +111,7 @@ pub struct App {
     pub inside: bool,
     pub active: bool,
     pub maxed: bool,
+    pub hold: Option<Hold>,
     pub side: f32,
     pub side_room: f32,
     pub places: Vec<(String, &'static str, PathBuf)>,
@@ -290,6 +299,7 @@ impl App {
             inside: false,
             active: true,
             maxed: false,
+            hold: None,
             side: 0.0,
             side_room: 0.0,
             places: places(),
@@ -874,6 +884,9 @@ impl App {
             Hit::Up => self.up(),
             Hit::Refresh => self.reload(),
             Hit::Go(p) if ctrl => self.open_tab(p),
+            Hit::Go(p) if self.beside() && self.cfg.favoris.contains(&p.display().to_string()) => {
+                self.hold = Some(Hold { path: p, from: self.mouse.1, to: None });
+            }
             Hit::Go(p) => self.go(p, true),
             Hit::PathBox => self.edit_path(),
             Hit::Filter => {
@@ -882,7 +895,7 @@ impl App {
             }
             Hit::FilterClear => self.unfilter(),
             Hit::Column(s) => {
-                self.cfg.decroissant = if self.cfg.tri == s { !self.cfg.decroissant } else { matches!(s, Sort::Date | Sort::Taille) };
+                self.cfg.decroissant = if self.cfg.tri == s { !self.cfg.decroissant } else { s.downward() };
                 self.cfg.tri = s;
                 self.save();
                 self.arrange();
@@ -1046,6 +1059,16 @@ impl App {
         if self.band.is_some() {
             self.stretch();
         }
+        if let Some(h) = &self.hold
+            && (h.to.is_some() || (y - h.from).abs() > 5.0)
+        {
+            let v = self.fav_rows();
+            let mid: Vec<f32> = v.iter().map(|r| r.y + r.h / 2.0).collect();
+            let n = slot(&mid, y);
+            if let Some(h) = &mut self.hold {
+                h.to = Some(n);
+            }
+        }
         self.dirty();
         if let Some((a, b, ..)) = self.press
             && (x - a).hypot(y - b) > 6.0
@@ -1057,7 +1080,24 @@ impl App {
         Then::Nothing
     }
 
+    // [FEN-51]
+    pub fn fav_rows(&self) -> Vec<Box2> {
+        let after = self.hits.iter().position(|h| h.1 == Hit::Keep).map_or(self.hits.len(), |i| i + 1);
+        self.hits[after..].iter().take(self.cfg.favoris.len()).map(|h| h.0).collect()
+    }
+
     fn release(&mut self) {
+        if let Some(h) = self.hold.take() {
+            let s = h.path.display().to_string();
+            match h.to {
+                None => self.go(h.path, true),
+                Some(to) => self.favourites(|v| {
+                    if let Some(from) = v.iter().position(|f| *f == s) {
+                        reorder(v, from, if to > from { to - 1 } else { to });
+                    }
+                }),
+            }
+        }
         self.bar = None;
         self.band = None;
         if let Some((_, _, i, true)) = self.press.take() {
@@ -1576,6 +1616,9 @@ fn act(hwnd: HWND, x: Act) {
             a.save();
         }
         Act::Sort(s) => {
+            if a.cfg.tri != s {
+                a.cfg.decroissant = s.downward();
+            }
             a.cfg.tri = s;
             a.save();
             a.arrange();

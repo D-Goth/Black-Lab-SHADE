@@ -228,6 +228,62 @@ press(0x0D)
 check("ajouter aux favoris", until(lambda: any(v.endswith("barre") for v in read("fichiers.json").get("favoris", [])), 4), read("fichiers.json").get("favoris"))
 time.sleep(0.5)
 shot("2c-favoris")
+
+
+def menus():
+    h, v = 0, []
+    while h := user.FindWindowExW(None, h, "ShadeMenu", None):
+        if user.IsWindowVisible(h):
+            v.append(rect(h))
+    return sorted(v)
+
+
+def glide(a, b, n=40):
+    for i in range(n + 1):
+        user.SetCursorPos(a[0] + (b[0] - a[0]) * i // n, a[1] + (b[1] - a[1]) * i // n)
+        time.sleep(0.008)
+
+
+def sort_by(row):
+    """Menu des réglages, « Trier par », puis une ligne, en diagonale."""
+    x1 = rect(find("ShadeFichiers"))[2]
+    click(x1 - 27, y + 65)
+    time.sleep(0.3)
+    m = menus()[0]
+    a = (m[0] + 90, m[1] + 6 + 48)
+    user.SetCursorPos(*a)
+    time.sleep(0.5)
+    two = [v for v in menus() if v != m]
+    if not two:
+        return
+    b = (two[0][0] + 70, two[0][1] + 6 + 32 * row + 16)
+    glide(a, b)
+    shot(f"2d-tri-{row}")
+    click(*b)
+    time.sleep(0.4)
+
+
+sort_by(1)
+got = [read("fichiers.json")[k] for k in ("tri", "decroissant")]
+check("trier par date", got == ["date", True], got)
+sort_by(0)
+got = [read("fichiers.json")[k] for k in ("tri", "decroissant")]
+check("trier par nom, de A à Z", got == ["nom", False], got)
+favs = [os.path.join(folder, "barre"), photos, big]
+c = read("fichiers.json") | {"favoris": favs}
+write("fichiers.json", c)
+c = read("reglages.json") if os.path.exists(os.path.join(home, "reglages.json")) else {}
+write("reglages.json", c)
+time.sleep(6.5)
+user.SetCursorPos(x + 60, y + 421)
+time.sleep(0.2)
+user.mouse_event(2, 0, 0, 0, 0)
+glide((x + 60, y + 421), (x + 70, y + 508))
+shot("2e-favori-glisse")
+user.mouse_event(4, 0, 0, 0, 0)
+time.sleep(0.6)
+now = read("fichiers.json")["favoris"]
+check("réordonner les favoris", now == [favs[1], favs[2], favs[0]], now)
 press(0x11, 0x10, ord("N"))
 for c in "ESSAI":
     press(ord(c))
@@ -402,6 +458,15 @@ if h:
 got = [open(os.path.join(out, f"icone-{i}.txt")).read() if os.path.exists(os.path.join(out, f"icone-{i}.txt")) else "" for i in range(2)]
 check("les applications reçoivent les clics", all("7b" in g for g in got), got)
 [i.kill() for i in icons]
+for n, dx in (("son", 134), ("reseau", 168), ("notifications", 61)):
+    click(r - dx, b - 25)
+    time.sleep(2.5)
+    h = find("ShadeDock", "Centre SHADE")
+    check(f"panneau {n}", bool(h and user.IsWindowVisible(h)))
+    shot(f"8e-{n}")
+    click(r - dx, b - 25)
+    time.sleep(0.3)
+    check(f"panneau {n} refermé", not user.IsWindowVisible(h))
 
 os.makedirs(claude, exist_ok=True)
 sett = os.path.join(claude, "settings.json")

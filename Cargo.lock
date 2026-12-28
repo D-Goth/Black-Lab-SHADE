@@ -519,6 +519,7 @@ dependencies = [
  "shade-core",
  "tiny-skia",
  "windows",
+ "windows-collections",
 ]
 
 [[package]]

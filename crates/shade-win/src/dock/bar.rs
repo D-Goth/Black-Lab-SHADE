@@ -32,6 +32,7 @@ pub enum Spot {
     Tray,
     Notice(usize),
     Net,
+    Blue,
     Battery,
     Volume,
     Clock,
@@ -116,6 +117,9 @@ impl Dock {
                 Net::Wifi => icons::WIFI,
             },
         ));
+        if self.center.blue {
+            v.push((Spot::Blue, icons::BLUETOOTH));
+        }
         if let Some((_, plugged)) = self.status.battery {
             v.push((Spot::Battery, if plugged { icons::CHARGE } else { icons::BATTERY }));
         }
@@ -260,6 +264,9 @@ impl Dock {
         let cx = z.x + z.w / 2.0;
         f.text(b, cx, h / 2.0 - k, 14.0 * k, &hour, Align::Center, true, ink);
         f.text(b, cx, h / 2.0 + 13.0 * k, 11.0 * k, &date, Align::Center, false, ink.alpha(0.7));
+        if self.center.fresh > 0 {
+            f.round(b, Box2::new(z.x + z.w - 10.0 * k, z.y + 3.0 * k, 7.0 * k, 7.0 * k), 3.5 * k, accent);
+        }
         self.hits.push((z, Spot::Clock));
         self.shown_time = hour;
         self.bar.present();
@@ -294,11 +301,16 @@ impl Dock {
                 Net::Wifi => "Wi-Fi",
             }
             .into(),
+            Spot::Blue => "Bluetooth".into(),
             Spot::Battery => self.status.battery.map(|(p, _)| format!("Batterie : {p} %"))?,
             Spot::Volume => match self.status.volume {
                 Some((v, false)) => format!("Volume : {v} %"),
                 Some(_) => "Son coupé".into(),
                 None => "Aucune sortie audio".into(),
+            },
+            Spot::Clock if self.center.fresh > 0 => match self.center.fresh {
+                1 => "1 nouvelle notification".into(),
+                n => format!("{n} nouvelles notifications"),
             },
             Spot::Clock => return None,
         })
@@ -307,7 +319,12 @@ impl Dock {
     // [DOC-09]
     pub fn notices(&self, chosen: bool) -> impl Iterator<Item = (usize, &Icon)> {
         let list = self.cfg.zone.as_deref().unwrap_or_default();
-        self.zone.iter().enumerate().filter(move |(_, z)| !z.hidden && z.picture.is_some() && list.contains(&z.program) == chosen)
+        self.zone.iter().enumerate().filter(move |(_, z)| {
+            !(self.center.blue && z.program.to_lowercase().ends_with("explorer.exe") && z.tip.to_lowercase().contains("bluetooth"))
+                && !z.hidden
+                && z.picture.is_some()
+                && list.contains(&z.program) == chosen
+        })
     }
 
     // [DOC-10]

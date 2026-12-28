@@ -61,13 +61,18 @@ pub enum Step {
     End,
 }
 
+// [AFF-07]
+pub fn line(text: f32) -> f32 {
+    (text * 1.22).max(16.0)
+}
+
 impl Plan {
     // [AFF-03]
-    pub fn new(view: View, width: f32, n: usize, row: f32, icon: f32) -> Self {
+    pub fn new(view: View, width: f32, n: usize, row: f32, icon: f32, text: f32) -> Self {
         let (want, ch) = match view {
             View::Details => (f32::MAX, row),
             View::Liste => (row * 7.5, row),
-            View::Icones => ((icon + 40.0).max(104.0), icon + 58.0),
+            View::Icones => ((icon + 40.0).max(104.0), icon + 26.0 + 2.0 * line(text)),
             View::Tuiles => (260.0, 68.0),
             View::Galerie => ((icon * 1.6).max(110.0), 0.0),
         };
@@ -126,7 +131,7 @@ mod tests {
 
     #[test]
     fn grille() {
-        let p = Plan::new(View::Icones, 600.0, 11, 32.0, 96.0);
+        let p = Plan::new(View::Icones, 600.0, 11, 32.0, 96.0, 14.0);
         assert_eq!((p.cols, p.cw), (4, 150.0));
         assert_eq!(p.height(), 3.0 * p.ch);
         assert_eq!(p.cell(5), Box2::new(150.0, p.ch, 150.0, p.ch));
@@ -142,13 +147,13 @@ mod tests {
     #[test]
     fn dossier_vide_et_fenetre_etroite() {
         for v in View::ALL {
-            let p = Plan::new(v, 40.0, 0, 32.0, 96.0);
+            let p = Plan::new(v, 40.0, 0, 32.0, 96.0, 14.0);
             assert_eq!((p.cols, p.height(), p.shown(0.0, 100.0)), (1, 0.0, 0..0));
             for s in [Step::Left, Step::Right, Step::Up, Step::Down, Step::PageDown, Step::End] {
                 assert_eq!(p.step(0, s, 100.0), 0);
             }
         }
-        let d = Plan::new(View::Details, 900.0, 50_000, 32.0, 96.0);
+        let d = Plan::new(View::Details, 900.0, 50_000, 32.0, 96.0, 14.0);
         assert_eq!((d.cols, d.shown(320.0, 64.0)), (1, 10..12));
     }
 }

@@ -108,6 +108,13 @@ pub enum Sort {
     Taille,
 }
 
+impl Sort {
+    // [FIC-20]
+    pub fn downward(self) -> bool {
+        matches!(self, Sort::Date | Sort::Taille)
+    }
+}
+
 // [FIC-06]
 pub fn sort(v: &mut [Entry], by: Sort, down: bool) {
     v.sort_unstable_by(|a, b| {

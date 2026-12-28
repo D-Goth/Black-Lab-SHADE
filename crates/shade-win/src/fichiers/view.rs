@@ -4,7 +4,7 @@ use shade_core::files::{Entry, Sort, count, face, place_name, type_name, weight}
 use shade_core::icons;
 use shade_core::paint::{Align, Color};
 use shade_core::ui::{Box2, Edit};
-use shade_core::views::{Plan, View};
+use shade_core::views::{Plan, View, line};
 
 use super::ops;
 use super::scan::date;
@@ -324,6 +324,17 @@ impl App {
             y += 28.0;
         }
         y = self.side_rows(ink, y, w, rows, &here);
+        if let Some((p, n)) = self.hold.as_ref().and_then(|h| Some((h.path.clone(), h.to?))) {
+            let v = self.fav_rows();
+            let at = v.get(n).map(|r| r.y - 2.0).or(v.last().map(|r| r.y + r.h));
+            if let Some(at) = at {
+                self.round(Box2::new(14.0, at, w - 28.0, 3.0), 1.5, ink.accent);
+            }
+            let name = place_name(&p.display().to_string());
+            let tag = Box2::new((self.mouse.0 + 12.0).min(w - 60.0), self.mouse.1 - 10.0, w - 40.0, 26.0);
+            self.round(tag, 8.0, ink.accent.alpha(0.55));
+            self.cut(tag.x + 10.0, tag.y + 18.0, 13.0, &name, tag.w - 20.0, false, ink.fg);
+        }
         let near = self.volumes.iter().filter(|v| v.kind != 4).map(|v| (v.title(), icons::DRIVE, PathBuf::from(&v.root), Some(v.used()))).collect();
         y = self.side_title(ink, y, w, "Disques", None);
         y = self.side_rows(ink, y, w, near, &here);
@@ -409,7 +420,7 @@ impl App {
         let t = &self.tabs[self.tab];
         let plain = t.path.as_os_str().is_empty() || t.search.is_some();
         let v = if plain { View::Details } else { t.show.unwrap_or_else(|| self.cfg.view_of(&t.path)) };
-        Plan::new(v, self.list_box().w - 18.0, t.view.len(), self.cfg.hauteur_ligne, self.cfg.taille_icones)
+        Plan::new(v, self.list_box().w - 18.0, t.view.len(), self.cfg.hauteur_ligne, self.cfg.taille_icones, self.cfg.texte)
     }
 
     // [VUE-10]
@@ -622,9 +633,9 @@ impl App {
             View::Galerie if framed => {}
             _ => {
                 let (a, b) = self.brush.wrap(&e.name, size - 0.5, r.w - 14.0);
-                let y = if v == View::Galerie { z.y + z.h - if b.is_empty() { 12.0 } else { 28.0 } } else { r.y + 8.0 + s + 18.0 };
+                let y = if v == View::Galerie { z.y + z.h - if b.is_empty() { 12.0 } else { 12.0 + line(size) } } else { r.y + 8.0 + s + line(size) + 1.0 };
                 self.text(r.x + r.w / 2.0, y, size - 0.5, &a, Align::Center, false, fg);
-                self.text(r.x + r.w / 2.0, y + 16.0, size - 0.5, &b, Align::Center, false, fg);
+                self.text(r.x + r.w / 2.0, y + line(size), size - 0.5, &b, Align::Center, false, fg);
             }
         }
     }

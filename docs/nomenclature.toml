@@ -51,6 +51,11 @@ OUT = "Outils du menu contextuel"
 IAA = "Usage des assistants (shade-core)"
 RIA = "Relevé de Claude Code"
 TRA = "Journal de l’essai sans l’Explorateur"
+CTR = "Panneaux de la barre (shade-core)"
+CEN = "Panneaux de la barre"
+MIX = "Sorties audio et applications"
+LIE = "Réseau et Bluetooth"
+NOT = "Notifications de Windows"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -2365,3 +2370,167 @@ definition = "Chaque fois que le bureau reçoit le clavier, tous ses écrans son
 [codes.SES-11]
 titre = "Retour de l’Explorateur"
 definition = "Windows relance parfois l’Explorateur juste après sa fermeture. Pendant les 90 premières secondes, le gardien le referme. Il relance aussi la brique `ShellAppRuntime` si elle s’arrête. Plus tard, c’est sans doute un choix de l’utilisateur : SHADE lui rend la place et continue à côté."
+
+[codes.MEN-10]
+titre = "Trajet vers un sous-menu"
+definition = "Le sous-menu reste ouvert tant que la souris se dirige vers lui, même en passant sur d’autres lignes."
+
+[codes.MEN-11]
+titre = "Direction de la souris"
+definition = "Prolonge le mouvement jusqu’au bord du sous-menu et vérifie qu’il l’atteint."
+
+[codes.FEN-50]
+titre = "Favori déplacé"
+definition = "Favori tenu par la souris et place visée. Sans mouvement, le relâchement ouvre le dossier."
+
+[codes.FEN-51]
+titre = "Lignes des favoris"
+definition = "Position des favoris à l’écran, dans l’ordre."
+
+[codes.FIC-20]
+titre = "Sens habituel d’un tri"
+definition = "Récents et gros fichiers en premier ; noms et types de A à Z."
+
+[codes.AFF-07]
+titre = "Hauteur d’une ligne de nom"
+definition = "Suit la taille du texte : les noms sur deux lignes ne se chevauchent pas."
+
+[codes.CTR-01]
+titre = "Son"
+definition = "Volumes, appareils et applications qui jouent du son."
+
+[codes.CTR-02]
+titre = "Liaisons"
+definition = "Connexion active, réseaux Wi-Fi et appareils Bluetooth associés."
+
+[codes.CTR-03]
+titre = "Notification"
+definition = "Texte, expéditeur, heure et lien éventuel."
+
+[codes.CTR-04]
+titre = "Lecture d’une notification"
+definition = "Premier bloc de texte seulement. Un lien n’est gardé que s’il mène à une page web."
+
+[codes.CTR-05]
+titre = "Calendrier"
+definition = "Premier jour et longueur d’un mois. La semaine commence le lundi."
+
+[codes.CTR-06]
+titre = "Profil Wi-Fi"
+definition = "Description attendue par Windows. Les noms sont échappés."
+
+[codes.MIX-01]
+titre = "Appareils audio"
+definition = "Sorties ou entrées actives, avec celle utilisée par Windows."
+
+[codes.MIX-02]
+titre = "Applications sonores"
+definition = "Une entrée par programme, plus les sons de Windows."
+
+[codes.MIX-03]
+titre = "État du son"
+definition = "Lu seulement quand le panneau est ouvert."
+
+[codes.MIX-04]
+titre = "Volume"
+definition = "Déplacer un curseur rétablit aussi le son."
+
+[codes.MIX-05]
+titre = "Appareil par défaut"
+definition = "Interface de Windows non documentée, la même que celle des Paramètres."
+
+[codes.LIE-01]
+titre = "Radios"
+definition = "Allume ou coupe le Wi-Fi et le Bluetooth."
+
+[codes.LIE-02]
+titre = "Carte Wi-Fi"
+definition = "Liste des réseaux. Windows peut demander l’accès à la position."
+
+[codes.LIE-03]
+titre = "Connexion Wi-Fi"
+definition = "La clé est transmise à Windows et n’est ni gardée ni notée par SHADE. Un nouveau réseau est oublié si la connexion échoue."
+
+[codes.LIE-04]
+titre = "Appareils Bluetooth"
+definition = "Appareils associés, état et batterie quand l’appareil la donne."
+
+[codes.LIE-05]
+titre = "État des liaisons"
+definition = "Réseaux et appareils ne sont cherchés que si leur panneau est ouvert."
+
+[codes.NOT-01]
+titre = "Base des notifications"
+definition = "Lue en lecture seule avec le SQLite de Windows. La méthode officielle de lecture du texte fait planter certaines versions de Windows 11."
+
+[codes.NOT-02]
+titre = "Une notification"
+definition = "Contenu, expéditeur et heure."
+
+[codes.NOT-03]
+titre = "Suivi"
+definition = "Relit seulement si la base a changé."
+
+[codes.NOT-04]
+titre = "Lecture"
+definition = "Uniquement avec l’accord de Windows (Confidentialité, Notifications). Rien n’est enregistré par SHADE."
+
+[codes.NOT-05]
+titre = "Suppression"
+definition = "Retire une notification ou toutes, aussi dans Windows."
+
+[codes.CEN-01]
+titre = "Panneaux"
+definition = "Son, réseau, Bluetooth et notifications."
+
+[codes.CEN-02]
+titre = "Demandes"
+definition = "Actions envoyées au fil de travail : la barre ne se fige jamais."
+
+[codes.CEN-03]
+titre = "Lignes"
+definition = "Chaque panneau est une suite de lignes de hauteur connue."
+
+[codes.CEN-04]
+titre = "État des panneaux"
+definition = "Dernières valeurs reçues, page ouverte et défilement."
+
+[codes.CEN-05]
+titre = "Fil des notifications"
+definition = "Séparé des autres : une lecture lente ne retarde pas le son."
+
+[codes.CEN-06]
+titre = "Réception"
+definition = "Met à jour les valeurs et compte les nouvelles notifications."
+
+[codes.CEN-07]
+titre = "Contenu"
+definition = "Lignes de la page ouverte."
+
+[codes.CEN-08]
+titre = "Ouverture"
+definition = "Un second clic referme le panneau."
+
+[codes.CEN-09]
+titre = "Dessin"
+definition = "Panneau de verre au-dessus de la barre, avec défilement."
+
+[codes.CEN-10]
+titre = "Souris"
+definition = "Survol et début d’un curseur."
+
+[codes.CEN-11]
+titre = "Curseurs"
+definition = "Le volume suit la souris."
+
+[codes.CEN-12]
+titre = "Clic"
+definition = "Action de la ligne visée."
+
+[codes.CEN-13]
+titre = "Nom d’un expéditeur"
+definition = "Nom lisible quand l’application n’est pas dans la liste des applications."
+
+[codes.DAP-48]
+titre = "Messages des panneaux"
+definition = "Souris et molette."

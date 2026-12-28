@@ -34,6 +34,7 @@ use windows::core::{PCWSTR, w};
 
 use super::apps;
 use super::bar::{Icons, Spot, down};
+use super::center::{Center, Page};
 use super::launcher::{self, Launcher};
 use super::previews::Previews;
 use super::status::{self, Status};
@@ -46,7 +47,7 @@ use shade_win::panel::Panel;
 pub const WAKE: u32 = WM_APP + 1;
 const NEXT: u32 = WM_APP + 2;
 const OPEN: u32 = WM_APP + 3;
-const KEYS: [VIRTUAL_KEY; 10] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S];
+const KEYS: [VIRTUAL_KEY; 12] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S, VK_A, VK_N];
 pub const HERE: &str = "shade:fichiers";
 const TICK: usize = 1;
 const OURS: usize = 0x5AADE;
@@ -75,7 +76,7 @@ pub enum Then {
     Show(isize),
     Toggle,
     CloseStart,
-    Keys(VIRTUAL_KEY),
+    Key(String),
 }
 
 #[derive(Debug, Clone)]
@@ -130,6 +131,7 @@ pub struct Dock {
     pub rest_open: bool,
     pub rest_over: Option<usize>,
     pub rest_hits: Vec<(Box2, usize)>,
+    pub center: Center,
     pub toast: Panel,
     pub bubble: Option<(Bubble, Instant)>,
     pub zone: Vec<Icon>,
@@ -225,7 +227,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         bus::leave(root);
         ROOT.store(0, Ordering::Relaxed);
         if let Some(d) = DOCK.with(|d| d.borrow_mut().take()) {
-            [d.bar.hwnd, d.start.hwnd, d.tip.hwnd, d.view.hwnd, d.rest.hwnd, d.toast.hwnd].into_iter().for_each(|h| {
+            [d.bar.hwnd, d.start.hwnd, d.tip.hwnd, d.view.hwnd, d.rest.hwnd, d.toast.hwnd, d.center.panel.hwnd].into_iter().for_each(|h| {
                 let _ = DestroyWindow(h);
             });
         }
@@ -350,6 +352,7 @@ impl Dock {
             rest_open: false,
             rest_over: None,
             rest_hits: Vec::new(),
+            center: Center::new(Panel::new(CLASS, "Centre SHADE", WS_EX_NOACTIVATE)?, bar.hwnd),
             toast: Panel::new(CLASS, "Message SHADE", WS_EX_NOACTIVATE)?,
             bubble: None,
             zone: Vec::new(),
@@ -427,6 +430,9 @@ impl Dock {
         if self.rest_open {
             self.paint_rest();
         }
+        if self.center.page.is_some() {
+            self.paint_center();
+        }
     }
 
     // [DAP-12]
@@ -497,6 +503,17 @@ impl Dock {
     fn wake(&mut self) {
         let mut any = self.icons.receive();
         any |= self.notify();
+        let (news, note) = self.center.receive();
+        if news {
+            any = true;
+            if self.center.page.is_some() {
+                self.paint_center();
+            }
+        }
+        if let Some(n) = note.filter(|_| session::alone() && self.center.page != Some(Page::Notes)) {
+            self.bubble = Some((Bubble { hwnd: 0, uid: 0, title: n.title, text: n.body }, Instant::now()));
+            self.paint_bubble();
+        }
         while let Ok(s) = self.status_rx.try_recv() {
             self.status = s;
             any = true;
@@ -621,6 +638,9 @@ impl Dock {
         let p = cursor();
         let within = |a: [i32; 4], e: i32| p.x >= a[0] - e && p.y >= a[1] - e && p.x < a[0] + a[2] + e && p.y < a[1] + a[3] + e;
         let pressed = [VK_LBUTTON, VK_RBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0);
+        if self.center.page.is_some() && self.center.slide.is_none() && pressed && !within(self.center.panel.at, 0) && !within(self.bar.at, 0) {
+            self.show_center(None);
+        }
         if self.rest_open && pressed && !within(self.rest.at, 0) && !within(self.bar.at, 0) {
             self.rest_open = false;
             self.paint_rest();
@@ -724,16 +744,15 @@ impl Dock {
                 self.notice(i, Touch::Left);
                 Then::Nothing
             }
-            Some(Spot::Volume) => {
-                Volume::toggle(Source::Output);
-                self.volume();
+            Some(s @ (Spot::Volume | Spot::Net | Spot::Blue | Spot::Battery | Spot::Clock)) => {
+                self.show_center(Some(match s {
+                    Spot::Volume => Page::Sound,
+                    Spot::Blue => Page::Blue,
+                    Spot::Clock => Page::Notes,
+                    _ => Page::Net,
+                }));
                 Then::Nothing
             }
-            Some(Spot::Net) if session::alone() => Then::Launch("ms-settings:network".into()),
-            Some(Spot::Battery) if session::alone() => Then::Launch("ms-settings:powersleep".into()),
-            Some(Spot::Clock) if session::alone() => Then::Launch("ms-settings:dateandtime".into()),
-            Some(Spot::Net | Spot::Battery) => Then::Keys(VK_A),
-            Some(Spot::Clock) => Then::Keys(VK_N),
             None => Then::Nothing,
         }
     }
@@ -913,7 +932,7 @@ impl Dock {
         }
     }
 
-    fn volume(&mut self) {
+    pub fn volume(&mut self) {
         self.status.volume = Volume::read(Source::Output).map(|(v, m)| ((v * 100.0).round() as u32, m));
         self.paint_bar();
         self.paint_tip();
@@ -1117,7 +1136,13 @@ fn then(t: Option<Then>) {
         Then::CloseStart => {
             with(Dock::close_start);
         }
-        Then::Keys(k) => tap(&[(VK_LWIN.0, true), (k.0, true), (k.0, false), (VK_LWIN.0, false)]),
+        Then::Key(s) => {
+            if let Some(k) =
+                prompt::secret("Connexion Wi-Fi", &format!("Clé de sécurité du réseau « {s} ».\nElle est confiée à Windows, SHADE ne la garde pas."))
+            {
+                with(|d| d.join(s, Some(k)));
+            }
+        }
     }
 }
 
@@ -1251,10 +1276,37 @@ fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
         (3, WM_LBUTTONUP) => {
             with(|d| {
                 if let Some((b, _)) = d.bubble.take() {
-                    tray::answer(b.hwnd, b.uid, 0x405);
+                    if b.hwnd == 0 {
+                        d.show_center(Some(Page::Notes));
+                    } else {
+                        tray::answer(b.hwnd, b.uid, 0x405);
+                    }
                 }
                 d.paint_bubble();
             });
+        }
+        _ => return None,
+    }
+    Some(LRESULT(0))
+}
+
+// [DAP-48]
+fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
+    let (x, y) = point(l);
+    match m {
+        WM_MOUSEMOVE => {
+            with(|d| d.center_move(x, y));
+        }
+        WM_LBUTTONDOWN => {
+            unsafe { SetCapture(h) };
+            with(|d| d.center_down(x, y));
+        }
+        WM_LBUTTONUP => {
+            let _ = unsafe { ReleaseCapture() };
+            then(with(|d| d.center_up(x, y)));
+        }
+        WM_MOUSEWHEEL => {
+            with(|d| d.center_wheel((w.0 >> 16) as i16 as f32 / 120.0));
         }
         _ => return None,
     }
@@ -1276,6 +1328,12 @@ fn shortcut(k: VIRTUAL_KEY) {
         }
         VK_D => {
             with(Dock::desktop);
+        }
+        VK_A => {
+            with(|d| d.show_center(Some(Page::Sound)));
+        }
+        VK_N => {
+            with(|d| d.show_center(Some(Page::Notes)));
         }
         k => snap(k),
     }
@@ -1331,9 +1389,10 @@ fn command_key(l: LPARAM) {
 // [DAP-38]
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if h.0 as isize != ROOT.load(Ordering::Relaxed) {
-        let which = with(|d| [d.start.hwnd, d.view.hwnd, d.rest.hwnd, d.toast.hwnd].iter().position(|p| *p == h)).flatten();
+        let which = with(|d| [d.start.hwnd, d.view.hwnd, d.rest.hwnd, d.toast.hwnd, d.center.panel.hwnd].iter().position(|p| *p == h)).flatten();
         let r = match which {
             Some(0) => start_message(m, w, l),
+            Some(4) => center_message(h, m, w, l),
             Some(n) => side_message(n, m, l),
             None => None,
         };
@@ -1388,6 +1447,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 Some(Spot::App(i)) => d.items.get(i).map(|i| Then::Launch(i.pin.cible.clone())),
                 Some(Spot::Notice(i)) => {
                     d.notice(i, Touch::Middle);
+                    None
+                }
+                Some(Spot::Volume) => {
+                    Volume::toggle(Source::Output);
+                    d.volume();
                     None
                 }
                 _ => None,

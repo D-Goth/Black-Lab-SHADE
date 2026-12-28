@@ -145,6 +145,16 @@ thread_local! {
     static BRUSH: RefCell<Option<Brush>> = const { RefCell::new(None) };
 }
 
+// [MEN-11]
+fn toward(from: (i32, i32), to: (i32, i32), edge: i32, side: (i32, i32)) -> bool {
+    let (dx, dy, left) = ((to.0 - from.0) as f32, (to.1 - from.1) as f32, (edge - to.0) as f32);
+    if dx * left <= 0.0 {
+        return false;
+    }
+    let y = to.1 as f32 + dy / dx * left;
+    y > side.0 as f32 - 60.0 && y < side.1 as f32 + 60.0
+}
+
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe { DefWindowProcW(h, m, w, l) }
 }
@@ -325,6 +335,14 @@ impl Context {
         });
     }
 
+    // [MEN-10]
+    fn heading(&self, n: usize, from: POINT, to: POINT) -> bool {
+        let Some(next) = self.levels.get(n + 1) else { return false };
+        let [x, y, w, h] = next.panel.at;
+        let edge = if x > self.levels[n].panel.at[0] { x } else { x + w };
+        toward((from.x, from.y), (to.x, to.y), edge, (y, y + h))
+    }
+
     // [MEN-08]
     fn step(&mut self, n: usize, d: isize) {
         let l = &self.levels[n];
@@ -369,6 +387,7 @@ impl Context {
         unsafe { SetTimer(Some(root), 1, 15, None) };
         let born = Instant::now();
         let (mut free, mut last) = (false, cursor());
+        let mut wait: Option<(usize, Option<usize>, Instant)> = None;
         let mut m = MSG::default();
         loop {
             if !unsafe { GetMessageW(&mut m, None, 0, 0) }.as_bool() {
@@ -383,6 +402,9 @@ impl Context {
                     let pressed = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().fold(false, |a, k| a | (unsafe { GetAsyncKeyState(k.0 as i32) } != 0));
                     free |= !pressed;
                     let p = cursor();
+                    if let Some((n, i, _)) = wait.take_if(|w| w.2.elapsed().as_millis() > 280) {
+                        self.aim(n, i, true);
+                    }
                     let inside = self.levels.iter().any(|l| {
                         let [x, y, w, h] = l.panel.at;
                         p.x >= x && p.y >= y && p.x < x + w && p.y < y + h
@@ -399,13 +421,20 @@ impl Context {
                 (WM_MOUSEMOVE, Some(n)) => {
                     let p = cursor();
                     if (p.x, p.y) != (last.x, last.y) {
-                        last = p;
+                        let before = std::mem::replace(&mut last, p);
                         let l = &self.levels[n];
                         let i = l.zones.iter().position(|z| z.has(x, y));
-                        self.aim(n, i, true);
+                        if n < deep && i != l.at && self.heading(n, before, p) {
+                            let since = wait.filter(|w| w.0 == n).map_or_else(Instant::now, |w| w.2);
+                            wait = Some((n, i, since));
+                        } else {
+                            wait = None;
+                            self.aim(n, i, true);
+                        }
                     }
                 }
                 (WM_LBUTTONUP | WM_RBUTTONUP, Some(n)) => {
+                    wait = None;
                     let l = &mut self.levels[n];
                     l.at = l.zones.iter().position(|z| z.has(x, y)).or(l.at);
                     if l.zones.iter().any(|z| z.has(x, y))
@@ -466,5 +495,20 @@ impl Context {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::toward;
+
+    #[test]
+    fn trajet_vers_le_sous_menu() {
+        let side = (50, 270);
+        assert!(toward((100, 80), (106, 84), 360, side));
+        assert!(!toward((100, 80), (100, 90), 360, side));
+        assert!(!toward((100, 80), (94, 82), 360, side));
+        assert!(!toward((100, 80), (102, 92), 360, side));
+        assert!(toward((500, 80), (490, 86), 360, side));
     }
 }

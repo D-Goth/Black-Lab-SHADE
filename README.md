@@ -91,7 +91,8 @@ SHADE affiche une barre flottante sur l’écran principal : menu avec recherche
 | Maj+clic ou clic du milieu | Nouvelle fenêtre |
 | Glisser une icône épinglée | Changer l’ordre |
 | Clic droit | Menu de l’application, ou réglages de la barre |
-| Molette ou clic sur le volume | Régler ou couper le son |
+| Clic sur le volume, le réseau, le Bluetooth ou l’horloge | Panneau de SHADE : son et appareils, Wi-Fi, Bluetooth, notifications et calendrier |
+| Molette ou clic du milieu sur le volume | Régler ou couper le son |
 | Touche Windows | Menu SHADE, quand la barre de Windows est remplacée (désactivable) |
 
 Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
@@ -110,6 +111,7 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 - **Deux styles** : *Monolith* (dalles jointives) et *Orbit* (cercles). Chaque module peut avoir le sien.
 - **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye, Bullseye inversé, K.I.T.T. / K.A.R.R. ou Vox Box).
 - **Plusieurs écrans** : glissez un module où vous voulez. Si un écran est débranché, le module revient sur l’écran principal, puis reprend sa place.
+- **Notifications** : liste de celles gardées par Windows, avec son accord (Confidentialité, Notifications). Elles sont lues sur ce PC et SHADE n’en enregistre aucune.
 - **Usage IA** (facultatif, coupé au départ) : jauges de 5 heures et de 7 jours et état des sessions, transmis par Claude Code installé sur ce PC. SHADE ne lit ni cookie, ni mot de passe, ni conversation, et n’envoie rien. L’activer ajoute des lignes aux réglages de Claude Code, après une copie de sauvegarde ; le couper les retire. SHADE n’est pas un produit d’Anthropic.
 - **Verre réglable** : teinte, accent, dureté, flou, arrondi, taille et police. Le verre peut être désactivé.
 

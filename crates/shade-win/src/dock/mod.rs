@@ -1,6 +1,7 @@
 pub mod app;
 pub mod apps;
 pub mod bar;
+pub mod center;
 mod launcher;
 mod previews;
 mod status;

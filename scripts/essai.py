@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import subprocess
@@ -28,6 +29,10 @@ for style in ("monolith", "orbit"):
     q = psutil.Process(p.pid)
     m, c = q.memory_info(), q.cpu_percent(5)
     print(f"{style} : {m.private / 2**20:.1f} Mo privés, {m.rss / 2**20:.1f} Mo en mémoire, {c / psutil.cpu_count():.1f} % du processeur")
+    if style == "monolith":
+        for key, up in ((0x5B, 0), (0x44, 0), (0x44, 2), (0x5B, 2)):
+            ctypes.windll.user32.keybd_event(key, 0, up, 0)
+        time.sleep(4)
     ImageGrab.grab(all_screens=True).save(os.path.join(out, f"{style}.png"))
     p.terminate()
     p.wait()

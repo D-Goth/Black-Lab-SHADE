@@ -2789,7 +2789,7 @@ pub fn get(url: &str) -> Result<Vec<u8>> {
 
 Encode un texte pour une adresse.
 
-`crates/shade-win/src/services.rs` ligne 75
+`crates/shade-win/src/services.rs` ligne 73
 
 ```rust
 pub fn encode(s: &str) -> String {
@@ -2801,7 +2801,7 @@ pub fn encode(s: &str) -> String {
 
 Prochaine requête d’un service ; nouvel essai après 90 secondes en cas d’échec.
 
-`crates/shade-win/src/services.rs` ligne 80
+`crates/shade-win/src/services.rs` ligne 78
 
 ```rust
 struct Due {
@@ -2813,7 +2813,7 @@ struct Due {
 
 N’interroge que les services configurés.
 
-`crates/shade-win/src/services.rs` ligne 94
+`crates/shade-win/src/services.rs` ligne 92
 
 ```rust
 pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>) {
@@ -2835,7 +2835,7 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>) {
 
 Open-Meteo, toutes les quinze minutes.
 
-`crates/shade-win/src/services.rs` ligne 145
+`crates/shade-win/src/services.rs` ligne 143
 
 ```rust
 fn weather(snap: &Mutex<Snapshot>, c: &Config, place: &mut Option<Place>, due: &mut Due) {
@@ -2857,7 +2857,7 @@ fn weather(snap: &Mutex<Snapshot>, c: &Config, place: &mut Option<Place>, due: &
 
 Lit les flux et alterne leurs titres.
 
-`crates/shade-win/src/services.rs` ligne 171
+`crates/shade-win/src/services.rs` ligne 169
 
 ```rust
 fn news(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
@@ -2879,7 +2879,7 @@ fn news(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
 
 Yahoo Finance, sans compte ni clé.
 
-`crates/shade-win/src/services.rs` ligne 189
+`crates/shade-win/src/services.rs` ligne 187
 
 ```rust
 fn quotes(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
@@ -2901,7 +2901,7 @@ fn quotes(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
 
 ipify, désactivé par défaut.
 
-`crates/shade-win/src/services.rs` ligne 208
+`crates/shade-win/src/services.rs` ligne 206
 
 ```rust
 fn address(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {

@@ -2,11 +2,40 @@
 
 *Smoked-glass Hovering App Dock Environment* : un bureau alternatif pour Windows, écrit en Rust, en verre fumé, léger et sans télémétrie.
 
-![Modules en style Monolith](docs/images/monolith.jpg)
+![Explorateur de fichiers](docs/images/fichiers.jpg)
 
-> **État : jalon 1, les modules de bureau.** SHADE fonctionne aujourd’hui par-dessus le bureau de Windows. Le dock, l’explorateur de fichiers et le remplacement complet d’`explorer.exe` arrivent aux jalons suivants.
+> **État : en développement.** L’explorateur de fichiers et les modules de bureau sont utilisables. La barre des tâches, puis le remplacement complet d’`explorer.exe`, sont les étapes suivantes.
+
+## Explorateur de fichiers
+
+`shade-fichiers.exe` remplace les fenêtres de dossiers de Windows.
+
+- Onglets, historique, chemin cliquable, favoris, disques avec leur occupation, volet d’aperçu.
+- Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
+- Copie, déplacement et corbeille confiés à Windows, avec sa fenêtre de progression et ses questions en cas de conflit.
+- Glisser-déposer et presse-papiers compatibles avec les autres applications.
+- Même verre, même teinte et même accent que le reste de SHADE.
+
+| Raccourci | Effet |
+|---|---|
+| Ctrl+T, Ctrl+W, Ctrl+Tab | Ouvrir, fermer, changer d’onglet |
+| Ctrl+Entrée | Ouvrir le dossier dans un nouvel onglet |
+| Alt+← / → / ↑, Retour arrière | Précédent, suivant, dossier parent |
+| Ctrl+L ou F4 | Saisir un chemin |
+| Ctrl+F, puis Entrée | Filtrer, puis chercher dans les sous-dossiers |
+| F2, Suppr, Maj+Suppr | Renommer, corbeille, suppression définitive |
+| Ctrl+Maj+N | Nouveau dossier |
+| Ctrl+H | Fichiers cachés |
+| Ctrl+molette | Taille des lignes |
+| Maj+clic droit | Menu Windows complet |
+
+Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+E avec SHADE. Ce choix ne touche que votre compte et se retire au même endroit. Décochez-le avant de supprimer `shade-fichiers.exe`.
+
+Limites actuelles : pas d’annulation (Ctrl+Z), et certaines applications ouvrent encore l’Explorateur de Windows pour « Afficher dans le dossier ».
 
 ## Modules
+
+![Modules en style Monolith](docs/images/monolith.jpg)
 
 Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau, infos IP, média, micro, volume, météo, flux RSS et bourse.
 
@@ -17,7 +46,7 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 
 ![Modules en style Orbit](docs/images/orbit.jpg)
 
-## Utilisation
+## Utilisation des modules
 
 Lancez `shade.exe`, sans installation ni droit administrateur.
 
@@ -50,8 +79,8 @@ La source des cours de bourse n’est pas une interface officielle : elle peut c
 ## Feuille de route
 
 1. **Modules de bureau** : en cours d’essai.
-2. **Dock** : applications épinglées, fenêtres ouvertes, dock IA, tiroir à modules.
-3. **Explorateur de fichiers** : onglets, aperçu, opérations sur les fichiers.
+2. **Explorateur de fichiers** : en cours d’essai.
+3. **Barre des tâches** : dock flottant, applications épinglées, fenêtres ouvertes, dock IA, tiroir à modules.
 4. **Remplacement d’`explorer.exe`** : en option, avec un gardien qui rétablit le bureau de Windows en cas de problème.
 
 ## Compilation

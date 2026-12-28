@@ -44,4 +44,5 @@ jobs:
           name: shade-windows
           path: |
             target/release/shade.exe
-            essai/*
+            target/release/shade-fichiers.exe
+            essai/*.png

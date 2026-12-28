@@ -165,3 +165,22 @@ fn paint(pix: &mut Pixmap, m: &Monitor, all: &[Monitor], wp: &Wallpaper, k: f32)
         Ok(())
     }
 }
+
+// [SCR-07]
+pub fn picture(path: &str, w: u32, h: u32) -> Result<(Pixmap, u32, u32)> {
+    unsafe {
+        let f: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let frame = f.CreateDecoderFromFilename(&HSTRING::from(path), None, GENERIC_READ, WICDecodeMetadataCacheOnDemand)?.GetFrame(0)?;
+        let (mut sw, mut sh) = (0, 0);
+        frame.GetSize(&mut sw, &mut sh)?;
+        let z = (w as f32 / sw.max(1) as f32).min(h as f32 / sh.max(1) as f32).min(1.0);
+        let (tw, th) = (((sw as f32 * z) as u32).max(1), ((sh as f32 * z) as u32).max(1));
+        let scaler = f.CreateBitmapScaler()?;
+        scaler.Initialize(&frame, tw, th, WICBitmapInterpolationModeFant)?;
+        let conv = f.CreateFormatConverter()?;
+        conv.Initialize(&scaler, &GUID_WICPixelFormat32bppPRGBA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom)?;
+        let mut pix = Pixmap::new(tw, th).ok_or_else(windows::core::Error::from_thread)?;
+        conv.CopyPixels(std::ptr::null(), tw * 4, pix.data_mut())?;
+        Ok((pix, sw, sh))
+    }
+}

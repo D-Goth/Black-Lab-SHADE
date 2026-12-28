@@ -2,6 +2,7 @@ use tiny_skia::{FillRule, FilterQuality, LineCap, Mask, Paint, Path, PathBuilder
 
 use crate::config::Glass;
 use crate::paint::{Color, rounded};
+use crate::ui::Frame;
 
 // [GLS-01]
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,6 +35,37 @@ impl Backdrop {
     pub fn new(mut pix: Pixmap, factor: u32, blur: f32) -> Self {
         blur_rgba(&mut pix, (blur / factor as f32 * 0.6).round() as usize);
         Self { pix, factor: factor as f32 }
+    }
+
+    // [GLS-08]
+    pub fn cover(&self, f: &mut Frame, origin: (i32, i32), tint: Color, hard: f32) {
+        let k = self.factor as i32;
+        let (w, h) = (self.pix.width() as i32, self.pix.height() as i32);
+        let src: &[[u8; 4]] = self.pix.data().as_chunks::<4>().0;
+        let a = (hard.clamp(0.0, 1.0) * 256.0) as u32;
+        let add = [tint.r as u32 * a, tint.g as u32 * a, tint.b as u32 * a];
+        let keep = 256 - a;
+        let at = |v: i32, n: i32| {
+            let q = (v * 256 + 128) / k - 128;
+            let i = q.div_euclid(256);
+            (i.clamp(0, n - 1), (i + 1).clamp(0, n - 1), q.rem_euclid(256) as u32)
+        };
+        let xs: Vec<_> = (0..f.w).map(|x| at(x + origin.0, w)).collect();
+        let mut line = vec![[0u32; 3]; w as usize];
+        for y in 0..f.h {
+            let (y0, y1, fy) = at(y + origin.1, h);
+            let (r0, r1) = (&src[(y0 * w) as usize..][..w as usize], &src[(y1 * w) as usize..][..w as usize]);
+            for ((l, a), b) in line.iter_mut().zip(r0).zip(r1) {
+                for c in 0..3 {
+                    l[c] = ((a[c] as u32 * (256 - fy) + b[c] as u32 * fy) * keep) >> 8;
+                }
+            }
+            for (p, (x0, x1, fx)) in f.px[(y * f.w) as usize..][..f.w as usize].iter_mut().zip(&xs) {
+                let (m, n) = (&line[*x0 as usize], &line[*x1 as usize]);
+                let c = |i: usize| (((m[i] * (256 - fx) + n[i] * fx) >> 8) + add[i]) >> 8;
+                *p = 0xFF00_0000 | c(0).min(255) << 16 | c(1).min(255) << 8 | c(2).min(255);
+            }
+        }
     }
 
     pub fn average(&self) -> Color {
@@ -124,6 +156,16 @@ mod tests {
         p.fill(tiny_skia::Color::from_rgba8(90, 60, 30, 255));
         blur_rgba(&mut p, 9);
         assert!(p.pixels().iter().all(|c| c.red() == 90 && c.green() == 60 && c.blue() == 30 && c.alpha() == 255));
+    }
+
+    #[test]
+    fn fond_couvre_la_fenetre() {
+        let mut p = Pixmap::new(20, 10).unwrap();
+        p.fill(tiny_skia::Color::from_rgba8(200, 100, 50, 255));
+        let b = Backdrop { pix: p, factor: 4.0 };
+        let mut f = Frame::new(70, 50);
+        b.cover(&mut f, (-30, 20), Color::hex("#000000").unwrap(), 0.5);
+        assert!(f.px.iter().all(|c| (*c >> 16 & 255).abs_diff(100) <= 2 && (*c >> 8 & 255).abs_diff(50) <= 2), "{:x}", f.px[0]);
     }
 
     #[test]

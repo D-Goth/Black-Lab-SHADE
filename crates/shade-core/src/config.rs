@@ -127,6 +127,28 @@ impl Default for Glass {
     }
 }
 
+// [CFG-15]
+pub const ACCENTS: [(&str, &str); 9] = [
+    ("Rouge Black-Lab", "#ff1654"),
+    ("Rouge", "#ff2a2a"),
+    ("Orange", "#ff8a1f"),
+    ("Jaune", "#f5c542"),
+    ("Vert", "#2fd08a"),
+    ("Turquoise", "#17b8a6"),
+    ("Bleu", "#3fa9ff"),
+    ("Violet", "#a06bff"),
+    ("Blanc", "#ffffff"),
+];
+
+pub const TINTS: [(&str, &str); 6] = [
+    ("Noir fumé", "#0f0f12"),
+    ("Anthracite", "#2a2a2f"),
+    ("Bordeaux", "#3d0c1a"),
+    ("Bleu nuit", "#12233f"),
+    ("Vert bouteille", "#12332c"),
+    ("Givré", "#eef1f5"),
+];
+
 // [CFG-06]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]

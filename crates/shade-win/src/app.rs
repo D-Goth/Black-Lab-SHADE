@@ -1,18 +1,19 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use shade_core::config::{Config, Kind, Placement, Style};
 use shade_core::feeds::Headline;
 use shade_core::glass::{Backdrop, render, text_is_dark};
 use shade_core::layout::{Area, Item, arrange, snap};
-use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, draw, shapes, size};
+use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, draw, gliding, shapes, size};
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
 use tiny_skia::{Pixmap, Transform};
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetLocalTime;
@@ -34,7 +35,8 @@ use crate::{prompt, sensors, services, sys};
 
 const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
 const TRAY: u32 = WM_APP + 1;
-const FRAME: usize = 1;
+const PULSE: u32 = WM_APP + 2;
+const CLOCK: usize = 1;
 
 // [APP-02]
 struct Module {
@@ -74,10 +76,13 @@ struct App {
     input: Meter,
     drag: Option<Drag>,
     raised: bool,
+    want: Arc<AtomicBool>,
+    idle: Arc<AtomicBool>,
     drives: usize,
     second: u32,
     frame: u64,
     born: Instant,
+    last: Instant,
 }
 
 thread_local! {
@@ -112,7 +117,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         APP.with(|a| *a.borrow_mut() = Some(app));
         with(App::rebuild);
         tray(root, true);
-        SetTimer(Some(root), FRAME, 33, None);
+        SetTimer(Some(root), CLOCK, 100, None);
+        if let Some((want, idle)) = with(|a| (a.want.clone(), a.idle.clone())) {
+            pace(root, want, idle);
+        }
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&m);
@@ -181,6 +189,7 @@ impl App {
         }
         let snap = Arc::new(Mutex::new(Snapshot { now: moment(), ..Default::default() }));
         let shared = Arc::new(Mutex::new(cfg.clone()));
+        let want = Arc::new(AtomicBool::new(false));
         sensors::start(snap.clone());
         services::start(snap.clone(), shared.clone());
         Ok(Self {
@@ -197,14 +206,17 @@ impl App {
             modules: Vec::new(),
             look: Look::new(FIOLE),
             surface: Surface::new(),
-            output: Meter::start(Source::Output),
-            input: Meter::start(Source::Input),
+            output: Meter::start(Source::Output, want.clone()),
+            input: Meter::start(Source::Input, want.clone()),
             drag: None,
             raised: false,
+            want,
+            idle: Arc::new(AtomicBool::new(true)),
             drives: 0,
             second: 99,
             frame: 0,
             born: Instant::now(),
+            last: Instant::now(),
         })
     }
 
@@ -321,6 +333,7 @@ impl App {
         let back = self.backs.get(m.screen).and_then(Option::as_ref);
         self.look.fg = if text_is_dark(&self.cfg.verre, back) { Color::INK } else { Color::WHITE };
         let Ok(mut s) = self.snap.lock().map(|s| s.clone()) else { return };
+        s.phase = self.born.elapsed().as_secs_f32() % 3600.0;
         s.drives.resize_with(self.drives, Default::default);
         s.media = self.output.levels(Source::Output, p.variante);
         s.mic = self.input.levels(Source::Input, p.variante);
@@ -333,30 +346,45 @@ impl App {
     // [APP-15]
     fn tick(&mut self) {
         self.frame += 1;
-        self.follow();
         let now = moment();
         let fresh = now.second != self.second;
         if fresh {
             self.second = now.second;
             self.each_second(now);
         }
-        if self.frame.is_multiple_of(5) {
+        if self.frame.is_multiple_of(2) {
             self.sink();
         }
-        let busy = busy();
-        if busy && !fresh {
-            return;
+        if fresh {
+            (0..self.modules.len()).for_each(|n| self.paint(n));
+        }
+    }
+
+    // [APP-30]
+    fn pulse(&mut self) {
+        self.follow();
+        let mut live = self.drag.is_some();
+        let hidden: Vec<bool> = self.monitors.iter().map(covered).collect();
+        let glide = self.last.elapsed().as_millis() >= 45;
+        if glide {
+            self.last = Instant::now();
         }
         for n in 0..self.modules.len() {
-            let p = &self.cfg.modules[self.modules[n].index];
-            let live = animated(p.module) && {
+            let m = &self.modules[n];
+            let p = &self.cfg.modules[m.index];
+            let show = !hidden.get(m.screen).copied().unwrap_or(false);
+            if animated(p.module) {
                 let l = if p.module == Kind::Mic { self.input.levels(Source::Input, p.variante) } else { self.output.levels(Source::Output, p.variante) };
-                l != self.modules[n].shown
-            };
-            if fresh || live {
+                live |= !l.silent() && show;
+                if show && l != m.shown {
+                    self.paint(n);
+                }
+            } else if glide && show && gliding(p.module, self.cfg.style_of(p)) {
                 self.paint(n);
             }
         }
+        self.want.store(live, Ordering::Relaxed);
+        self.idle.store(true, Ordering::Release);
     }
 
     // [APP-16]
@@ -366,7 +394,6 @@ impl App {
         let mic = Volume::read(Source::Input);
         let count = self.snap.lock().map(|mut s| {
             s.now = now;
-            s.tick = secs;
             s.news_at = (secs / 8) as usize;
             if let Some((v, m)) = out {
                 (s.volume, s.muted) = (v, m);
@@ -568,8 +595,34 @@ fn window() -> Option<HWND> {
 }
 
 // [APP-25]
-fn busy() -> bool {
-    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| matches!(s, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE))
+fn covered(m: &Monitor) -> bool {
+    unsafe {
+        if SHQueryUserNotificationState().is_ok_and(|s| matches!(s, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)) {
+            return true;
+        }
+        let h = GetForegroundWindow();
+        let mut r = RECT::default();
+        let c = |a: i32, b: i32| (a + b) / 2;
+        IsZoomed(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && m.contains(c(r.left, r.right), c(r.top, r.bottom))
+    }
+}
+
+// [APP-31]
+fn pace(root: HWND, want: Arc<AtomicBool>, idle: Arc<AtomicBool>) {
+    let h = root.0 as isize;
+    std::thread::spawn(move || {
+        loop {
+            let at = Instant::now();
+            if !want.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(48));
+            } else if unsafe { DwmFlush() }.is_err() || at.elapsed() < Duration::from_millis(3) {
+                std::thread::sleep(Duration::from_millis(12));
+            }
+            if idle.swap(false, Ordering::Acquire) && unsafe { PostMessageW(Some(HWND(h as *mut _)), PULSE, WPARAM(0), LPARAM(0)) }.is_err() {
+                return;
+            }
+        }
+    });
 }
 
 // [APP-26]
@@ -676,7 +729,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     };
     let root = with(|a| a.root == h).unwrap_or(false);
     match m {
-        WM_TIMER if w.0 == FRAME => {
+        PULSE => {
+            with(App::pulse);
+        }
+        WM_TIMER if w.0 == CLOCK => {
             with(App::tick);
         }
         TRAY if matches!(l.0 as u32 & 0xFFFF, WM_RBUTTONUP | WM_LBUTTONUP) => open_menu(h),
@@ -686,6 +742,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             with(|a| {
                 if let Some(n) = a.find(h) {
                     let at = a.modules[n].at;
+                    a.want.store(true, Ordering::Relaxed);
                     a.drag = Some(Drag { hwnd: h, from: p, offset: (p.x - at.0, p.y - at.1), moved: false });
                 }
             });

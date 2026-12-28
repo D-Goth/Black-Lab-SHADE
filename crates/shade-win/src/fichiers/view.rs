@@ -1,0 +1,524 @@
+use std::path::PathBuf;
+
+use shade_core::files::{Sort, count, face, type_name, weight};
+use shade_core::icons;
+use shade_core::paint::{Align, Color};
+use shade_core::ui::{Box2, Edit};
+
+use crate::scan::date;
+use crate::tab::State;
+use crate::win::{App, Focus};
+
+// [VUE-01]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Hit {
+    Tab(usize),
+    TabClose(usize),
+    NewTab,
+    Back,
+    Next,
+    Up,
+    Refresh,
+    Go(PathBuf),
+    PathBox,
+    Filter,
+    FilterClear,
+    Column(Sort),
+    Row(usize),
+    Blank,
+    Bar,
+    Panel,
+    Menu,
+    Min,
+    Max,
+    Close,
+    Field,
+}
+
+const TABS: f32 = 42.0;
+const TOOLS: f32 = 46.0;
+const HEAD: f32 = 30.0;
+const FOOT: f32 = 28.0;
+
+struct Ink {
+    fg: Color,
+    soft: Color,
+    faint: Color,
+    hover: Color,
+    accent: Color,
+}
+
+impl App {
+    // [VUE-02]
+    pub fn list_box(&self) -> Box2 {
+        let (w, h) = (self.frame.w as f32 / self.k, self.frame.h as f32 / self.k);
+        let left = if w > 660.0 { 206.0 } else { 0.0 };
+        let right = if self.cfg.apercu && w > 900.0 { 290.0 } else { 0.0 };
+        let top = TABS + TOOLS + HEAD;
+        Box2::new(left, top, (w - left - right).max(50.0), (h - top - FOOT).max(20.0))
+    }
+
+    pub fn tab_width(&self) -> f32 {
+        let w = self.frame.w as f32 / self.k;
+        ((w - 260.0) / self.tabs.len().max(1) as f32).clamp(70.0, 210.0)
+    }
+
+    fn b(&self, r: Box2) -> Box2 {
+        Box2::new(r.x * self.k, r.y * self.k, r.w * self.k, r.h * self.k)
+    }
+
+    fn fill(&mut self, r: Box2, c: Color) {
+        let r = self.b(r);
+        self.frame.fill(r, c);
+    }
+
+    fn round(&mut self, r: Box2, q: f32, c: Color) {
+        let (r, q) = (self.b(r), q * self.k);
+        self.frame.round(&mut self.brush, r, q, c);
+    }
+
+    fn text(&mut self, x: f32, y: f32, s: f32, t: &str, a: Align, bold: bool, c: Color) {
+        let k = self.k;
+        self.frame.text(&mut self.brush, x * k, y * k, s * k, t, a, bold, c);
+    }
+
+    fn cut(&mut self, x: f32, y: f32, s: f32, t: &str, room: f32, bold: bool, c: Color) {
+        let t = self.brush.elide(t, s, bold, room);
+        self.text(x, y, s, &t, Align::Left, bold, c);
+    }
+
+    fn icon(&mut self, d: &'static str, x: f32, y: f32, s: f32, c: Color, full: bool) {
+        let k = self.k;
+        self.frame.icon(&mut self.brush, d, x * k, y * k, s * k, c, full);
+    }
+
+    fn clip(&mut self, r: Option<Box2>) {
+        let r = r.map(|r| self.b(r));
+        self.frame.clip(r);
+    }
+
+    fn zone(&mut self, r: Box2, h: Hit) -> bool {
+        let on = r.has(self.mouse.0, self.mouse.1) && self.inside;
+        self.hits.push((r, h));
+        on
+    }
+
+    // [VUE-03]
+    fn button(&mut self, r: Box2, d: &'static str, h: Hit, on: bool, ink: &Ink) {
+        let hot = self.zone(r, h.clone());
+        if hot && on {
+            let c = if h == Hit::Close { Color { r: 232, g: 17, b: 35, a: 0.9 } } else { ink.hover };
+            self.round(r, 8.0, c);
+        }
+        let s = if matches!(h, Hit::Min | Hit::Max | Hit::Close) { 14.0 } else { 17.0 };
+        let c = if on { ink.fg } else { ink.faint };
+        self.icon(d, r.x + (r.w - s) / 2.0, r.y + (r.h - s) / 2.0, s, c, false);
+    }
+
+    // [VUE-04]
+    fn field(&mut self, r: Box2, e: &Edit, s: f32, hint: &str, live: bool, ink: &Ink) {
+        self.clip(Some(r));
+        let base = r.y + r.h / 2.0 + s * 0.35;
+        let at = self.brush.width(&e.head(e.caret), s, false);
+        let shift = if live { (at - r.w + 8.0).max(0.0) } else { 0.0 };
+        let x = r.x - shift;
+        if e.is_empty() {
+            self.cut(x, base, s, hint, r.w, false, ink.faint);
+        }
+        if live {
+            let (a, b) = e.span();
+            if a != b {
+                let (p, q) = (self.brush.width(&e.head(a), s, false), self.brush.width(&e.head(b), s, false));
+                self.fill(Box2::new(x + p, r.y + 5.0, q - p, r.h - 10.0), ink.accent.alpha(0.5));
+            }
+            self.fill(Box2::new(x + at, r.y + 6.0, 1.5, r.h - 12.0), ink.fg);
+        }
+        self.text(x, base, s, &e.text(), Align::Left, false, ink.fg);
+        self.clip(None);
+    }
+
+    // [VUE-05]
+    pub fn draw(&mut self) {
+        self.backdrop();
+        self.hits.clear();
+        let fg = if self.dark_text { Color::INK } else { Color::WHITE };
+        let accent = Color::hex(&self.glass.accent).unwrap_or(Color::GREEN);
+        let ink = Ink { fg, soft: fg.alpha(0.72), faint: fg.alpha(0.4), hover: fg.alpha(0.09), accent };
+        let l = self.list_box();
+        let tint = Color::hex(&self.glass.teinte).unwrap_or(Color::INK);
+        self.fill(Box2::new(l.x, l.y - HEAD, l.w, l.h + HEAD), tint.alpha(0.42));
+        self.draw_tabs(&ink);
+        self.draw_tools(&ink);
+        if l.x > 0.0 {
+            self.draw_side(&ink, l.x);
+        }
+        self.draw_list(&ink, l);
+        let w = self.frame.w as f32 / self.k;
+        if l.x + l.w < w - 1.0 {
+            self.draw_panel(&ink, Box2::new(l.x + l.w, l.y - HEAD, w - l.x - l.w, l.h + HEAD));
+        }
+        self.draw_foot(&ink);
+        if !self.maxed {
+            let h = self.frame.h as f32 / self.k;
+            let e = 1.0 / self.k;
+            for r in [Box2::new(0.0, 0.0, w, e), Box2::new(0.0, h - e, w, e), Box2::new(0.0, 0.0, e, h), Box2::new(w - e, 0.0, e, h)] {
+                self.fill(r, fg.alpha(0.16));
+            }
+        }
+    }
+
+    // [VUE-06]
+    fn draw_tabs(&mut self, ink: &Ink) {
+        let w = self.frame.w as f32 / self.k;
+        let tw = self.tab_width();
+        for i in 0..self.tabs.len() {
+            let r = Box2::new(8.0 + i as f32 * tw, 7.0, tw - 4.0, 32.0);
+            let on = i == self.tab;
+            let hot = self.zone(r, Hit::Tab(i));
+            if on || hot {
+                self.round(r, 9.0, ink.fg.alpha(if on { 0.14 } else { 0.07 }));
+            }
+            let t = self.tabs[i].title();
+            let d = if self.tabs[i].search.is_some() {
+                icons::SEARCH
+            } else if self.tabs[i].path.as_os_str().is_empty() {
+                icons::MONITOR
+            } else {
+                icons::FOLDER
+            };
+            self.icon(d, r.x + 10.0, r.y + 8.5, 15.0, if on { ink.accent } else { ink.soft }, true);
+            let room = r.w - if on || hot { 60.0 } else { 40.0 };
+            self.cut(r.x + 32.0, r.y + 21.0, 13.5, &t, room, on, if on { ink.fg } else { ink.soft });
+            if on || hot {
+                self.button(Box2::new(r.x + r.w - 27.0, r.y + 5.0, 22.0, 22.0), icons::CLOSE, Hit::TabClose(i), true, ink);
+            }
+        }
+        let x = 10.0 + self.tabs.len() as f32 * tw;
+        self.button(Box2::new(x, 8.0, 32.0, 30.0), icons::PLUS, Hit::NewTab, true, ink);
+        let max = if self.maxed { icons::RESTORE } else { icons::SQUARE };
+        for (i, (d, h)) in [(icons::MINUS, Hit::Min), (max, Hit::Max), (icons::CLOSE, Hit::Close)].into_iter().enumerate() {
+            self.button(Box2::new(w - 132.0 + i as f32 * 42.0, 6.0, 40.0, 32.0), d, h, true, ink);
+        }
+    }
+
+    // [VUE-07]
+    fn draw_tools(&mut self, ink: &Ink) {
+        let w = self.frame.w as f32 / self.k;
+        let y = TABS + 6.0;
+        let t = &self.tabs[self.tab];
+        let (b, n, u) = (!t.back.is_empty(), !t.next.is_empty(), t.parent().is_some());
+        for (i, (d, h, on)) in
+            [(icons::LEFT, Hit::Back, b), (icons::RIGHT, Hit::Next, n), (icons::UP, Hit::Up, u), (icons::REFRESH, Hit::Refresh, true)].into_iter().enumerate()
+        {
+            self.button(Box2::new(8.0 + i as f32 * 36.0, y, 34.0, 34.0), d, h, on, ink);
+        }
+        let fw = (w * 0.24).clamp(120.0, 260.0);
+        let p = Box2::new(158.0, y, (w - 158.0 - fw - 100.0).max(60.0), 34.0);
+        let live = self.focus == Focus::Path;
+        self.round(p, 10.0, ink.fg.alpha(if live { 0.15 } else { 0.08 }));
+        self.zone(p, if live { Hit::Field } else { Hit::PathBox });
+        if live {
+            let e = self.path_edit.clone();
+            self.field(Box2::new(p.x + 12.0, p.y, p.w - 24.0, p.h), &e, 14.0, "Chemin", true, ink);
+        } else {
+            self.crumbs(p, ink);
+        }
+        let f = Box2::new(p.x + p.w + 8.0, y, fw, 34.0);
+        let live = self.focus == Focus::Filter;
+        self.round(f, 10.0, ink.fg.alpha(if live { 0.15 } else { 0.08 }));
+        self.zone(f, Hit::Filter);
+        self.icon(icons::SEARCH, f.x + 10.0, f.y + 9.5, 15.0, ink.soft, false);
+        let e = self.tabs[self.tab].filter.clone();
+        let hint = if live { "Entrée : sous-dossiers" } else { "Filtrer" };
+        self.field(Box2::new(f.x + 33.0, f.y, f.w - 64.0, f.h), &e, 14.0, hint, live, ink);
+        if !e.is_empty() || self.tabs[self.tab].search.is_some() {
+            self.button(Box2::new(f.x + f.w - 29.0, f.y + 5.0, 24.0, 24.0), icons::CLOSE, Hit::FilterClear, true, ink);
+        }
+        self.button(Box2::new(w - 82.0, y, 34.0, 34.0), icons::PANEL, Hit::Panel, true, ink);
+        self.button(Box2::new(w - 46.0, y, 34.0, 34.0), icons::SETTINGS, Hit::Menu, true, ink);
+    }
+
+    // [VUE-08]
+    fn crumbs(&mut self, p: Box2, ink: &Ink) {
+        let path = self.tabs[self.tab].path.clone();
+        let mut v: Vec<(String, PathBuf)> = path
+            .ancestors()
+            .filter(|a| !a.as_os_str().is_empty())
+            .map(|a| {
+                (a.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| a.display().to_string().trim_end_matches('\\').into()), a.into())
+            })
+            .collect();
+        v.push(("Ce PC".into(), PathBuf::new()));
+        v.reverse();
+        let size = 14.0;
+        let widths: Vec<f32> = v.iter().map(|(t, _)| self.brush.width(t, size, false).min(220.0) + 16.0).collect();
+        let mut from = 0;
+        while from + 1 < v.len() && widths[from..].iter().sum::<f32>() + (v.len() - from) as f32 * 14.0 > p.w - 16.0 {
+            from += 1;
+        }
+        self.clip(Some(p));
+        let mut x = p.x + 6.0;
+        for i in from..v.len() {
+            let r = Box2::new(x, p.y + 4.0, widths[i], p.h - 8.0);
+            if self.zone(r, Hit::Go(v[i].1.clone())) {
+                self.round(r, 7.0, ink.hover);
+            }
+            let c = if i + 1 == v.len() { ink.fg } else { ink.soft };
+            let t = v[i].0.clone();
+            self.cut(x + 8.0, p.y + 22.0, size, &t, widths[i] - 15.0, false, c);
+            x += widths[i];
+            if i + 1 < v.len() {
+                self.icon(icons::CHEVRON, x, p.y + 11.0, 12.0, ink.faint, false);
+                x += 14.0;
+            }
+        }
+        self.clip(None);
+    }
+
+    // [VUE-09]
+    fn draw_side(&mut self, ink: &Ink, w: f32) {
+        let h = self.frame.h as f32 / self.k;
+        let here = self.tabs[self.tab].path.clone();
+        let area = Box2::new(0.0, TABS + TOOLS, w, h - TABS - TOOLS);
+        self.clip(Some(area));
+        let mut y = area.y + 2.0;
+        let mut rows: Vec<(String, &'static str, PathBuf, Option<f32>)> = vec![("Ce PC".into(), icons::MONITOR, PathBuf::new(), None)];
+        rows.extend(self.places.iter().map(|(n, d, p)| (n.clone(), *d, p.clone(), None)));
+        let fav = self.cfg.favoris.iter().map(PathBuf::from);
+        rows.extend(fav.map(|p| (p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string()), icons::STAR, p, None)));
+        let disks = rows.len();
+        rows.extend(self.volumes.iter().map(|v| (v.title(), if v.kind == 4 { icons::SERVER } else { icons::DRIVE }, PathBuf::from(&v.root), Some(v.used()))));
+        for (i, (n, d, p, used)) in rows.into_iter().enumerate() {
+            if i == disks {
+                y += 6.0;
+                self.fill(Box2::new(16.0, y, w - 32.0, 1.0), ink.fg.alpha(0.12));
+                y += 7.0;
+            }
+            let r = Box2::new(8.0, y, w - 16.0, if used.is_some() { 40.0 } else { 32.0 });
+            let on = p == here;
+            if self.zone(r, Hit::Go(p)) || on {
+                self.round(r, 9.0, if on { ink.accent.alpha(0.26) } else { ink.hover });
+            }
+            self.icon(d, r.x + 10.0, r.y + 8.0, 16.0, if on { ink.fg } else { ink.soft }, false);
+            self.cut(r.x + 35.0, r.y + 21.0, 13.5, &n, r.w - 44.0, false, ink.fg);
+            if let Some(u) = used {
+                let b = Box2::new(r.x + 35.0, r.y + 29.0, r.w - 47.0, 4.0);
+                self.round(b, 2.0, ink.fg.alpha(0.14));
+                self.round(Box2::new(b.x, b.y, (b.w * u).max(4.0), 4.0), 2.0, if u > 0.9 { ink.accent } else { ink.fg.alpha(0.6) });
+            }
+            y += r.h + 2.0;
+        }
+        self.clip(None);
+    }
+
+    // [VUE-10]
+    pub fn columns(&self, w: f32) -> [f32; 3] {
+        [if w > 420.0 { 146.0 } else { 0.0 }, if w > 640.0 { 150.0 } else { 0.0 }, if w > 300.0 { 92.0 } else { 0.0 }]
+    }
+
+    // [VUE-11]
+    fn draw_list(&mut self, ink: &Ink, l: Box2) {
+        let cols = self.columns(l.w);
+        let first = l.w - cols.iter().sum::<f32>() - 14.0;
+        let mut x = l.x;
+        let head = [("Nom", Sort::Nom, first), ("Modifié", Sort::Date, cols[0]), ("Type", Sort::Type, cols[1]), ("Taille", Sort::Taille, cols[2])];
+        for (n, s, w) in head.into_iter().filter(|c| c.2 > 0.0) {
+            let r = Box2::new(x, l.y - HEAD, w, HEAD);
+            let hot = self.zone(r, Hit::Column(s));
+            let on = self.cfg.tri == s;
+            let c = if on || hot { ink.fg } else { ink.soft };
+            let t = if on { format!("{n} {}", if self.cfg.decroissant { "↓" } else { "↑" }) } else { n.into() };
+            let (tx, a) = if s == Sort::Taille { (x + w - 10.0, Align::Right) } else { (x + 14.0, Align::Left) };
+            self.text(tx, l.y - 10.0, 13.0, &t, a, on, c);
+            x += w;
+        }
+        self.fill(Box2::new(l.x, l.y - 1.0, l.w, 1.0), ink.fg.alpha(0.1));
+        self.zone(l, Hit::Blank);
+        let rh = self.cfg.hauteur_ligne;
+        let total = self.tabs[self.tab].view.len();
+        let scroll = self.tabs[self.tab].scroll;
+        let from = (scroll / rh) as usize;
+        let to = (((scroll + l.h) / rh).ceil() as usize).min(total);
+        let size = self.cfg.texte;
+        let home = self.tabs[self.tab].path.as_os_str().is_empty();
+        self.clip(Some(l));
+        for i in from..to {
+            let r = Box2::new(l.x + 4.0, l.y + i as f32 * rh - scroll, l.w - 18.0, rh);
+            let hot = self.zone(r.meet(l), Hit::Row(i)) && l.has(self.mouse.0, self.mouse.1);
+            let t = &self.tabs[self.tab];
+            let Some(e) = t.at(i).cloned() else { continue };
+            let on = t.picked.contains(&e.name);
+            let aim = t.focus == i && self.focus == Focus::List && self.active;
+            if on || hot {
+                let c = if on { ink.accent.alpha(if hot { 0.36 } else { 0.28 }) } else { ink.hover };
+                self.round(Box2::new(r.x, r.y + 1.0, r.w, rh - 2.0), 7.0, c);
+            }
+            if aim && !on {
+                self.fill(Box2::new(r.x + 3.0, r.y + 8.0, 2.0, rh - 16.0), ink.accent);
+            }
+            let dim = if e.hidden || self.cut_paths.contains(&self.tabs[self.tab].path.join(&*e.name)) { 0.5 } else { 1.0 };
+            let base = r.y + rh / 2.0 + size * 0.35;
+            let s = (rh * 0.56).clamp(14.0, 26.0);
+            let (d, col) = if home { (icons::DRIVE, None) } else { face(&e) };
+            let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
+            let col = if self.dark_text { Color { r: col.r / 2, g: col.g / 2, b: col.b / 2, a: 1.0 } } else { col };
+            self.icon(d, r.x + 10.0, r.y + (rh - s) / 2.0, s, col.alpha(dim), true);
+            let nx = r.x + 20.0 + s;
+            let room = l.x + first - nx - 10.0;
+            let vol = home.then(|| self.volumes.iter().find(|v| *v.root == *e.name).cloned()).flatten();
+            if self.focus == Focus::Rename && self.tabs[self.tab].focus == i {
+                let f = Box2::new(nx - 6.0, r.y + 2.0, room + 10.0, rh - 4.0);
+                self.round(f, 6.0, if self.dark_text { Color::WHITE } else { Color::INK });
+                self.zone(f, Hit::Field);
+                let ed = self.name_edit.clone();
+                self.field(Box2::new(nx, f.y, room, f.h), &ed, size, "Nom", true, ink);
+                self.clip(Some(l));
+            } else {
+                let n = vol.as_ref().map(|v| v.title()).unwrap_or_else(|| e.name.to_string());
+                let (n, bold) = (n, false);
+                match n.rfind('\\').filter(|_| !home) {
+                    Some(k) => {
+                        let (dir, name) = n.split_at(k + 1);
+                        let w = self.brush.width(name, size, bold).min(room * 0.75);
+                        self.cut(nx, base, size, name, w + 1.0, bold, ink.fg.alpha(dim));
+                        self.cut(nx + w + 12.0, base, size - 1.0, dir.trim_end_matches('\\'), room - w - 14.0, bold, ink.faint);
+                    }
+                    None => self.cut(nx, base, size, &n, room, bold, ink.fg.alpha(dim)),
+                }
+            }
+            let mut x = l.x + first;
+            let small = size - 0.8;
+            let c = ink.soft.alpha(dim);
+            if let Some(v) = vol {
+                let bar = Box2::new(x + 14.0, r.y + rh / 2.0 - 3.0, (cols[0] + cols[1] - 34.0).max(0.0), 6.0);
+                if bar.w > 20.0 && v.total > 0 {
+                    self.round(bar, 3.0, ink.fg.alpha(0.14));
+                    self.round(Box2::new(bar.x, bar.y, (bar.w * v.used()).max(6.0), 6.0), 3.0, if v.used() > 0.9 { ink.accent } else { ink.fg.alpha(0.6) });
+                }
+                if cols[2] > 0.0 && v.total > 0 {
+                    self.text(l.x + l.w - 24.0, base, small, &weight(v.free), Align::Right, false, c);
+                }
+                continue;
+            }
+            if cols[0] > 0.0 {
+                self.text(x + 14.0, base, small, &date(e.time), Align::Left, false, c);
+                x += cols[0];
+            }
+            if cols[1] > 0.0 {
+                self.cut(x + 14.0, base, small, &type_name(&e), cols[1] - 18.0, false, c);
+            }
+            if cols[2] > 0.0 && !e.dir {
+                self.text(l.x + l.w - 24.0, base, small, &weight(e.size), Align::Right, false, c);
+            }
+        }
+        self.clip(None);
+        self.notice(ink, l, total);
+        let full = total as f32 * rh;
+        if full > l.h {
+            let h = (l.h * l.h / full).max(34.0);
+            let y = l.y + (l.h - h) * (scroll / (full - l.h)).clamp(0.0, 1.0);
+            let zone = Box2::new(l.x + l.w - 12.0, l.y, 12.0, l.h);
+            let hot = self.zone(zone, Hit::Bar) || self.bar.is_some();
+            self.round(Box2::new(l.x + l.w - 10.0, y + 2.0, 6.0, h - 4.0), 3.0, ink.fg.alpha(if hot { 0.5 } else { 0.24 }));
+        }
+    }
+
+    // [VUE-12]
+    fn notice(&mut self, ink: &Ink, l: Box2, total: usize) {
+        let t = &self.tabs[self.tab];
+        let m = match &t.state {
+            State::Failed(e) => e.clone(),
+            _ if total > 0 => return,
+            State::Loading if t.search.is_some() => "Recherche en cours…".into(),
+            State::Loading => return,
+            State::Ready if t.search.is_some() => "Aucun résultat dans ce dossier et ses sous-dossiers.".into(),
+            State::Ready if !t.filter.is_empty() => "Aucun élément ici. Entrée pour chercher dans les sous-dossiers.".into(),
+            State::Ready => "Ce dossier est vide.".into(),
+        };
+        self.text(l.x + l.w / 2.0, l.y + (l.h * 0.4).min(180.0), 15.0, &m, Align::Center, false, ink.soft);
+    }
+
+    // [VUE-13]
+    fn draw_panel(&mut self, ink: &Ink, r: Box2) {
+        self.clip(Some(r));
+        let t = &self.tabs[self.tab];
+        let (n, size) = t.weigh();
+        let cur = t.current().cloned().filter(|e| n == 1 && t.picked.contains(&e.name));
+        let (x, w) = (r.x + 18.0, r.w - 36.0);
+        let Some(e) = cur else {
+            let m = if n > 1 { count(n, "élément sélectionné", "éléments sélectionnés") } else { "Aperçu".into() };
+            self.text(r.x + r.w / 2.0, r.y + 60.0, 15.0, &m, Align::Center, n > 1, if n > 1 { ink.fg } else { ink.faint });
+            if n > 1 && size > 0 {
+                self.text(r.x + r.w / 2.0, r.y + 82.0, 14.0, &weight(size), Align::Center, false, ink.soft);
+            }
+            return self.clip(None);
+        };
+        let full = t.full(&e);
+        let mut y = r.y + 14.0;
+        let ok = self.preview.path == full;
+        if let Some(i) = self.preview.image.take().filter(|_| ok) {
+            let (iw, ih) = (i.width() as f32 / self.k, i.height() as f32 / self.k);
+            self.frame.image(&i, (r.x + (r.w - iw) / 2.0) * self.k, y * self.k);
+            self.preview.image = Some(i);
+            y += ih + 12.0;
+        } else {
+            let (d, col) = face(&e);
+            let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
+            self.icon(d, r.x + r.w / 2.0 - 32.0, y + 12.0, 64.0, col, true);
+            y += 96.0;
+        }
+        let name = e.name.rsplit('\\').next().unwrap_or(&e.name).to_string();
+        self.cut(x, y + 14.0, 15.0, &name, w, true, ink.fg);
+        y += 26.0;
+        let mut facts = vec![("Type", type_name(&e)), ("Modifié", date(e.time))];
+        if !e.dir {
+            facts.push(("Taille", weight(e.size)));
+        }
+        if ok {
+            facts.extend(self.preview.facts.iter().cloned());
+        }
+        for (a, b) in facts.into_iter().filter(|f| !f.1.is_empty()) {
+            self.text(x, y + 14.0, 13.0, a, Align::Left, false, ink.faint);
+            self.cut(x + 78.0, y + 14.0, 13.0, &b, w - 78.0, false, ink.soft);
+            y += 22.0;
+        }
+        if ok && !self.preview.text.is_empty() {
+            y += 8.0;
+            let b = Box2::new(r.x + 10.0, y, r.w - 20.0, r.y + r.h - y - 10.0);
+            if b.h > 30.0 {
+                self.round(b, 9.0, ink.fg.alpha(0.06));
+                self.clip(Some(b.inset(8.0)));
+                let text = std::mem::take(&mut self.preview.text);
+                for (i, s) in text.iter().enumerate().take(((b.h - 16.0) / 17.0) as usize) {
+                    self.cut(b.x + 10.0, b.y + 22.0 + i as f32 * 17.0, 12.5, s, b.w - 20.0, false, ink.soft);
+                }
+                self.preview.text = text;
+            }
+        }
+        self.clip(None);
+    }
+
+    // [VUE-14]
+    fn draw_foot(&mut self, ink: &Ink) {
+        let (w, h) = (self.frame.w as f32 / self.k, self.frame.h as f32 / self.k);
+        let left = self.list_box().x + 14.0;
+        let t = &self.tabs[self.tab];
+        let (n, size) = t.weigh();
+        let mut s = count(t.view.len(), if t.search.is_some() { "résultat" } else { "élément" }, if t.search.is_some() { "résultats" } else { "éléments" });
+        if n > 0 {
+            s += &format!("  ·  {}", count(n, "sélectionné", "sélectionnés"));
+            if size > 0 {
+                s += &format!(", {}", weight(size));
+            }
+        }
+        if t.state == State::Loading {
+            s += "  ·  lecture…";
+        }
+        let root = t.path.to_string_lossy().chars().take(3).collect::<String>();
+        let free = self.volumes.iter().find(|v| v.root.eq_ignore_ascii_case(&root) && v.total > 0).map(|v| format!("{} libres", weight(v.free)));
+        self.text(left, h - 9.0, 13.0, &s, Align::Left, false, ink.soft);
+        if let Some(f) = free {
+            self.text(w - 14.0, h - 9.0, 13.0, &f, Align::Right, false, ink.soft);
+        }
+    }
+}

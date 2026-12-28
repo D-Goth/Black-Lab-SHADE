@@ -15,6 +15,13 @@ SEN = "Capteurs"
 SVC = "Services en ligne"
 PRM = "Saisie"
 MNU = "Menu"
+UIX = "Interface des fenêtres (shade-core)"
+FIC = "Fichiers (shade-core)"
+EXP = "Lecture des dossiers"
+OPE = "Opérations de Windows"
+ONG = "Onglets"
+VUE = "Dessin de l’explorateur"
+FEN = "Fenêtre de l’explorateur"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -667,3 +674,527 @@ definition = "Menu d’un module ou de l’icône de notification."
 [codes.MNU-04]
 titre = "Paliers"
 definition = "Liste de valeurs d’un réglage."
+
+[codes.CFG-15]
+titre = "Couleurs proposées"
+definition = "Accents et teintes proposés dans les menus de toutes les applications."
+
+[codes.PNT-14]
+titre = "Police de secours"
+definition = "Fonction appelée quand un caractère manque, pour ne charger une police de Windows que si elle est utile."
+
+[codes.PNT-15]
+titre = "Point"
+definition = "Deux-points et point de la police pixel dessinés avec des points ronds."
+
+[codes.GLS-08]
+titre = "Fond d’une fenêtre"
+definition = "Agrandit le fond flouté et ajoute la teinte, pour une fenêtre entière."
+
+[codes.MOD-27]
+titre = "Module défilant"
+definition = "Modules dont une partie bouge en continu."
+
+[codes.MOD-28]
+titre = "Courbe défilante"
+definition = "Courbe du réseau qui glisse entre deux mesures."
+
+[codes.SCR-07]
+titre = "Miniature"
+definition = "Décode une image à la taille demandée."
+
+[codes.APP-30]
+titre = "Image suivante"
+definition = "Redessine les modules animés au rythme de l’écran, sauf s’ils sont cachés."
+
+[codes.APP-31]
+titre = "Rythme"
+definition = "Suit le rafraîchissement de l’écran pendant une animation, et ralentit sinon."
+
+[codes.UIX-01]
+titre = "Rectangle"
+definition = "Zone de l’interface."
+
+[codes.UIX-02]
+titre = "Empreinte"
+definition = "Forme déjà dessinée (caractère, icône, angle), réutilisée ensuite."
+
+[codes.UIX-03]
+titre = "Pinceau"
+definition = "Police et empreintes en mémoire."
+
+[codes.UIX-04]
+titre = "Caractère"
+definition = "Empreinte d’un caractère, au quart de pixel près."
+
+[codes.UIX-05]
+titre = "Coupe"
+definition = "Coupe un texte à la largeur disponible."
+
+[codes.UIX-06]
+titre = "Image"
+definition = "Image d’une fenêtre, au format attendu par Windows."
+
+[codes.UIX-07]
+titre = "Découpe"
+definition = "Limite le dessin à une zone."
+
+[codes.UIX-08]
+titre = "Mélange"
+definition = "Mélange une couleur avec le fond."
+
+[codes.UIX-09]
+titre = "Rectangle arrondi"
+definition = "Rectangle à angles lissés."
+
+[codes.UIX-10]
+titre = "Pose"
+definition = "Pose une empreinte."
+
+[codes.UIX-11]
+titre = "Texte"
+definition = "Écrit un texte aligné."
+
+[codes.UIX-12]
+titre = "Icône"
+definition = "Dessine une icône, avec un fond léger en option."
+
+[codes.UIX-13]
+titre = "Photo"
+definition = "Pose une image."
+
+[codes.UIX-14]
+titre = "Champ de saisie"
+definition = "Texte, curseur et sélection."
+
+[codes.UIX-15]
+titre = "Insertion"
+definition = "Remplace la sélection par un texte."
+
+[codes.UIX-16]
+titre = "Déplacement"
+definition = "Déplace le curseur, par caractère ou par mot."
+
+[codes.FIC-01]
+titre = "Élément"
+definition = "Fichier ou dossier d’une liste."
+
+[codes.FIC-02]
+titre = "Extension"
+definition = "Extension d’un nom ; un nom qui commence par un point n’en a pas."
+
+[codes.FIC-03]
+titre = "Forme de recherche"
+definition = "Minuscules sans accents, pour comparer et chercher."
+
+[codes.FIC-04]
+titre = "Ordre naturel"
+definition = "Compare en lisant les nombres : 2 avant 10."
+
+[codes.FIC-05]
+titre = "Critère de tri"
+definition = "Colonnes de tri."
+
+[codes.FIC-06]
+titre = "Tri"
+definition = "Trie une liste, dossiers en tête."
+
+[codes.FIC-07]
+titre = "Famille"
+definition = "Grandes familles de fichiers."
+
+[codes.FIC-08]
+titre = "Famille d’une extension"
+definition = "Famille d’après l’extension."
+
+[codes.FIC-09]
+titre = "Icône d’un élément"
+definition = "Icône et couleur de chaque famille, sans interroger Windows."
+
+[codes.FIC-10]
+titre = "Nom du type"
+definition = "Type lisible."
+
+[codes.FIC-11]
+titre = "Taille lisible"
+definition = "Taille avec son unité."
+
+[codes.FIC-12]
+titre = "Nombre lisible"
+definition = "Nombre avec séparateurs et accord."
+
+[codes.FIC-13]
+titre = "Nom valide"
+definition = "Refuse les noms interdits par Windows."
+
+[codes.FIC-14]
+titre = "Réglages de l’explorateur"
+definition = "Réglages propres à l’explorateur, dans `fichiers.json`."
+
+[codes.FIC-15]
+titre = "Lecture des réglages"
+definition = "Lit et borne les réglages."
+
+[codes.EXP-01]
+titre = "Disque"
+definition = "Lettre, nom, espace libre et type d’un disque."
+
+[codes.EXP-02]
+titre = "Aperçu"
+definition = "Image, texte et informations d’un élément."
+
+[codes.EXP-03]
+titre = "Nouvelles"
+definition = "Résultats envoyés à la fenêtre par les fils de travail."
+
+[codes.EXP-04]
+titre = "Envoi"
+definition = "Envoie un résultat et réveille la fenêtre."
+
+[codes.EXP-05]
+titre = "Chemin long"
+definition = "Chemin sans la limite de 260 caractères."
+
+[codes.EXP-06]
+titre = "Parcours"
+definition = "Lit un dossier par grands lots, avec toutes les informations en une fois."
+
+[codes.EXP-07]
+titre = "Liste"
+definition = "Lit un dossier sur un fil séparé et affiche au fur et à mesure."
+
+[codes.EXP-08]
+titre = "Cause d’une erreur"
+definition = "Message clair pour les erreurs courantes."
+
+[codes.EXP-09]
+titre = "Recherche"
+definition = "Parcourt les sous-dossiers sur plusieurs fils, sans suivre les liens."
+
+[codes.EXP-10]
+titre = "Surveillance"
+definition = "Signale les changements du dossier affiché."
+
+[codes.EXP-11]
+titre = "Disques présents"
+definition = "Relève les disques toutes les quatre secondes."
+
+[codes.EXP-12]
+titre = "Date"
+definition = "Date locale lisible."
+
+[codes.EXP-13]
+titre = "Fil d’aperçu"
+definition = "Prépare l’aperçu du dernier élément choisi."
+
+[codes.EXP-14]
+titre = "Début d’un texte"
+definition = "Lit les premières lignes, sauf pour un fichier binaire."
+
+[codes.EXP-15]
+titre = "Taille d’un dossier"
+definition = "Mesure un dossier, annulée si le choix change."
+
+[codes.EXP-16]
+titre = "Fond de la fenêtre"
+definition = "Prépare le verre sur un fil séparé."
+
+[codes.OPE-01]
+titre = "Opération"
+definition = "Copie, déplacement, corbeille, suppression définitive ou renommage."
+
+[codes.OPE-02]
+titre = "Exécution"
+definition = "Confie l’opération à Windows, avec sa fenêtre de progression, ses questions et la corbeille."
+
+[codes.OPE-03]
+titre = "Bloc partagé"
+definition = "Mémoire confiée au presse-papiers."
+
+[codes.OPE-04]
+titre = "Copier des fichiers"
+definition = "Presse-papiers compatible avec les autres applications."
+
+[codes.OPE-05]
+titre = "Copier un texte"
+definition = "Texte dans le presse-papiers."
+
+[codes.OPE-06]
+titre = "Fichiers déposés"
+definition = "Lit une liste de fichiers reçue."
+
+[codes.OPE-07]
+titre = "Coller"
+definition = "Copie ou déplace les fichiers du presse-papiers."
+
+[codes.OPE-08]
+titre = "Identifiants"
+definition = "Identifiants Windows des éléments, libérés automatiquement."
+
+[codes.OPE-09]
+titre = "Glisser"
+definition = "Glisse des éléments vers une autre application."
+
+[codes.OPE-10]
+titre = "Menu Windows"
+definition = "Menu complet de Windows, chargé seulement à la demande."
+
+[codes.OPE-11]
+titre = "Lancement"
+definition = "Ouvre un élément avec l’application par défaut."
+
+[codes.OPE-12]
+titre = "Cible d’un raccourci"
+definition = "Dossier ou fichier visé par un raccourci."
+
+[codes.OPE-13]
+titre = "Dossier connu"
+definition = "Bureau, Documents, etc."
+
+[codes.OPE-14]
+titre = "Explorateur par défaut"
+definition = "Indique si SHADE ouvre les dossiers."
+
+[codes.OPE-15]
+titre = "Remplacement"
+definition = "Associe les dossiers, les disques et Win+E à SHADE, pour l’utilisateur seulement. Le réglage précédent est gardé et rendu."
+
+[codes.OPE-16]
+titre = "Polices de secours"
+definition = "Polices de Windows pour les caractères absents."
+
+[codes.ONG-01]
+titre = "État"
+definition = "Lecture en cours, terminée ou en échec."
+
+[codes.ONG-02]
+titre = "Onglet"
+definition = "Dossier affiché, historique, sélection et défilement."
+
+[codes.ONG-03]
+titre = "Titre"
+definition = "Nom affiché sur l’onglet."
+
+[codes.ONG-04]
+titre = "Remise à zéro"
+definition = "Vide la liste avant un nouveau dossier."
+
+[codes.ONG-05]
+titre = "Rangement"
+definition = "Trie et filtre en gardant l’élément courant."
+
+[codes.ONG-06]
+titre = "Sélection"
+definition = "Chemins des éléments sélectionnés."
+
+[codes.ONG-07]
+titre = "Choix"
+definition = "Clic simple, avec Ctrl ou avec Maj."
+
+[codes.ONG-08]
+titre = "Dossier parent"
+definition = "Dossier au-dessus, jusqu’à « Ce PC »."
+
+[codes.VUE-01]
+titre = "Zone active"
+definition = "Ce qui se trouve sous la souris."
+
+[codes.VUE-02]
+titre = "Zone de la liste"
+definition = "Place de la liste selon la largeur de la fenêtre."
+
+[codes.VUE-03]
+titre = "Bouton"
+definition = "Bouton à icône."
+
+[codes.VUE-04]
+titre = "Champ"
+definition = "Champ de saisie."
+
+[codes.VUE-05]
+titre = "Fenêtre"
+definition = "Dessine toute la fenêtre."
+
+[codes.VUE-06]
+titre = "Onglets"
+definition = "Onglets et boutons de la fenêtre."
+
+[codes.VUE-07]
+titre = "Barre d’outils"
+definition = "Navigation, chemin et filtre."
+
+[codes.VUE-08]
+titre = "Chemin cliquable"
+definition = "Dossiers du chemin, le début masqué si la place manque."
+
+[codes.VUE-09]
+titre = "Volet gauche"
+definition = "Dossiers courants, favoris et disques."
+
+[codes.VUE-10]
+titre = "Colonnes"
+definition = "Colonnes affichées selon la largeur."
+
+[codes.VUE-11]
+titre = "Liste"
+definition = "Ne dessine que les lignes visibles."
+
+[codes.VUE-12]
+titre = "Message"
+definition = "Dossier vide, erreur ou recherche."
+
+[codes.VUE-13]
+titre = "Aperçu"
+definition = "Volet d’aperçu."
+
+[codes.VUE-14]
+titre = "Pied"
+definition = "Nombre, sélection et espace libre."
+
+[codes.FEN-01]
+titre = "Démarrage"
+definition = "Lance l’explorateur."
+
+[codes.FEN-02]
+titre = "Zone de saisie active"
+definition = "Liste, chemin, filtre ou renommage."
+
+[codes.FEN-03]
+titre = "Suite"
+definition = "Action modale à faire une fois l’état libéré."
+
+[codes.FEN-04]
+titre = "État"
+definition = "État complet de la fenêtre."
+
+[codes.FEN-05]
+titre = "Dossier demandé"
+definition = "Dossier reçu au lancement."
+
+[codes.FEN-06]
+titre = "Fenêtre unique"
+definition = "Un second lancement ouvre un onglet dans la fenêtre existante."
+
+[codes.FEN-07]
+titre = "Dossiers courants"
+definition = "Dossiers de l’utilisateur."
+
+[codes.FEN-08]
+titre = "Verre"
+definition = "Demande le fond flouté."
+
+[codes.FEN-09]
+titre = "Fond"
+definition = "Recalcule le fond seulement si la fenêtre a bougé ou changé de taille."
+
+[codes.FEN-10]
+titre = "Taille"
+definition = "Suit la taille de la fenêtre."
+
+[codes.FEN-11]
+titre = "Affichage"
+definition = "Dessine, puis suit le rythme de l’écran pendant un défilement."
+
+[codes.FEN-12]
+titre = "Onglets"
+definition = "Ouvre, montre et ferme les onglets."
+
+[codes.FEN-13]
+titre = "Aller"
+definition = "Ouvre un dossier, ou le dossier d’un fichier."
+
+[codes.FEN-14]
+titre = "Chargement"
+definition = "Vide la liste et lit le dossier."
+
+[codes.FEN-15]
+titre = "Actualisation"
+definition = "Relit le dossier sans vider la liste ni perdre la sélection."
+
+[codes.FEN-16]
+titre = "Réception"
+definition = "Traite les résultats des fils de travail."
+
+[codes.FEN-17]
+titre = "Demande d’aperçu"
+definition = "Demande l’aperçu si le choix a changé."
+
+[codes.FEN-18]
+titre = "Ouvrir"
+definition = "Ouvre la sélection."
+
+[codes.FEN-19]
+titre = "Chercher"
+definition = "Lance la recherche dans les sous-dossiers."
+
+[codes.FEN-20]
+titre = "Renommer"
+definition = "Renomme sur place, sans sélectionner l’extension."
+
+[codes.FEN-21]
+titre = "Créer"
+definition = "Crée un dossier ou un fichier, puis propose de le renommer."
+
+[codes.FEN-22]
+titre = "Chemin saisi"
+definition = "Accepte les variables comme %APPDATA% et les chemins relatifs."
+
+[codes.FEN-23]
+titre = "Cible du clic"
+definition = "Zone sous la souris."
+
+[codes.FEN-24]
+titre = "Clic"
+definition = "Traite un clic."
+
+[codes.FEN-25]
+titre = "Barre de défilement"
+definition = "Déplace la liste avec la barre."
+
+[codes.FEN-26]
+titre = "Molette"
+definition = "Défile, ou change la taille des lignes avec Ctrl."
+
+[codes.FEN-27]
+titre = "Clavier en saisie"
+definition = "Touches d’un champ de saisie."
+
+[codes.FEN-28]
+titre = "Clavier de la liste"
+definition = "Raccourcis de la liste."
+
+[codes.FEN-29]
+titre = "Lettre"
+definition = "Saisie, ou accès rapide au nom tapé."
+
+[codes.FEN-30]
+titre = "Dépôt"
+definition = "Copie ou déplace les éléments déposés."
+
+[codes.FEN-31]
+titre = "Menu simple"
+definition = "Affiche un menu."
+
+[codes.FEN-32]
+titre = "Menu contextuel"
+definition = "Menu d’un élément ou du dossier."
+
+[codes.FEN-33]
+titre = "Menu des réglages"
+definition = "Affichage, favoris, couleurs et remplacement de l’Explorateur."
+
+[codes.FEN-34]
+titre = "Actions modales"
+definition = "Glisser, menus et fermeture, hors de l’état."
+
+[codes.FEN-35]
+titre = "Bords de la fenêtre"
+definition = "Redimensionnement et déplacement sans barre de titre Windows."
+
+[codes.FEN-36]
+titre = "Messages"
+definition = "Messages de la fenêtre."
+
+[codes.SYS-07]
+titre = "Menus sombres"
+definition = "Demande à Windows des menus sombres, par une fonction non documentée d’uxtheme (la même que celle de l’Explorateur). Si elle disparaît, les menus restent clairs. Le `unsafe` sert à appeler cette fonction par son numéro."

@@ -1,0 +1,431 @@
+use std::collections::HashMap;
+
+use tiny_skia::{FillRule, LineCap, LineJoin, Mask, PathBuilder, Pixmap, Stroke, Transform};
+
+use crate::paint::{Align, Color, Font, parse_icon};
+
+// [UIX-01]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Box2 {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Box2 {
+    pub const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn has(&self, x: f32, y: f32) -> bool {
+        x >= self.x && y >= self.y && x < self.x + self.w && y < self.y + self.h
+    }
+
+    pub fn meet(&self, o: Box2) -> Box2 {
+        let (x, y) = (self.x.max(o.x), self.y.max(o.y));
+        Box2 { x, y, w: ((self.x + self.w).min(o.x + o.w) - x).max(0.0), h: ((self.y + self.h).min(o.y + o.h) - y).max(0.0) }
+    }
+
+    pub fn inset(&self, d: f32) -> Box2 {
+        Box2 { x: self.x + d, y: self.y + d, w: self.w - 2.0 * d, h: self.h - 2.0 * d }
+    }
+}
+
+// [UIX-02]
+struct Stamp {
+    w: i32,
+    h: i32,
+    left: i32,
+    top: i32,
+    cover: Vec<u8>,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+enum Key {
+    Glyph(char, bool, u16, u8),
+    Icon(usize, u16, bool),
+    Corner(u16),
+}
+
+// [UIX-03]
+pub struct Brush {
+    pub font: Font,
+    stamps: HashMap<Key, Stamp>,
+}
+
+impl Brush {
+    pub fn new(font: Font) -> Self {
+        Self { font, stamps: HashMap::new() }
+    }
+
+    // [UIX-04]
+    fn glyph(&mut self, c: char, bold: bool, size: f32, sub: u8) -> &Stamp {
+        let key = Key::Glyph(c, bold, (size * 8.0) as u16, sub);
+        if self.stamps.len() > 6000 {
+            self.stamps.clear();
+        }
+        let font = &mut self.font;
+        self.stamps.entry(key).or_insert_with(|| {
+            let t = Transform::from_translate(sub as f32 / 4.0, 0.0).pre_scale(size, size);
+            font.outline(c, bold).and_then(|p| p.transform(t)).and_then(|p| stamp(&p, None)).unwrap_or(Stamp { w: 0, h: 0, left: 0, top: 0, cover: Vec::new() })
+        })
+    }
+
+    pub fn width(&mut self, t: &str, size: f32, bold: bool) -> f32 {
+        t.chars().map(|c| self.font.advance(c, bold)).sum::<f32>() * size
+    }
+
+    // [UIX-05]
+    pub fn elide(&mut self, t: &str, size: f32, bold: bool, room: f32) -> String {
+        if self.width(t, size, bold) <= room {
+            return t.to_string();
+        }
+        let dots = self.font.advance('…', bold) * size;
+        let mut used = dots;
+        let mut out = String::new();
+        for c in t.chars() {
+            used += self.font.advance(c, bold) * size;
+            if used > room {
+                break;
+            }
+            out.push(c);
+        }
+        out.push('…');
+        out
+    }
+}
+
+fn stamp(p: &tiny_skia::Path, stroke: Option<f32>) -> Option<Stamp> {
+    let b = p.bounds();
+    let pad = stroke.unwrap_or(0.0) + 1.0;
+    let (left, top) = ((b.left() - pad).floor(), (b.top() - pad).floor());
+    let (w, h) = ((b.right() + pad - left).ceil().max(1.0), (b.bottom() + pad - top).ceil().max(1.0));
+    let t = Transform::from_translate(-left, -top);
+    let cover = if let Some(width) = stroke {
+        let mut pix = Pixmap::new(w as u32, h as u32)?;
+        let s = Stroke { width, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color_rgba8(255, 255, 255, 255);
+        pix.stroke_path(p, &paint, &s, t, None);
+        pix.pixels().iter().map(|p| p.alpha()).collect()
+    } else {
+        let mut m = Mask::new(w as u32, h as u32)?;
+        m.fill_path(p, FillRule::Winding, true, t);
+        m.data().to_vec()
+    };
+    Some(Stamp { w: w as i32, h: h as i32, left: left as i32, top: top as i32, cover })
+}
+
+// [UIX-06]
+pub struct Frame {
+    pub w: i32,
+    pub h: i32,
+    pub px: Vec<u32>,
+    clip: [i32; 4],
+}
+
+impl Frame {
+    pub fn new(w: i32, h: i32) -> Self {
+        let (w, h) = (w.max(1), h.max(1));
+        Self { w, h, px: vec![0xFF00_0000; (w * h) as usize], clip: [0, 0, w, h] }
+    }
+
+    // [UIX-07]
+    pub fn clip(&mut self, b: Option<Box2>) {
+        let b = b.unwrap_or(Box2::new(0.0, 0.0, self.w as f32, self.h as f32));
+        let x = (b.x.round() as i32).clamp(0, self.w);
+        let y = (b.y.round() as i32).clamp(0, self.h);
+        self.clip = [x, y, ((b.x + b.w).round() as i32).clamp(x, self.w), ((b.y + b.h).round() as i32).clamp(y, self.h)];
+    }
+
+    // [UIX-08]
+    fn mix(p: &mut u32, c: Color, a: u32) {
+        if a == 0 {
+            return;
+        }
+        let i = 255 - a;
+        let ch = |s: u32, v: u8| {
+            let t = ((*p >> s) & 255) * i + v as u32 * a + 128;
+            ((t + (t >> 8)) >> 8) << s
+        };
+        *p = 0xFF00_0000 | ch(16, c.r) | ch(8, c.g) | ch(0, c.b);
+    }
+
+    pub fn fill(&mut self, b: Box2, c: Color) {
+        let [cx, cy, cr, cb] = self.clip;
+        let (x0, y0) = ((b.x.round() as i32).max(cx), (b.y.round() as i32).max(cy));
+        let (x1, y1) = (((b.x + b.w).round() as i32).min(cr), ((b.y + b.h).round() as i32).min(cb));
+        if x1 <= x0 {
+            return;
+        }
+        let a = (c.a.clamp(0.0, 1.0) * 255.0) as u32;
+        for y in y0..y1 {
+            let o = (y * self.w) as usize;
+            let row = &mut self.px[o + x0 as usize..o + x1 as usize];
+            if a == 255 {
+                row.fill(0xFF00_0000 | (c.r as u32) << 16 | (c.g as u32) << 8 | c.b as u32);
+            } else {
+                row.iter_mut().for_each(|p| Self::mix(p, c, a));
+            }
+        }
+    }
+
+    // [UIX-09]
+    pub fn round(&mut self, brush: &mut Brush, b: Box2, r: f32, c: Color) {
+        let (x, y) = (b.x.round(), b.y.round());
+        let (w, h) = ((b.x + b.w).round() - x, (b.y + b.h).round() - y);
+        let r = r.min(w / 2.0).min(h / 2.0).floor();
+        if r < 1.0 {
+            return self.fill(b, c);
+        }
+        self.fill(Box2::new(x + r, y, w - 2.0 * r, r), c);
+        self.fill(Box2::new(x, y + r, w, h - 2.0 * r), c);
+        self.fill(Box2::new(x + r, y + h - r, w - 2.0 * r, r), c);
+        let n = r as i32;
+        let st = brush.stamps.entry(Key::Corner(n as u16)).or_insert_with(|| {
+            let mut m = Mask::new(n as u32, n as u32);
+            if let (Some(m), Some(p)) = (m.as_mut(), PathBuilder::from_circle(r, r, r)) {
+                m.fill_path(&p, FillRule::Winding, true, Transform::identity());
+            }
+            Stamp { w: n, h: n, left: 0, top: 0, cover: m.map(|m| m.data().to_vec()).unwrap_or_default() }
+        });
+        let a = (c.a.clamp(0.0, 1.0) * 255.0) as u32;
+        let [cx, cy, cr, cb] = self.clip;
+        for j in 0..n {
+            for i in 0..n {
+                let k = st.cover[(j * n + i) as usize] as u32 * a / 255;
+                for (px, py) in [
+                    (x as i32 + i, y as i32 + j),
+                    (x as i32 + w as i32 - 1 - i, y as i32 + j),
+                    (x as i32 + i, y as i32 + h as i32 - 1 - j),
+                    (x as i32 + w as i32 - 1 - i, y as i32 + h as i32 - 1 - j),
+                ] {
+                    if px >= cx && px < cr && py >= cy && py < cb {
+                        Self::mix(&mut self.px[(py * self.w + px) as usize], c, k);
+                    }
+                }
+            }
+        }
+    }
+
+    // [UIX-10]
+    fn blit(&mut self, s: &Stamp, x: i32, y: i32, c: Color) {
+        let [cx, cy, cr, cb] = self.clip;
+        let (x, y) = (x + s.left, y + s.top);
+        let a = (c.a.clamp(0.0, 1.0) * 256.0) as u32;
+        let (i0, i1) = ((cx - x).max(0), (cr - x).min(s.w));
+        if i1 <= i0 {
+            return;
+        }
+        for j in (cy - y).max(0)..(cb - y).min(s.h) {
+            let src = &s.cover[(j * s.w + i0) as usize..(j * s.w + i1) as usize];
+            let o = ((y + j) * self.w + x + i0) as usize;
+            for (p, k) in self.px[o..].iter_mut().zip(src) {
+                Self::mix(p, c, (*k as u32 * a) >> 8);
+            }
+        }
+    }
+
+    // [UIX-11]
+    pub fn text(&mut self, brush: &mut Brush, x: f32, base: f32, size: f32, t: &str, align: Align, bold: bool, c: Color) -> f32 {
+        let w = brush.width(t, size, bold);
+        let mut px = match align {
+            Align::Left => x,
+            Align::Center => x - w / 2.0,
+            Align::Right => x - w,
+        };
+        let y = base.round() as i32;
+        for ch in t.chars() {
+            let q = (px * 4.0).round() as i32;
+            let adv = brush.font.advance(ch, bold) * size;
+            if ch != ' ' {
+                self.blit(brush.glyph(ch, bold, size, q.rem_euclid(4) as u8), q.div_euclid(4), y, c);
+            }
+            px += adv;
+        }
+        w
+    }
+
+    // [UIX-12]
+    pub fn icon(&mut self, brush: &mut Brush, d: &'static str, x: f32, y: f32, size: f32, c: Color, filled: bool) {
+        let mut one = |f: bool, c: Color| {
+            let s = brush.stamps.entry(Key::Icon(d.as_ptr() as usize, (size * 4.0) as u16, f)).or_insert_with(|| {
+                let k = size / 24.0;
+                parse_icon(d)
+                    .and_then(|p| p.transform(Transform::from_scale(k, k)))
+                    .and_then(|p| stamp(&p, (!f).then_some((1.7 * k).max(1.1))))
+                    .unwrap_or(Stamp { w: 0, h: 0, left: 0, top: 0, cover: Vec::new() })
+            });
+            self.blit(s, x.round() as i32, y.round() as i32, c);
+        };
+        if filled {
+            one(true, c.alpha(0.28));
+        }
+        one(false, c);
+    }
+
+    // [UIX-13]
+    pub fn image(&mut self, img: &Pixmap, x: f32, y: f32) {
+        let [cx, cy, cr, cb] = self.clip;
+        let (x, y, w) = (x.round() as i32, y.round() as i32, img.width() as i32);
+        for (n, p) in img.pixels().iter().enumerate() {
+            let (px, py) = (x + n as i32 % w, y + n as i32 / w);
+            if px >= cx && px < cr && py >= cy && py < cb {
+                let d = &mut self.px[(py * self.w + px) as usize];
+                let i = 255 - p.alpha() as u32;
+                let ch = |s: u32, v: u8| (((*d >> s) & 255) * i / 255 + v as u32).min(255) << s;
+                *d = 0xFF00_0000 | ch(16, p.red()) | ch(8, p.green()) | ch(0, p.blue());
+            }
+        }
+    }
+}
+
+// [UIX-14]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Edit {
+    text: Vec<char>,
+    pub caret: usize,
+    pub mark: usize,
+}
+
+impl Edit {
+    pub fn new(t: &str) -> Self {
+        let text: Vec<char> = t.chars().collect();
+        Self { caret: text.len(), mark: 0, text }
+    }
+
+    pub fn text(&self) -> String {
+        self.text.iter().collect()
+    }
+
+    pub fn len(&self) -> usize {
+        self.text.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.text.is_empty()
+    }
+
+    pub fn span(&self) -> (usize, usize) {
+        (self.caret.min(self.mark), self.caret.max(self.mark))
+    }
+
+    pub fn head(&self, n: usize) -> String {
+        self.text[..n.min(self.text.len())].iter().collect()
+    }
+
+    pub fn selected(&self) -> String {
+        let (a, b) = self.span();
+        self.text[a..b].iter().collect()
+    }
+
+    // [UIX-15]
+    pub fn insert(&mut self, t: &str) {
+        let (a, b) = self.span();
+        let new: Vec<char> = t.chars().filter(|c| !c.is_control()).collect();
+        self.caret = a + new.len();
+        self.mark = self.caret;
+        self.text.splice(a..b, new);
+    }
+
+    fn word(&self, back: bool) -> usize {
+        let stop = |c: char| !c.is_alphanumeric();
+        let mut i = self.caret;
+        if back {
+            while i > 0 && stop(self.text[i - 1]) {
+                i -= 1;
+            }
+            while i > 0 && !stop(self.text[i - 1]) {
+                i -= 1;
+            }
+        } else {
+            while i < self.text.len() && !stop(self.text[i]) {
+                i += 1;
+            }
+            while i < self.text.len() && stop(self.text[i]) {
+                i += 1;
+            }
+        }
+        i
+    }
+
+    // [UIX-16]
+    pub fn step(&mut self, back: bool, word: bool, keep: bool) {
+        let (a, b) = self.span();
+        self.caret = match (a != b && !keep, word, back) {
+            (true, _, true) => a,
+            (true, _, false) => b,
+            (_, true, _) => self.word(back),
+            (_, _, true) => self.caret.saturating_sub(1),
+            _ => (self.caret + 1).min(self.text.len()),
+        };
+        if !keep {
+            self.mark = self.caret;
+        }
+    }
+
+    pub fn jump(&mut self, to: usize, keep: bool) {
+        self.caret = to.min(self.text.len());
+        if !keep {
+            self.mark = self.caret;
+        }
+    }
+
+    pub fn erase(&mut self, back: bool, word: bool) {
+        if self.caret == self.mark {
+            self.step(back, word, true);
+        }
+        self.insert("");
+    }
+
+    pub fn all(&mut self) {
+        (self.mark, self.caret) = (0, self.text.len());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edition() {
+        let mut e = Edit::new("mon fichier.txt");
+        e.jump(0, false);
+        e.step(false, true, true);
+        assert_eq!(e.selected(), "mon ");
+        e.insert("le\n");
+        assert_eq!(e.text(), "lefichier.txt");
+        e.jump(99, false);
+        e.erase(true, true);
+        assert_eq!(e.text(), "lefichier.");
+        e.all();
+        e.erase(true, false);
+        assert!(e.is_empty());
+        e.erase(true, false);
+        e.erase(false, true);
+        assert_eq!(e.caret, 0);
+    }
+
+    #[test]
+    fn dessin_hors_cadre_sans_erreur() {
+        let mut f = Frame::new(50, 30);
+        let mut b = Brush::new(Font::sans().unwrap());
+        for (x, y) in [(-40.0, -40.0), (45.0, 25.0), (500.0, 5.0)] {
+            f.round(&mut b, Box2::new(x, y, 30.0, 20.0), 8.0, Color::GREEN);
+            f.text(&mut b, x, y, 20.0, "Éa漢", Align::Left, true, Color::WHITE);
+            f.icon(&mut b, crate::icons::FOLDER, x, y, 20.0, Color::WHITE, true);
+        }
+        f.clip(Some(Box2::new(10.0, 10.0, 5.0, 5.0)));
+        f.fill(Box2::new(0.0, 0.0, 50.0, 30.0), Color::WHITE);
+        assert_eq!(f.px[10 * 50 + 10], 0xFFFF_FFFF);
+        assert_ne!(f.px[20 * 50 + 20], 0xFFFF_FFFF);
+    }
+
+    #[test]
+    fn texte_coupe() {
+        let mut b = Brush::new(Font::sans().unwrap());
+        let t = b.elide("un nom de fichier très long.txt", 14.0, false, 90.0);
+        assert!(t.ends_with('…') && b.width(&t, 14.0, false) <= 90.5, "{t}");
+    }
+}

@@ -59,9 +59,14 @@ struct Glyph {
     advance: f32,
 }
 
+pub type Finder = fn(char) -> Option<Vec<u8>>;
+
 // [PNT-04]
 pub struct Font {
     data: Vec<u8>,
+    more: Vec<Vec<u8>>,
+    find: Option<Finder>,
+    dots: bool,
     weights: [f32; 2],
     scale: f32,
     cache: HashMap<(char, bool), Glyph>,
@@ -98,7 +103,7 @@ impl Font {
     // [PNT-05]
     pub fn from_bytes(data: Vec<u8>, weights: [f32; 2]) -> Result<Self, FontError> {
         Face::parse(&data, 0)?;
-        let mut f = Self { data, weights, scale: 1.0, cache: HashMap::new() };
+        let mut f = Self { data, more: Vec::new(), find: None, dots: false, weights, scale: 1.0, cache: HashMap::new() };
         let sample = "0123456789% GoRAM";
         let w = f.raw_width(sample, true);
         if w > 0.0 {
@@ -108,7 +113,10 @@ impl Font {
     }
 
     pub fn doto() -> Result<Self, FontError> {
-        Self::from_bytes(DOTO.to_vec(), [800.0, 900.0])
+        let mut f = Self::from_bytes(DOTO.to_vec(), [800.0, 900.0])?;
+        f.dots = true;
+        f.cache.clear();
+        Ok(f)
     }
 
     pub fn sans() -> Result<Self, FontError> {
@@ -125,14 +133,49 @@ impl Font {
         Some(Glyph { path: o.b.finish(), advance: face.glyph_hor_advance(id).unwrap_or(0) as f32 * k })
     }
 
+    // [PNT-14]
+    pub fn with_fallback(mut self, find: Finder) -> Self {
+        self.find = Some(find);
+        self
+    }
+
+    // [PNT-15]
+    fn dot(c: char) -> Option<Glyph> {
+        let mut b = PathBuilder::new();
+        for y in if c == ':' { &[-0.07f32, -0.42][..] } else { &[-0.07][..] } {
+            b.push_circle(0.3, *y, 0.075);
+        }
+        Some(Glyph { path: b.finish(), advance: ADVANCE })
+    }
+
     fn glyph(&mut self, c: char, bold: bool) -> &Glyph {
-        let (data, w) = (&self.data, self.weights[bold as usize]);
-        self.cache.entry((c, bold)).or_insert_with(|| {
-            Self::load(data, c, w)
-                .or_else(|| Self::load(SANS, c, if bold { 700.0 } else { 500.0 }))
+        if !self.cache.contains_key(&(c, bold)) {
+            let w = if bold { 700.0 } else { 500.0 };
+            let g = (self.dots && matches!(c, ':' | '.'))
+                .then(|| Self::dot(c))
+                .flatten()
+                .or_else(|| Self::load(&self.data, c, self.weights[bold as usize]))
+                .or_else(|| Self::load(SANS, c, w))
+                .or_else(|| self.more.iter().find_map(|d| Self::load(d, c, w)))
+                .or_else(|| {
+                    let d = self.find.and_then(|f| f(c))?;
+                    let g = Self::load(&d, c, w);
+                    self.more.push(d);
+                    g
+                })
                 .or_else(|| Self::load(SANS, '·', 500.0))
-                .unwrap_or(Glyph { path: None, advance: ADVANCE })
-        })
+                .unwrap_or(Glyph { path: None, advance: ADVANCE });
+            self.cache.insert((c, bold), g);
+        }
+        &self.cache[&(c, bold)]
+    }
+
+    pub fn advance(&mut self, c: char, bold: bool) -> f32 {
+        self.glyph(c, bold).advance
+    }
+
+    pub fn outline(&mut self, c: char, bold: bool) -> Option<Path> {
+        self.glyph(c, bold).path.clone()
     }
 
     fn raw_width(&mut self, t: &str, bold: bool) -> f32 {
@@ -288,7 +331,7 @@ pub fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
 }
 
 // [PNT-13]
-fn parse_icon(d: &str) -> Option<Path> {
+pub(crate) fn parse_icon(d: &str) -> Option<Path> {
     let mut it = d.split_ascii_whitespace();
     let mut b = PathBuilder::new();
     while let Some(op) = it.next() {

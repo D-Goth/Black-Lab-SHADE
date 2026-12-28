@@ -9,19 +9,19 @@ mod menu;
 #[cfg(windows)]
 mod prompt;
 #[cfg(windows)]
-mod screen;
-#[cfg(windows)]
 mod sensors;
 #[cfg(windows)]
 mod services;
 #[cfg(windows)]
 mod surface;
+
 #[cfg(windows)]
-mod sys;
+use shade_win::{screen, sys};
 
 // [APP-01]
 #[cfg(windows)]
 fn main() {
+    sys::dark_menus();
     if let Err(e) = app::run() {
         sys::alert(&format!("SHADE n’a pas pu démarrer.\n\n{e}"));
         std::process::exit(1);

@@ -34,14 +34,14 @@ pub struct Meter {
 }
 
 impl Meter {
-    pub fn start(src: Source) -> Self {
+    pub fn start(src: Source, loud: Arc<AtomicBool>) -> Self {
         let m = Self { levels: Arc::default(), active: Arc::new(AtomicBool::new(false)) };
         let (l, a) = (m.levels.clone(), m.active.clone());
         thread::spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             loop {
                 if a.load(Ordering::Relaxed) {
-                    let _ = listen(src, &l, &a);
+                    let _ = listen(src, &l, &a, &loud);
                     if let Ok(mut g) = l.lock() {
                         *g = Default::default();
                     }
@@ -114,7 +114,7 @@ fn sample(b: &[u8], f: Format) -> f32 {
 }
 
 // [AUD-07]
-fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool) -> Result<()> {
+fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool, loud: &AtomicBool) -> Result<()> {
     let dev = device(src)?;
     let id = device_id(&dev)?;
     let (client, cap, fmt) = unsafe {
@@ -133,7 +133,7 @@ fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool) -> Result<
     let mut lv = [Levels::default(); 4];
     let (mut last, mut heard, mut checked) = (Instant::now(), Instant::now(), Instant::now());
     let r = loop {
-        thread::sleep(Duration::from_millis(30));
+        thread::sleep(Duration::from_millis(8));
         if !active.load(Ordering::Relaxed) {
             break Ok(());
         }
@@ -146,6 +146,7 @@ fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool) -> Result<
         last = Instant::now();
         let quiet = heard.elapsed() > Duration::from_millis(120);
         if !quiet {
+            loud.store(true, Ordering::Relaxed);
             an.analyze();
         } else if lv.iter().all(Levels::silent) {
             thread::sleep(Duration::from_millis(40));

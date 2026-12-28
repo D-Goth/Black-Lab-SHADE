@@ -75,6 +75,7 @@ fn watch(snap: &Mutex<Snapshot>) {
         s.gpu = g;
         (s.net_in, s.net_out) = (rx, tx);
         s.net_hist = hist.iter().copied().collect();
+        s.net_when = Some(at);
         s.uptime = uptime();
         if let Some(d) = disks {
             s.drives = d;

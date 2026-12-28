@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use tiny_skia::{ColorU8, Pixmap};
 
 use crate::config::{Kind, Style};
@@ -54,7 +56,8 @@ pub enum Remote<T> {
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub now: Moment,
-    pub tick: u64,
+    pub phase: f32,
+    pub net_when: Option<Instant>,
     pub cpu: f32,
     pub cpu_name: String,
     pub ram: f32,
@@ -163,6 +166,11 @@ pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
 // [MOD-10]
 pub fn animated(k: Kind) -> bool {
     matches!(k, Kind::Media | Kind::Mic)
+}
+
+// [MOD-27]
+pub fn gliding(k: Kind, s: Style) -> bool {
+    s == Style::Monolith && matches!(k, Kind::System | Kind::Network)
 }
 
 // [MOD-11]
@@ -379,10 +387,10 @@ impl Pen<'_, '_> {
                     self.mid(x, 150.0, 13.0, &clip(s, 13), false, soft);
                     self.mid(x, 176.0, 15.0, n, false, fg);
                 }
-                let pos = (d.tick * 2 % 22) as i64;
-                let pos = if pos > 11 { 22 - pos } else { pos };
+                let pos = (d.phase * 9.0) % 22.0;
+                let pos = if pos > 11.0 { 22.0 - pos } else { pos };
                 for i in 0..12 {
-                    let a = (1.0 - (i - pos).abs() as f32 * 0.28).max(0.14);
+                    let a = (1.0 - (i as f32 - pos).abs() * 0.28).max(0.14);
                     self.c.rrect(148.0 + i as f32 * 12.2, 220.0, 9.0, 11.0, 1.5, ac.alpha(a));
                 }
             }
@@ -445,7 +453,7 @@ impl Pen<'_, '_> {
                     self.c.text(20.0, y, 14.0, n, Align::Left, false, soft);
                     self.c.text(180.0, y, 17.0, &rate(v), Align::Right, true, col);
                     let h: Vec<f32> = d.net_hist.iter().map(|p| if i == 0 { p.0 } else { p.1 }).collect();
-                    self.spark(20.0, y + 14.0, 160.0, 50.0, &h, 2.0, col, 0.0);
+                    self.flow(20.0, y + 14.0, 160.0, 50.0, &h, col);
                 }
             }
             Kind::Ip => {
@@ -523,6 +531,26 @@ impl Pen<'_, '_> {
         let step = w / (v.len() - 1) as f32;
         let pts: Vec<_> = v.iter().enumerate().map(|(i, p)| (x + i as f32 * step, y + h - (p - floor) / span * h)).collect();
         self.c.polyline(&pts, line, col);
+    }
+
+    // [MOD-28]
+    fn flow(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], col: Color) {
+        if v.len() < 4 {
+            return;
+        }
+        let frac = self.d.net_when.map(|t| t.elapsed().as_secs_f32().min(1.0)).unwrap_or(0.0);
+        let hi = v.iter().cloned().fold(f32::EPSILON, f32::max);
+        let n = v.len() - 2;
+        let step = w / n as f32;
+        let at = |t: f32| {
+            let i = (t as usize).min(v.len() - 2);
+            let f = t - i as f32;
+            (x + (t - frac) * step, y + h - (v[i] * (1.0 - f) + v[i + 1] * f) / hi * h)
+        };
+        let mut pts = vec![at(frac)];
+        pts.extend((1..=n).map(|i| at(i as f32)));
+        pts.push(at(n as f32 + frac));
+        self.c.polyline(&pts, 2.0, col);
     }
 
     fn week(&mut self, x: f32, step: f32, y: f32, s: f32) {

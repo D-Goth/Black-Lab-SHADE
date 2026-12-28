@@ -15,7 +15,7 @@ fn sample() -> Snapshot {
     let quote = |s: &str, price, change, trend: &[f32]| Quote { symbol: s.into(), price, change, currency: "EUR".into(), trend: trend.to_vec() };
     Snapshot {
         now: Moment { year: 2027, month: 1, day: 15, weekday: 5, hour: 10, minute: 42, second: 18 },
-        tick: 3,
+        phase: 3.3,
         cpu: 12.0,
         cpu_name: "8 cœurs".into(),
         ram: 46.0,

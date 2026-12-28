@@ -1,0 +1,419 @@
+use std::path::{Path, PathBuf};
+use std::thread;
+
+use shade_win::sys;
+use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, HGLOBAL, HWND, POINT};
+use windows::Win32::System::Com::{
+    CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IDataObject, IPersistFile, STGM_READ,
+};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::System::Ole::{CF_HDROP, CF_UNICODETEXT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegSetKeyValueW};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, Interface, PCSTR, PCWSTR, Result, w};
+
+// [OPE-01]
+pub enum Job {
+    Copy(Vec<PathBuf>, PathBuf),
+    Move(Vec<PathBuf>, PathBuf),
+    Trash(Vec<PathBuf>),
+    Erase(Vec<PathBuf>),
+    Rename(PathBuf, String),
+}
+
+fn item(p: &Path) -> Result<IShellItem> {
+    unsafe { SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None) }
+}
+
+// [OPE-02]
+pub fn run(owner: HWND, job: Job) {
+    let h = owner.0 as isize;
+    thread::spawn(move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        if let Err(e) = perform(HWND(h as *mut _), &job)
+            && e.code().0 as u32 != 0x8027_0000
+            && e.code().0 as u32 != 0x8000_4004
+        {
+            sys::alert(&e.message());
+        }
+    });
+}
+
+fn perform(owner: HWND, job: &Job) -> Result<()> {
+    unsafe {
+        let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
+        op.SetOwnerWindow(owner)?;
+        let mut flags = FOF_NOCONFIRMMKDIR | FOF_ALLOWUNDO;
+        match job {
+            Job::Copy(v, to) => {
+                let to = item(to)?;
+                if v.iter().all(|p| p.parent().is_some_and(|d| item(d).and_then(|d| d.Compare(&to, SICHINT_CANONICAL.0 as u32)).is_ok_and(|c| c == 0))) {
+                    flags |= FOF_RENAMEONCOLLISION;
+                }
+                op.SetOperationFlags(flags)?;
+                for p in v {
+                    op.CopyItem(&item(p)?, &to, None, None)?;
+                }
+            }
+            Job::Move(v, to) => {
+                op.SetOperationFlags(flags)?;
+                let to = item(to)?;
+                for p in v {
+                    op.MoveItem(&item(p)?, &to, None, None)?;
+                }
+            }
+            Job::Trash(v) => {
+                op.SetOperationFlags(flags | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING)?;
+                for p in v {
+                    op.DeleteItem(&item(p)?, None)?;
+                }
+            }
+            Job::Erase(v) => {
+                op.SetOperationFlags(FOF_NOCONFIRMMKDIR)?;
+                for p in v {
+                    op.DeleteItem(&item(p)?, None)?;
+                }
+            }
+            Job::Rename(p, n) => {
+                op.SetOperationFlags(flags)?;
+                op.RenameItem(&item(p)?, &HSTRING::from(n), None)?;
+            }
+        }
+        op.PerformOperations()
+    }
+}
+
+// [OPE-03]
+fn global(bytes: &[u8]) -> Result<HGLOBAL> {
+    unsafe {
+        let g = GlobalAlloc(GMEM_MOVEABLE, bytes.len())?;
+        let p = GlobalLock(g).cast::<u8>();
+        if !p.is_null() {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
+            let _ = GlobalUnlock(g);
+        }
+        Ok(g)
+    }
+}
+
+fn effect_format() -> u32 {
+    unsafe { RegisterClipboardFormatW(w!("Preferred DropEffect")) }
+}
+
+// [OPE-04]
+pub fn copy(owner: HWND, v: &[PathBuf], cut: bool) -> Result<()> {
+    let mut b: Vec<u8> = Vec::new();
+    for n in [size_of::<DROPFILES>() as u32, 0, 0, 0, 1] {
+        b.extend(n.to_le_bytes());
+    }
+    for p in v {
+        b.extend(p.to_string_lossy().encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+    }
+    b.extend([0, 0]);
+    let e = if cut { DROPEFFECT_MOVE.0 } else { DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0 };
+    unsafe {
+        OpenClipboard(Some(owner))?;
+        let _ = EmptyClipboard();
+        let r = SetClipboardData(CF_HDROP.0 as u32, Some(HANDLE(global(&b)?.0)))
+            .and_then(|_| SetClipboardData(effect_format(), Some(HANDLE(global(&e.to_le_bytes())?.0))));
+        let _ = CloseClipboard();
+        r.map(|_| ())
+    }
+}
+
+// [OPE-05]
+pub fn copy_text(owner: HWND, t: &str) -> Result<()> {
+    let b: Vec<u8> = t.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+    unsafe {
+        OpenClipboard(Some(owner))?;
+        let _ = EmptyClipboard();
+        let r = SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(global(&b)?.0)));
+        let _ = CloseClipboard();
+        r.map(|_| ())
+    }
+}
+
+pub fn read_text(owner: HWND) -> Option<String> {
+    unsafe {
+        OpenClipboard(Some(owner)).ok()?;
+        let t = GetClipboardData(CF_UNICODETEXT.0 as u32).ok().and_then(|h| {
+            let g = HGLOBAL(h.0);
+            let p = GlobalLock(g).cast::<u16>();
+            let s = (!p.is_null()).then(|| sys::wide(std::slice::from_raw_parts(p, GlobalSize(g) / 2)));
+            let _ = GlobalUnlock(g);
+            s
+        });
+        let _ = CloseClipboard();
+        t
+    }
+}
+
+// [OPE-06]
+pub fn dropped(h: HDROP) -> Vec<PathBuf> {
+    unsafe {
+        (0..DragQueryFileW(h, u32::MAX, None))
+            .map(|i| {
+                let mut b = vec![0u16; DragQueryFileW(h, i, None) as usize + 1];
+                DragQueryFileW(h, i, Some(&mut b));
+                PathBuf::from(String::from_utf16_lossy(&b[..b.len() - 1]))
+            })
+            .collect()
+    }
+}
+
+// [OPE-07]
+pub fn can_paste() -> bool {
+    unsafe { IsClipboardFormatAvailable(CF_HDROP.0 as u32) }.is_ok()
+}
+
+pub fn paste(owner: HWND, to: &Path) {
+    let got = unsafe {
+        if OpenClipboard(Some(owner)).is_err() {
+            return;
+        }
+        let files = GetClipboardData(CF_HDROP.0 as u32).map(|h| dropped(HDROP(h.0))).unwrap_or_default();
+        let cut = GetClipboardData(effect_format()).is_ok_and(|h| {
+            let g = HGLOBAL(h.0);
+            let p = GlobalLock(g).cast::<u32>();
+            let m = !p.is_null() && GlobalSize(g) >= 4 && p.read_unaligned() & DROPEFFECT_MOVE.0 != 0;
+            let _ = GlobalUnlock(g);
+            m
+        });
+        if cut {
+            let _ = EmptyClipboard();
+        }
+        let _ = CloseClipboard();
+        (files, cut)
+    };
+    if !got.0.is_empty() {
+        run(owner, if got.1 { Job::Move(got.0, to.into()) } else { Job::Copy(got.0, to.into()) });
+    }
+}
+
+// [OPE-08]
+fn idlists(v: &[PathBuf]) -> Vec<*mut ITEMIDLIST> {
+    v.iter().map(|p| unsafe { ILCreateFromPathW(&HSTRING::from(p.as_os_str())) }).filter(|p| !p.is_null()).collect()
+}
+
+struct Lists(Vec<*mut ITEMIDLIST>);
+
+impl Drop for Lists {
+    fn drop(&mut self) {
+        self.0.iter().for_each(|p| unsafe { ILFree(Some(*p)) });
+    }
+}
+
+impl Lists {
+    fn new(v: &[PathBuf]) -> Self {
+        Self(idlists(v))
+    }
+
+    fn array(&self) -> Result<IShellItemArray> {
+        let c: Vec<*const ITEMIDLIST> = self.0.iter().map(|p| *p as *const _).collect();
+        unsafe { SHCreateShellItemArrayFromIDLists(&c) }
+    }
+}
+
+// [OPE-09]
+pub fn drag(owner: HWND, v: &[PathBuf]) -> Result<()> {
+    unsafe {
+        let d: IDataObject = Lists::new(v).array()?.BindToHandler(None, &BHID_DataObject)?;
+        SHDoDragDrop(Some(owner), &d, None, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK).map(|_| ())
+    }
+}
+
+// [OPE-10]
+pub fn shell_menu(owner: HWND, v: &[PathBuf]) -> Result<()> {
+    unsafe {
+        let m: IContextMenu = Lists::new(v).array()?.BindToHandler(None, &BHID_SFUIObject)?;
+        let h = CreatePopupMenu()?;
+        m.QueryContextMenu(h, 0, 1, 0x7FFF, CMF_NORMAL | CMF_EXPLORE).ok()?;
+        MENU.set(m.cast::<IContextMenu2>().ok());
+        let mut p = POINT::default();
+        let _ = GetCursorPos(&mut p);
+        let id = TrackPopupMenu(h, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, None, owner, None).0;
+        MENU.set(None);
+        let _ = DestroyMenu(h);
+        if id > 0 {
+            let verb = id as usize - 1;
+            let c = CMINVOKECOMMANDINFO {
+                cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
+                hwnd: owner,
+                lpVerb: PCSTR(verb as *const u8),
+                nShow: SW_SHOWNORMAL.0,
+                ..Default::default()
+            };
+            m.InvokeCommand(&c)?;
+        }
+        Ok(())
+    }
+}
+
+thread_local! {
+    pub static MENU: std::cell::Cell<Option<IContextMenu2>> = const { std::cell::Cell::new(None) };
+}
+
+// [OPE-11]
+pub fn launch(owner: HWND, p: &Path, verb: PCWSTR, args: Option<&str>, dir: Option<&Path>) {
+    let (f, a) = (HSTRING::from(p.as_os_str()), args.map(HSTRING::from));
+    let d = dir.or(p.parent()).map(|d| HSTRING::from(d.as_os_str()));
+    let mut i = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_INVOKEIDLIST | SEE_MASK_ASYNCOK,
+        hwnd: owner,
+        lpVerb: verb,
+        lpFile: PCWSTR(f.as_ptr()),
+        lpParameters: a.as_ref().map(|a| PCWSTR(a.as_ptr())).unwrap_or(PCWSTR::null()),
+        lpDirectory: d.as_ref().map(|a| PCWSTR(a.as_ptr())).unwrap_or(PCWSTR::null()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    let _ = unsafe { ShellExecuteExW(&mut i) };
+}
+
+// [OPE-12]
+pub fn target(lnk: &Path) -> Option<PathBuf> {
+    unsafe {
+        let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_ALL).ok()?;
+        l.cast::<IPersistFile>().ok()?.Load(&HSTRING::from(lnk.as_os_str()), STGM_READ).ok()?;
+        let mut b = [0u16; 1024];
+        l.GetPath(&mut b, std::ptr::null_mut(), 0).ok()?;
+        let s = sys::wide(&b);
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
+}
+
+// [OPE-13]
+pub fn known(id: &windows::core::GUID) -> Option<PathBuf> {
+    unsafe {
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
+        let s = p.to_string().ok();
+        CoTaskMemFree(Some(p.0 as *const _));
+        s.map(PathBuf::from)
+    }
+}
+
+const CLASSES: [&str; 2] = ["Software\\Classes\\Directory\\shell", "Software\\Classes\\Drive\\shell"];
+const WIN_E: &str = "Software\\Classes\\CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
+
+// [OPE-14]
+pub fn is_default() -> bool {
+    CLASSES.iter().all(|c| sys::reg_text(HKEY_CURRENT_USER, c, "").is_some_and(|v| v == "shade"))
+}
+
+// [OPE-15]
+pub fn set_default(on: bool) -> Result<()> {
+    let set = |k: &str, n: &str, v: &str| {
+        let b: Vec<u16> = v.encode_utf16().chain([0]).collect();
+        unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(k), &HSTRING::from(n), REG_SZ.0, Some(b.as_ptr().cast()), (b.len() * 2) as u32) }.ok()
+    };
+    let exe = std::env::current_exe().map(|e| e.display().to_string()).unwrap_or_default();
+    for c in CLASSES {
+        let own = format!("{c}\\shade");
+        if on {
+            if let Some(old) = sys::reg_text(HKEY_CURRENT_USER, c, "").filter(|v| v != "shade") {
+                set(c, "ShadePrecedent", &old)?;
+            }
+            set(&own, "", "Ouvrir avec SHADE")?;
+            set(&own, "Icon", &exe)?;
+            set(&format!("{own}\\command"), "", &format!("\"{exe}\" \"%1\""))?;
+            set(c, "", "shade")?;
+        } else {
+            match sys::reg_text(HKEY_CURRENT_USER, c, "ShadePrecedent") {
+                Some(old) => {
+                    set(c, "", &old)?;
+                    let _ = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(c), w!("ShadePrecedent")) };
+                }
+                None => {
+                    let _ = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(c), w!("")) };
+                }
+            }
+            let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(own)) };
+        }
+    }
+    if on {
+        let k = format!("{WIN_E}\\shell\\opennewwindow\\command");
+        set(&k, "", &format!("\"{exe}\""))?;
+        set(&k, "DelegateExecute", "")?;
+    } else {
+        let r = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(WIN_E)) };
+        if r != ERROR_SUCCESS && r.0 != 2 {
+            return r.ok();
+        }
+    }
+    unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+    Ok(())
+}
+
+// [OPE-16]
+pub fn fallback(c: char) -> Option<Vec<u8>> {
+    let dir = std::env::var_os("WINDIR").map(PathBuf::from)?.join("Fonts");
+    let n = match c as u32 {
+        0x3000..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF => "msyh.ttc",
+        0xAC00..=0xD7AF => "malgun.ttf",
+        0x2190..=0x2BFF | 0x1F000..=0x1FFFF => "seguisym.ttf",
+        _ => "segoeui.ttf",
+    };
+    std::fs::read(dir.join(n)).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copier_renommer_deplacer_supprimer() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let d = std::env::temp_dir().join(format!("shade-ops-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("cible")).unwrap();
+        std::fs::create_dir_all(d.join("dossier/sous")).unwrap();
+        std::fs::write(d.join("été.txt"), "a").unwrap();
+        std::fs::write(d.join("dossier/sous/b.txt"), "b").unwrap();
+        let no = HWND::default();
+        let go = |j: Job| perform(no, &j).unwrap();
+        go(Job::Copy(vec![d.join("été.txt"), d.join("dossier")], d.join("cible")));
+        assert!(d.join("cible/été.txt").exists() && d.join("cible/dossier/sous/b.txt").exists() && d.join("été.txt").exists());
+        go(Job::Copy(vec![d.join("été.txt")], d.clone()));
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 4, "une copie sur place prend un autre nom");
+        go(Job::Rename(d.join("été.txt"), "hiver.txt".into()));
+        assert!(d.join("hiver.txt").exists() && !d.join("été.txt").exists());
+        go(Job::Move(vec![d.join("hiver.txt")], d.join("cible")));
+        assert!(d.join("cible/hiver.txt").exists() && !d.join("hiver.txt").exists());
+        go(Job::Trash(vec![d.join("cible"), d.join("dossier")]));
+        assert!(!d.join("cible").exists() && !d.join("dossier").exists());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn presse_papiers_de_fichiers() {
+        let v = [std::env::temp_dir()];
+        copy(HWND::default(), &v, true).unwrap();
+        assert!(can_paste());
+        let got = unsafe {
+            OpenClipboard(None).unwrap();
+            let g = dropped(HDROP(GetClipboardData(CF_HDROP.0 as u32).unwrap().0));
+            let _ = CloseClipboard();
+            g
+        };
+        assert_eq!(got, v);
+        copy_text(HWND::default(), "C:\\été").unwrap();
+        assert_eq!(read_text(HWND::default()).as_deref(), Some("C:\\été"));
+    }
+
+    #[test]
+    fn remplacer_puis_rendre_l_explorateur() {
+        let before: Vec<_> = CLASSES.iter().map(|c| sys::reg_text(HKEY_CURRENT_USER, c, "")).collect();
+        if is_default() {
+            return;
+        }
+        set_default(true).unwrap();
+        assert!(is_default());
+        set_default(false).unwrap();
+        assert_eq!(CLASSES.iter().map(|c| sys::reg_text(HKEY_CURRENT_USER, c, "")).collect::<Vec<_>>(), before);
+    }
+}

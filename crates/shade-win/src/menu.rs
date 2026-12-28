@@ -1,4 +1,4 @@
-use shade_core::config::{Config, Kind, Style};
+use shade_core::config::{ACCENTS, Config, Kind, Style, TINTS};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, HMENU, MF_CHECKED, MF_POPUP, MF_SEPARATOR, MF_STRING, SetForegroundWindow, TPM_RETURNCMD,
@@ -59,27 +59,6 @@ impl Builder {
         let _ = unsafe { AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()) };
     }
 }
-
-pub const ACCENTS: [(&str, &str); 9] = [
-    ("Rouge Black-Lab", "#ff1654"),
-    ("Rouge", "#ff2a2a"),
-    ("Orange", "#ff8a1f"),
-    ("Jaune", "#f5c542"),
-    ("Vert", "#2fd08a"),
-    ("Turquoise", "#17b8a6"),
-    ("Bleu", "#3fa9ff"),
-    ("Violet", "#a06bff"),
-    ("Blanc", "#ffffff"),
-];
-
-const TINTS: [(&str, &str); 6] = [
-    ("Noir fumé", "#0f0f12"),
-    ("Anthracite", "#2a2a2f"),
-    ("Bordeaux", "#3d0c1a"),
-    ("Bleu nuit", "#12233f"),
-    ("Vert bouteille", "#12332c"),
-    ("Givré", "#eef1f5"),
-];
 
 // [MNU-03]
 pub fn show(owner: HWND, cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: Option<&str>) -> Option<Action> {

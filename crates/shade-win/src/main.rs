@@ -20,6 +20,7 @@ fn main() {
     match args.first().map(String::as_str) {
         Some(host::GUARD) => return host::guard(args.get(1).and_then(|p| p.parse().ok())),
         Some(session::RUN) => return session::run(),
+        Some(shade_core::assist::RELAY) => return shade_win::assist::relay(),
         Some("--rendre") => return dock::taskbar::give_back(),
         _ => {}
     }

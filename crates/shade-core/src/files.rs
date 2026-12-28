@@ -250,12 +250,31 @@ pub fn valid_name(n: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+// [FIC-18]
+pub fn place_name(p: &str) -> String {
+    let t = p.trim_end_matches(['\\', '/']);
+    let mut v = t.rsplit(['\\', '/']).filter(|s| !s.is_empty());
+    match (v.next(), v.next(), t.starts_with("\\\\")) {
+        (Some(share), Some(host), true) => format!("{share} ({host})"),
+        (Some(n), _, _) => n.into(),
+        _ => p.into(),
+    }
+}
+
+// [FIC-19]
+pub fn shift(v: &mut [String], p: &str, up: bool) -> bool {
+    let Some(i) = v.iter().position(|x| x == p) else { return false };
+    let j = if up { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < v.len()) };
+    j.inspect(|j| v.swap(i, *j)).is_some()
+}
+
 // [FIC-14]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FilesConfig {
     pub caches: bool,
     pub apercu: bool,
+    pub actions: bool,
     pub hauteur_ligne: f32,
     pub texte: f32,
     pub tri: Sort,
@@ -273,6 +292,7 @@ impl Default for FilesConfig {
         Self {
             caches: false,
             apercu: true,
+            actions: true,
             hauteur_ligne: 32.0,
             texte: 14.0,
             tri: Sort::Nom,
@@ -364,5 +384,14 @@ mod tests {
         for n in ["rapport.pdf", ".gitignore", "COM10", "été 2026", "lpt"] {
             assert!(valid_name(n).is_ok(), "{n}");
         }
+    }
+
+    #[test]
+    fn favoris() {
+        assert_eq!([r"\\nas\films", r"\\nas\films\", r"D:\Projets\shade", r"Z:\"].map(place_name), ["films (nas)", "films (nas)", "shade", "Z:"]);
+        let mut v: Vec<String> = ["a", "b", "c"].map(String::from).into();
+        assert!(shift(&mut v, "c", true) && v == ["a", "c", "b"]);
+        assert!(!shift(&mut v, "a", true) && !shift(&mut v, "b", false) && !shift(&mut v, "x", true));
+        assert!(shift(&mut v, "a", false) && v == ["c", "a", "b"]);
     }
 }

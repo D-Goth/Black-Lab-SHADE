@@ -75,7 +75,7 @@ fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
                 out[i] = (right, gap);
             }
             _ => {
-                let (x, y) = down.unwrap_or((area.w - it.w - gap, 2.0 * gap + it.h));
+                let (x, y) = down.map(|(x, y): (f32, f32)| (x.min(area.w - it.w - gap), y)).unwrap_or((area.w - it.w - gap, 2.0 * gap + it.h));
                 let (x, y) = if y + it.h > area.h { (x - it.w - gap, 2.0 * gap + it.h) } else { (x, y) };
                 out[i] = (x.max(left), y);
                 down = Some((x, y + it.h + gap));

@@ -6,18 +6,19 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use shade_core::archive::{self, ArchiveError, Kind, kind};
-use shade_core::files::{Entry, Family, count, extension, family, fold, weight};
+use shade_core::files::{Entry, Family, count, extension, family, fold, place_name, weight};
 use shade_core::glass::Backdrop;
 use shade_win::{screen, sys};
 use tiny_skia::Pixmap;
-use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, FILETIME, HWND, LPARAM, SYSTEMTIME, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HWND, LPARAM, SYSTEMTIME, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::WaitForSingleObject;
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 use windows::Win32::System::WindowsProgramming::{DRIVE_CDROM, DRIVE_REMOTE, DRIVE_REMOVABLE};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
-use windows::core::{HSTRING, Result};
+use windows::core::{HSTRING, PWSTR, Result};
 
 use super::thumbs::online_only;
 
@@ -270,15 +271,40 @@ pub fn watch(post: Post) -> Sender<PathBuf> {
 // [EXP-11]
 pub fn volumes(post: Post) {
     thread::spawn(move || {
+        let mut old: Vec<Volume> = Vec::new();
         loop {
             let mask = unsafe { GetLogicalDrives() };
-            let v = (0..26u8).filter(|i| mask & (1 << i) != 0).map(|i| volume(&format!("{}:\\", (b'A' + i) as char))).collect();
-            if !post.send(News::Volumes(v)) {
+            let mut v: Vec<Volume> = Vec::new();
+            for r in (0..26u8).filter(|i| mask & (1 << i) != 0).map(|i| format!("{}:\\", (b'A' + i) as char)) {
+                if unsafe { GetDriveTypeW(&HSTRING::from(&r)) } != DRIVE_REMOTE {
+                    v.push(volume(&r));
+                } else {
+                    let known = old.iter().find(|o| o.root == r).cloned();
+                    v.push(known.unwrap_or_else(|| Volume { label: share(&r), kind: DRIVE_REMOTE, root: r, ..Default::default() }));
+                }
+            }
+            if !post.send(News::Volumes(v.clone())) {
                 return;
             }
+            let far: Vec<usize> = (0..v.len()).filter(|i| v[*i].kind == DRIVE_REMOTE).collect();
+            for i in far {
+                v[i] = Volume { label: share(&v[i].root), ..volume(&v[i].root) };
+                if !post.send(News::Volumes(v.clone())) {
+                    return;
+                }
+            }
+            old = v;
             thread::sleep(Duration::from_secs(4));
         }
     });
+}
+
+// [EXP-17]
+fn share(root: &str) -> String {
+    let mut b = [0u16; 512];
+    let mut n = b.len() as u32;
+    let r = unsafe { WNetGetConnectionW(&HSTRING::from(root.trim_end_matches('\\')), Some(PWSTR(b.as_mut_ptr())), &mut n) };
+    if r == ERROR_SUCCESS { place_name(&sys::wide(&b)) } else { String::new() }
 }
 
 fn volume(root: &str) -> Volume {

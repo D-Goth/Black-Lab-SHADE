@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
 
+use shade_core::assist::{ago, span};
 use shade_core::config::{Config, Glass, Kind};
 use shade_core::dock::{self, App, Click, DockConfig, Item, Pin, WinTap};
 use shade_core::glass::{Backdrop, text_is_dark};
@@ -18,7 +19,7 @@ use shade_win::audio::{Source, Volume};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor, Wallpaper};
-use shade_win::{bus, image, prompt, shell, sys};
+use shade_win::{assist, bus, image, prompt, shell, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmFlush, DwmGetWindowAttribute};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -85,6 +86,7 @@ pub enum Act {
     Pin(usize),
     Unpin(usize),
     EditAi,
+    Follow,
     Module(Kind),
     Modules,
     Replace,
@@ -154,6 +156,7 @@ pub struct Dock {
     tasks: Tasks,
     status_rx: Receiver<Status>,
     apps_rx: Option<Receiver<Vec<App>>>,
+    pub watch: assist::Watch,
     ticks: u32,
     tries: HashMap<String, (RECT, u32)>,
     closed: Instant,
@@ -373,6 +376,7 @@ impl Dock {
             status_rx: status::start(bar.hwnd),
             bar,
             apps_rx: None,
+            watch: Default::default(),
             ticks: 0,
             tries: HashMap::new(),
             closed: Instant::now(),
@@ -532,7 +536,7 @@ impl Dock {
                 bus::tell(bus::LOOK);
             }
             self.keep();
-            if super::bar::clock().0 != self.shown_time {
+            if self.watch.poll() | (super::bar::clock().0 != self.shown_time) {
                 self.paint_bar();
             }
         }
@@ -789,7 +793,28 @@ impl Dock {
     // [DAP-25]
     fn ai(&self) -> Vec<Row<Act>> {
         let mut v: Vec<Row<Act>> = self.cfg.ia.iter().map(|p| Row::new(&p.nom, Act::Launch(p.cible.clone())).icon(icons::SPARK)).collect();
-        v.extend([Row::Line, Row::new("Modifier la liste…", Act::EditAi).icon(icons::PENCIL)]);
+        let (t, u) = (assist::now(), &self.watch.usage);
+        let mut top: Vec<Row<Act>> = Vec::new();
+        if self.watch.on {
+            top.extend(u.phrase(t).map(|p| Row::new(&p, Act::Follow).when(false)));
+            for (n, g) in [("5 heures", u.cinq_heures), ("7 jours", u.sept_jours)] {
+                let s = match g.and_then(|g| Some((g.live(t)?, g.fin - t))) {
+                    Some((p, left)) => format!("{n} : {p:.0} %\tencore {}", span(left)),
+                    None => format!("{n} : pas de relevé"),
+                };
+                top.push(Row::new(&s, Act::Follow).when(false));
+            }
+            if u.releve > 0 {
+                top.push(Row::new(&format!("Relevé {}", ago(u.releve, t)), Act::Follow).when(false));
+            }
+            top.push(Row::Line);
+        }
+        v.splice(0..0, top);
+        v.extend([
+            Row::Line,
+            Row::new("Suivre l’usage de Claude Code", Act::Follow).check(self.watch.on),
+            Row::new("Modifier la liste…", Act::EditAi).icon(icons::PENCIL),
+        ]);
         v
     }
 
@@ -1030,6 +1055,7 @@ fn perform(a: Act) {
                 });
             }
         }
+        Act::Follow => assist::toggle(),
         Act::Modules => host::enable(host::Part::Modules, !host::running(host::Part::Modules)),
         Act::Module(k) => {
             let on = host::running(host::Part::Modules);

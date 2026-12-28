@@ -19,6 +19,7 @@ pub enum Action {
     City,
     Rss,
     Stocks,
+    Follow,
     PublicIp,
     OpenConfig,
     Reset,
@@ -70,6 +71,7 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
             Row::new("Ville de la météo…", City).check(!cfg.meteo.ville.is_empty()),
             Row::new("Flux RSS…", Rss).check(!cfg.rss.flux.is_empty()),
             Row::new("Valeurs de bourse…", Stocks).check(!cfg.bourse.valeurs.is_empty()),
+            Row::new("Suivre l’usage de Claude Code", Action::Follow).check(shade_win::assist::linked()),
             Row::new("Afficher l’adresse IP externe", PublicIp).check(cfg.ip_externe),
         ],
     ));

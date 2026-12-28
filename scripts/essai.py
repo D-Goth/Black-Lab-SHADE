@@ -26,7 +26,8 @@ for i in range(30):
     im.save(os.path.join(photos, f"Photo de vacances {i + 1}.jpg"))
 for i in range(20000):
     open(os.path.join(big, f"fichier_{i}.txt"), "w").close()
-env = os.environ | {"SHADE_REGLAGES": os.path.join(home, "reglages.json")}
+claude = os.path.join(out, "claude")
+env = os.environ | {"SHADE_REGLAGES": os.path.join(home, "reglages.json"), "CLAUDE_CONFIG_DIR": claude}
 faults = []
 
 
@@ -212,6 +213,21 @@ click(x + 420, y + 260, True)
 click(x + 260, y + 540)
 check("un clic ailleurs ferme le menu", not find("ShadeMenu"))
 
+click(x + 25, y + 107)
+press(ord("D"))
+press(0x0D)
+for c in "BARRE":
+    press(ord(c))
+press(0x0D)
+check("barre d’actions : nouveau dossier", until(lambda: os.path.isdir(os.path.join(folder, "barre")), 6))
+time.sleep(1.2)
+press(0x5D)
+for c in "AAA"[:1]:
+    press(ord(c))
+press(0x0D)
+check("ajouter aux favoris", until(lambda: any(v.endswith("barre") for v in read("fichiers.json").get("favoris", [])), 4), read("fichiers.json").get("favoris"))
+time.sleep(0.5)
+shot("2c-favoris")
 press(0x11, 0x10, ord("N"))
 for c in "ESSAI":
     press(ord(c))
@@ -375,6 +391,7 @@ time.sleep(0.5)
 shot("8b-autres-icones")
 h = find("ShadeDock", "Icônes SHADE")
 check("autres icônes", bool(h))
+
 if h:
     x0, y0, x1, y1 = rect(h)
     for n in range(8):
@@ -385,6 +402,49 @@ if h:
 got = [open(os.path.join(out, f"icone-{i}.txt")).read() if os.path.exists(os.path.join(out, f"icone-{i}.txt")) else "" for i in range(2)]
 check("les applications reçoivent les clics", all("7b" in g for g in got), got)
 [i.kill() for i in icons]
+
+os.makedirs(claude, exist_ok=True)
+sett = os.path.join(claude, "settings.json")
+own = {"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "moi"}]}]}}
+with open(sett, "w") as f2:
+    json.dump(own, f2)
+
+
+def follow():
+    user.SetCursorPos(l + 30, t - 200)
+    time.sleep(0.5)
+    click(r - 269, b - 25)
+    time.sleep(0.4)
+    press(ord("S"))
+    press(0x0D)
+
+
+def relay(d):
+    line = json.load(open(sett))["statusLine"]["command"]
+    bash = os.path.join(os.environ["ProgramFiles"], "Git", "bin", "bash.exe")
+    return subprocess.run([bash, "-c", line], env=env, input=json.dumps(d).encode(), capture_output=True, timeout=20).stdout.decode()
+
+
+follow()
+until(lambda: "statusLine" in open(sett).read(), 5)
+linked = json.load(open(sett))
+check("suivi de Claude Code", "statusLine" in linked and len(linked["hooks"]["Stop"]) == 2 and linked["model"] == "opus", linked.get("statusLine"))
+if "statusLine" in linked:
+    now = int(time.time())
+    said = relay({"session_id": "a", "rate_limits": {"five_hour": {"used_percentage": 38.4, "resets_at": now + 7800}, "seven_day": {"used_percentage": 81, "resets_at": now + 266000}}})
+    check("ligne d’état", "38 %" in said and "81 %" in said, said)
+    h2 = linked["hooks"]["PermissionRequest"][-1]["hooks"][0]
+    t0 = time.time()
+    r2 = subprocess.run([h2["command"], *h2["args"]], env=env, input=json.dumps({"session_id": "a", "hook_event_name": "PermissionRequest", "cwd": "C:\\dev\\projet"}).encode(), capture_output=True)
+    check("événement sans réponse", r2.returncode == 0 and not r2.stdout, f"{(time.time() - t0) * 1000:.0f} ms")
+    time.sleep(2)
+    user.SetCursorPos(r - 269, b - 25)
+    time.sleep(1)
+    shot("8c-usage")
+    click(r - 269, b - 25)
+    time.sleep(0.5)
+    shot("8d-usage-menu")
+    press(0x1B)
 c = read("reglages.json")
 c["verre"] = c.get("verre", {}) | {"accent": "#17b8a6", "teinte": "#12332c"}
 write("reglages.json", c)
@@ -411,6 +471,16 @@ def corner(arrondi, accent):
 
 cut = [corner(0, "#3fa9ff"), corner(20, "#2fd08a"), corner(48, "#ff8a1f")]
 check("les fenêtres suivent l’arrondi", cut[0] <= 1 < cut[1] < cut[2], cut)
+if "statusLine" in linked:
+    for w in [w for w in (find("ShadeFichiers"), find("ShadeFichiers")) if w]:
+        user.ShowWindow(w, 6)
+    c = read("reglages.json")
+    c["modules"] = [{"module": m2, "visible": m2 in ("usage", "clock")} for m2 in ("usage", "clock", "system", "disk", "media", "weather", "network", "ip", "mic", "volume")]
+    write("reglages.json", c)
+    time.sleep(8)
+    shot("9-module-usage")
+    follow()
+    check("suivi retiré sans trace", until(lambda: json.load(open(sett)) == own, 5), open(sett).read()[:300])
 c = read("reglages.json")
 c["verre"] |= {"arrondi": 20, "accent": "#17b8a6", "teinte": "#12332c", "durete": 62}
 write("reglages.json", c)

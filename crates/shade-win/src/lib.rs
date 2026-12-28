@@ -1,5 +1,6 @@
 #![cfg(windows)]
 
+pub mod assist;
 pub mod audio;
 pub mod bus;
 pub mod image;

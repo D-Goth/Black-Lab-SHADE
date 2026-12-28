@@ -24,7 +24,7 @@ use shade_win::audio::{Meter, Source, Volume};
 use shade_win::screen::{self, Monitor, Wallpaper};
 use shade_win::surface::Surface;
 use shade_win::tempo::{self, Tempo};
-use shade_win::{bus, look, prompt, sys};
+use shade_win::{assist, bus, look, prompt, sys};
 
 use super::menu::{self, Action};
 use super::{Life, sensors, services};
@@ -55,6 +55,7 @@ struct Drag {
 // [APP-04]
 struct App {
     root: HWND,
+    watch: assist::Watch,
     path: PathBuf,
     stamp: Option<SystemTime>,
     cfg: Config,
@@ -168,6 +169,7 @@ impl App {
         services::start(snap.clone(), shared.clone(), life);
         Ok(Self {
             root,
+            watch: Default::default(),
             stamp: stamp(&path),
             path,
             font: font_of(&cfg.police),
@@ -370,6 +372,10 @@ impl App {
         let count = self.snap.lock().map(|mut s| {
             s.now = now;
             s.news_at = (secs / 8) as usize;
+            s.clock = assist::now();
+            if self.watch.poll() {
+                s.usage = if self.watch.on { Remote::Ready(self.watch.usage.clone()) } else { Remote::Unset };
+            }
             if let Some((v, m)) = out {
                 (s.volume, s.muted) = (v, m);
             }
@@ -563,6 +569,7 @@ impl App {
                 });
                 link.iter().for_each(|l| sys::open(l));
             }
+            Kind::Usage => sys::open(assist::HOME),
             _ => {}
         }
         self.second = 99;
@@ -681,6 +688,10 @@ fn open_menu(h: HWND) {
     match a {
         Action::Quit => host::enable(host::Part::Modules, false),
         Action::Look(l) => look::apply(l),
+        Action::Follow => {
+            assist::toggle();
+            edit(&|c| reveal(c, Kind::Usage));
+        }
         Action::OpenConfig => {
             if let Some(p) = with(|a| a.path.display().to_string()) {
                 sys::open(&p);

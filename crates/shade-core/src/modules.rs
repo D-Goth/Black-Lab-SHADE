@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use tiny_skia::{ColorU8, Pixmap};
 
+use crate::assist::{Gauge, State, Usage, ago, span};
 use crate::config::{Kind, Style};
 use crate::feeds::{Forecast, Headline, Quote, Sky};
 use crate::glass::Shape;
@@ -80,6 +81,8 @@ pub struct Snapshot {
     pub news: Remote<Vec<Headline>>,
     pub news_at: usize,
     pub quotes: Remote<Vec<Quote>>,
+    pub usage: Remote<Usage>,
+    pub clock: u64,
     pub media: Levels,
     pub mic: Levels,
 }
@@ -120,6 +123,7 @@ pub fn discs(k: Kind, drives: usize) -> usize {
     match k {
         Kind::Clock | Kind::System => 3,
         Kind::Disk => drives.clamp(1, 6),
+        Kind::Usage => 2,
         _ => 1,
     }
 }
@@ -133,7 +137,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
                 Kind::Disk => 360.0,
                 Kind::System => 440.0,
                 Kind::Rss => 440.0,
-                Kind::Ip | Kind::Stocks => 230.0,
+                Kind::Ip | Kind::Stocks | Kind::Usage => 230.0,
                 _ => 200.0,
             },
             TILE_H,
@@ -518,8 +522,47 @@ impl Pen<'_, '_> {
                     s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
                 }
             }
+            Kind::Usage => {
+                self.title(m, 30.0, "Usage IA");
+                match &d.usage {
+                    Remote::Ready(u) => {
+                        for (i, (n, g)) in [("5 heures", u.cinq_heures), ("7 jours", u.sept_jours)].into_iter().enumerate() {
+                            let y = 76.0 + i as f32 * 58.0;
+                            let (t, v, col) = self.gauge(g);
+                            self.c.text(18.0, y, 14.0, n, Align::Left, false, soft);
+                            self.c.text(212.0, y, 24.0, &t, Align::Right, true, col);
+                            self.c.rrect(18.0, y + 9.0, 194.0, 6.0, 3.0, fg.alpha(0.12));
+                            if v > 0.0 {
+                                self.c.rrect(18.0, y + 9.0, (194.0 * v).max(6.0), 6.0, 3.0, col);
+                            }
+                            self.c.text(18.0, y + 30.0, 12.0, &rest(g, d.clock), Align::Left, false, soft);
+                        }
+                        let trend: Vec<f32> = u.courbe.iter().map(|p| p.1).collect();
+                        self.spark(18.0, 180.0, 194.0, 24.0, &trend, 1.8, ac, 0.0);
+                        let (t, col) = match u.state(d.clock) {
+                            Some((State::Attend, _)) => ("Attend votre réponse", Color::AMBER),
+                            Some((State::Travaille, _)) => ("Travaille", ac),
+                            Some((State::Erreur, _)) => ("Arrêt sur erreur", Color::RED),
+                            Some(_) => ("Terminé", Color::GREEN),
+                            None => ("Au repos", fg.alpha(0.4)),
+                        };
+                        self.c.disc(22.0, 221.0, 4.0, col);
+                        self.c.text(33.0, 226.0, 14.0, t, Align::Left, false, fg);
+                        self.c.text(
+                            18.0,
+                            246.0,
+                            11.0,
+                            &if u.releve == 0 { "Lancez Claude Code".into() } else { format!("Relevé {}", ago(u.releve, d.clock)) },
+                            Align::Left,
+                            false,
+                            soft,
+                        );
+                    }
+                    s => self.state(m, 130.0, if matches!(s, Remote::Loading) { "" } else { "Clic droit, Services" }, &s.kind()),
+                }
+            }
         }
-        if !matches!(k, Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media) {
+        if !matches!(k, Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media | Kind::Usage) {
             self.logo(w - 20.0, 240.0);
         }
     }
@@ -697,9 +740,30 @@ impl Pen<'_, '_> {
                         self.state(80.0, 78.0, "Clic droit, Services", &s.kind());
                     }
                 },
+                Kind::Usage => {
+                    self.title(80.0, 42.0, ["5 heures", "7 jours"][i]);
+                    match &d.usage {
+                        Remote::Ready(u) => {
+                            let g = [u.cinq_heures, u.sept_jours][i];
+                            let (t, v, col) = self.gauge(g);
+                            self.ring(80.0, 80.0, 75.0, v, 5.0, col);
+                            self.mid(80.0, 100.0, 42.0, &t, true, fg);
+                            self.mid(80.0, 122.0, 12.0, &rest(g, d.clock).replace("Remise à zéro dans ", ""), false, soft);
+                        }
+                        s => self.state(80.0, 82.0, "Clic droit, Services", &s.kind()),
+                    }
+                }
             }
         }
         self.c.t = keep;
+    }
+
+    // [MOD-31]
+    fn gauge(&self, g: Option<Gauge>) -> (String, f32, Color) {
+        match g.and_then(|g| g.live(self.d.clock)) {
+            Some(p) => (pct(p), p / 100.0, level(p, self.l.accent)),
+            None => ("—".into(), 0.0, self.l.fg.alpha(0.5)),
+        }
     }
 }
 
@@ -712,6 +776,22 @@ impl<T> Remote<T> {
             Remote::Failed => Remote::Failed,
             Remote::Ready(_) => Remote::Failed,
         }
+    }
+}
+
+// [MOD-32]
+pub fn level(p: f32, accent: Color) -> Color {
+    match p {
+        90.0.. => Color::RED,
+        75.0.. => Color::AMBER,
+        _ => accent,
+    }
+}
+
+fn rest(g: Option<Gauge>, now: u64) -> String {
+    match g.filter(|g| g.fin > now) {
+        Some(g) => format!("Remise à zéro dans {}", span(g.fin - now)),
+        None => "Pas de relevé".into(),
     }
 }
 

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod archive;
+pub mod assist;
 pub mod config;
 pub mod desk;
 pub mod dock;

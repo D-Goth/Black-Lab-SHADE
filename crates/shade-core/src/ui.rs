@@ -194,7 +194,24 @@ impl Frame {
         }
     }
 
-    // [UIX-09]
+    // [UIX-19]
+    pub fn ring(&mut self, x: f32, y: f32, r: f32, line: f32, part: f32, c: Color) {
+        let [cx, cy, cr, cb] = self.clip;
+        let far = r + line;
+        for py in ((y - far) as i32).max(cy)..((y + far) as i32 + 1).min(cb) {
+            for px in ((x - far) as i32).max(cx)..((x + far) as i32 + 1).min(cr) {
+                let (dx, dy) = (px as f32 + 0.5 - x, py as f32 + 0.5 - y);
+                let edge = (line / 2.0 + 0.5 - (dx.hypot(dy) - r).abs()).clamp(0.0, 1.0);
+                let turn = (dx.atan2(-dy) / std::f32::consts::TAU).rem_euclid(1.0);
+                let tail = if part >= 1.0 { 1.0 } else { ((part - turn) * std::f32::consts::TAU * r + 0.5).clamp(0.0, 1.0) };
+                let a = edge * tail * c.a.clamp(0.0, 1.0);
+                if a > 0.0 {
+                    Self::mix(&mut self.px[(py * self.w + px) as usize], c, (a * 255.0) as u32);
+                }
+            }
+        }
+    }
+
     // [UIX-18]
     pub fn outline(&mut self, r: f32, line: f32, c: Color) {
         let (w, h) = (self.w, self.h);
@@ -218,6 +235,7 @@ impl Frame {
         }
     }
 
+    // [UIX-09]
     pub fn round(&mut self, brush: &mut Brush, b: Box2, r: f32, c: Color) {
         let (x, y) = (b.x.round(), b.y.round());
         let (w, h) = ((b.x + b.w).round() - x, (b.y + b.h).round() - y);
@@ -466,6 +484,16 @@ mod tests {
         f.fill(Box2::new(0.0, 0.0, 50.0, 30.0), Color::WHITE);
         assert_eq!(f.px[10 * 50 + 10], 0xFFFF_FFFF);
         assert_ne!(f.px[20 * 50 + 20], 0xFFFF_FFFF);
+    }
+
+    #[test]
+    fn anneau_partiel() {
+        let mut f = Frame::new(40, 40);
+        f.ring(20.0, 20.0, 15.0, 2.0, 0.25, Color::WHITE);
+        let lit = |x: usize, y: usize| f.px[y * 40 + x] & 255 > 100;
+        assert!(lit(31, 9) && !lit(9, 9) && !lit(31, 31) && !lit(20, 20));
+        f.ring(0.0, 0.0, 15.0, 2.0, 1.0, Color::WHITE);
+        f.ring(50.0, 50.0, 15.0, 2.0, 1.0, Color::WHITE);
     }
 
     #[test]

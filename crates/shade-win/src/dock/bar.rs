@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender};
 
+use shade_core::assist::{Gauge, State};
 use shade_core::dock::{Item, slot};
 use shade_core::icons;
+use shade_core::modules::level;
 use shade_core::paint::{Align, Color};
 use shade_core::tray::Icon;
 use shade_core::ui::Box2;
@@ -13,6 +15,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
 use super::app::{Dock, HERE};
 use super::apps::{Order, Picture};
 use super::status::Net;
+use shade_win::assist;
 use shade_win::panel::Skin;
 
 pub fn down(k: i32) -> bool {
@@ -226,6 +229,25 @@ impl Dock {
                         f.image(p, at + (tool - p.width() as f32) / 2.0, (h - p.height() as f32) / 2.0);
                     }
                 }
+                Spot::Ai if self.watch.on => {
+                    let t = assist::now();
+                    let (cx, cy) = (at + tool / 2.0, h / 2.0);
+                    f.ring(cx, cy, 13.0 * k, 2.0 * k, 1.0, ink.alpha(0.16));
+                    if let Some(p) = self.watch.usage.cinq_heures.and_then(|g| g.live(t)) {
+                        f.ring(cx, cy, 13.0 * k, 2.0 * k, p / 100.0, level(p, accent));
+                    }
+                    f.icon(b, d, cx - 7.0 * k, cy - 7.0 * k, 14.0 * k, ink.alpha(0.88), false);
+                    let dot = match self.watch.usage.state(t) {
+                        Some((State::Attend, _)) => Some(Color::AMBER),
+                        Some((State::Travaille, _)) => Some(accent),
+                        Some((State::Erreur, _)) => Some(Color::RED),
+                        Some((State::Fini, _)) => Some(Color::GREEN),
+                        _ => None,
+                    };
+                    if let Some(c) = dot {
+                        f.round(b, Box2::new(cx + 5.0 * k, cy - 14.0 * k, 9.0 * k, 9.0 * k), 4.5 * k, c);
+                    }
+                }
                 _ => f.icon(b, d, at + 8.0 * k, (h - 18.0 * k) / 2.0, 18.0 * k, ink.alpha(0.88), false),
             }
             self.hits.push((z, s));
@@ -256,7 +278,13 @@ impl Dock {
                     v => format!("{} : {} fenêtres", self.name_of(it), v.len()),
                 }
             }
-            Spot::Ai => "Assistants IA".into(),
+            Spot::Ai => {
+                let t = assist::now();
+                let u = &self.watch.usage;
+                let part = |n: &str, g: Option<Gauge>| g.and_then(|g| g.live(t)).map(|p| format!("{n} : {p:.0} %"));
+                let v: Vec<String> = [u.phrase(t), part("5 h", u.cinq_heures), part("7 jours", u.sept_jours)].into_iter().flatten().collect();
+                if v.is_empty() { "Assistants IA".into() } else { v.join("  ·  ") }
+            }
             Spot::Drawer => "Tiroir à modules".into(),
             Spot::Tray => "Autres icônes".into(),
             Spot::Notice(i) => self.zone.get(i).map(|z| z.tip.clone()).filter(|t| !t.is_empty())?,

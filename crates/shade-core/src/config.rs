@@ -38,10 +38,11 @@ pub enum Kind {
     Stocks,
     Mic,
     Volume,
+    Usage,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 12] = [
+    pub const ALL: [Kind; 13] = [
         Kind::Clock,
         Kind::Disk,
         Kind::System,
@@ -54,6 +55,7 @@ impl Kind {
         Kind::Stocks,
         Kind::Mic,
         Kind::Volume,
+        Kind::Usage,
     ];
 
     pub fn label(self) -> &'static str {
@@ -70,6 +72,7 @@ impl Kind {
             Kind::Stocks => "Bourse",
             Kind::Mic => "Micro",
             Kind::Volume => "Volume",
+            Kind::Usage => "Usage IA",
         }
     }
 
@@ -203,7 +206,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        let hidden = [Kind::Date, Kind::Rss, Kind::Stocks];
+        let hidden = [Kind::Date, Kind::Rss, Kind::Stocks, Kind::Usage];
         Self {
             style: Style::Monolith,
             police: "doto".into(),

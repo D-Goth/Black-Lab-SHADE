@@ -48,6 +48,8 @@ ARC = "Archives (shade-core)"
 TRV = "Travaux sur les archives"
 TMP = "Cadence"
 OUT = "Outils du menu contextuel"
+IAA = "Usage des assistants (shade-core)"
+RIA = "Relevé de Claude Code"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -2198,3 +2200,139 @@ definition = "Appliqué à un écran ou à tous. Si le service de Windows ne ré
 [codes.OUT-06]
 titre = "Raccourci"
 definition = "Fichier .lnk avec un nom libre : aucun raccourci existant n’est écrasé."
+
+[codes.IAA-01]
+titre = "Jauge"
+definition = "Pourcentage consommé et heure de remise à zéro."
+
+[codes.IAA-02]
+titre = "État d’une session"
+definition = "Libre, terminé, travaille, erreur ou attend une réponse. L’ordre donne la priorité d’affichage."
+
+[codes.IAA-03]
+titre = "Relevé"
+definition = "Jauges, courbe du jour et sessions en cours. Ni question, ni réponse, ni identifiant de compte n’y figure."
+
+[codes.IAA-04]
+titre = "Lecture d’un message"
+definition = "Claude Code envoie deux sortes de messages : la ligne d’état (jauges) et les événements (statut)."
+
+[codes.IAA-05]
+titre = "Événement"
+definition = "Met à jour l’état de la session. Seul le nom du dossier de travail est gardé."
+
+[codes.IAA-06]
+titre = "État affiché"
+definition = "Le plus important des sessions récentes. Un travail terminé ou en erreur disparaît après dix minutes."
+
+[codes.IAA-07]
+titre = "Fusion des jauges"
+definition = "Une session en retard ne fait pas reculer la jauge, sauf si le relevé a plus de dix minutes."
+
+[codes.IAA-08]
+titre = "Durées"
+definition = "Texte court : minutes, heures ou jours."
+
+[codes.IAA-09]
+titre = "Liaison présente"
+definition = "Reconnaît les lignes ajoutées par SHADE dans les réglages de Claude Code."
+
+[codes.IAA-10]
+titre = "Retrait"
+definition = "Enlève seulement les lignes de SHADE."
+
+[codes.IAA-11]
+titre = "Ajout"
+definition = "Ajoute les événements et la ligne d’état. Une ligne d’état personnelle est conservée."
+
+[codes.RIA-01]
+titre = "Fichier du relevé"
+definition = "Rangé à côté des réglages de SHADE, sur ce PC uniquement."
+
+[codes.RIA-02]
+titre = "Relais"
+definition = "Lancé par Claude Code (`--releve-ia`) : lit le message, met à jour le relevé et s’arrête. Aucun accès à Internet."
+
+[codes.RIA-03]
+titre = "Réglages de Claude Code"
+definition = "Lecture du fichier de réglages de l’utilisateur. Un fichier illisible n’est jamais modifié."
+
+[codes.RIA-04]
+titre = "Commande"
+definition = "Chemin court si le dossier contient des espaces, pour fonctionner avec Git Bash comme avec PowerShell."
+
+[codes.RIA-05]
+titre = "Suivre"
+definition = "Ajoute ou retire la liaison, sur demande seulement. L’original est copié dans `settings.json.avant-shade`."
+
+[codes.RIA-06]
+titre = "Réparation"
+definition = "Si SHADE a changé de dossier, la liaison existante est mise à jour au démarrage."
+
+[codes.RIA-07]
+titre = "Case du menu"
+definition = "Active ou coupe le suivi. Couper efface aussi le relevé."
+
+[codes.RIA-08]
+titre = "Surveillance"
+definition = "Relit le relevé seulement quand un des deux fichiers change."
+
+[codes.MOD-31]
+titre = "Jauge d’usage"
+definition = "Pourcentage, ou un tiret si aucun relevé n’est valable."
+
+[codes.MOD-32]
+titre = "Couleur selon le niveau"
+definition = "Accent, orange dès 75 %, rouge dès 90 %."
+
+[codes.UIX-19]
+titre = "Anneau"
+definition = "Arc de cercle lissé qui part du haut."
+
+[codes.VUE-19]
+titre = "Actions"
+definition = "Boutons de la barre d’actions de l’explorateur."
+
+[codes.VUE-20]
+titre = "Volet de gauche"
+definition = "Dossiers personnels, favoris, disques et réseau, chacun sous son titre. Le volet défile s’il est trop haut."
+
+[codes.VUE-21]
+titre = "Barre d’actions"
+definition = "Texte et icônes si la fenêtre est assez large, icônes seules sinon. Une action impossible est grisée."
+
+[codes.EXP-17]
+titre = "Partage d’un lecteur réseau"
+definition = "Nom du dossier partagé et du serveur. Un serveur lent ne bloque pas l’affichage des autres disques."
+
+[codes.FIC-18]
+titre = "Nom d’un favori"
+definition = "« partage (serveur) » pour un dossier réseau, nom du dossier sinon."
+
+[codes.FIC-19]
+titre = "Ordre des favoris"
+definition = "Échange un favori avec son voisin."
+
+[codes.FEN-44]
+titre = "Souris sur le volet"
+definition = "Vrai si la souris est au-dessus du volet de gauche."
+
+[codes.FEN-45]
+titre = "Ajout de favoris"
+definition = "Dossiers déposés sur le volet, ou adresse saisie. Les fichiers sont ignorés."
+
+[codes.FEN-46]
+titre = "Action de la barre"
+definition = "Même effet que le raccourci clavier correspondant."
+
+[codes.FEN-47]
+titre = "Menu du volet"
+definition = "Clic droit sur un favori, un dossier ou un lecteur."
+
+[codes.FEN-48]
+titre = "Saisie d’un favori"
+definition = "Dossier de ce PC ou adresse réseau. La connexion d’un lecteur utilise la fenêtre de Windows."
+
+[codes.FEN-49]
+titre = "Favoris partagés"
+definition = "Relus avant chaque changement et envoyés aux autres fenêtres."

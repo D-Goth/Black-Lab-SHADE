@@ -17,6 +17,8 @@ impl Color {
     pub const WHITE: Color = Color { r: 255, g: 255, b: 255, a: 1.0 };
     pub const INK: Color = Color { r: 20, g: 20, b: 22, a: 1.0 };
     pub const GREEN: Color = Color { r: 70, g: 209, b: 138, a: 1.0 };
+    pub const AMBER: Color = Color { r: 255, g: 159, b: 46, a: 1.0 };
+    pub const RED: Color = Color { r: 255, g: 69, b: 69, a: 1.0 };
 
     pub fn hex(s: &str) -> Option<Self> {
         let h = s.strip_prefix('#')?;

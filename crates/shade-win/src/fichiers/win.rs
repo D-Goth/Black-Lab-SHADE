@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use shade_core::archive::{ArchiveError, Meter, stem};
 use shade_core::config::Glass;
-use shade_core::files::{Entry, FilesConfig, Sort, extension, fold, valid_name};
+use shade_core::files::{Entry, FilesConfig, Sort, extension, fold, shift, valid_name};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::paint::{Color, Font};
@@ -17,10 +17,11 @@ use shade_core::views::{Step, View};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::Monitor;
-use shade_win::{bus, sys};
+use shade_win::{bus, prompt, sys};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::NetworkManagement::WNet::{RESOURCETYPE_DISK, WNetConnectionDialog, WNetDisconnectDialog};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -35,7 +36,7 @@ use super::outils::{self, Tool};
 use super::scan::{self, Ask, News, Post, Preview, Volume};
 use super::tab::{State, Tab};
 use super::thumbs::Thumbs;
-use super::view::Hit;
+use super::view::{Deed, Hit};
 use super::work::{self, Task};
 use crate::{host, session};
 
@@ -57,6 +58,10 @@ enum Then {
     Context(Option<usize>),
     Settings,
     Views,
+    Deed(Deed),
+    Side(PathBuf),
+    Keep,
+    Connect,
     Shell(Vec<PathBuf>),
     Quit,
     Send(WPARAM),
@@ -98,6 +103,8 @@ pub struct App {
     pub inside: bool,
     pub active: bool,
     pub maxed: bool,
+    pub side: f32,
+    pub side_room: f32,
     pub places: Vec<(String, &'static str, PathBuf)>,
     pub volumes: Vec<Volume>,
     pub cut_paths: HashSet<PathBuf>,
@@ -283,6 +290,8 @@ impl App {
             inside: false,
             active: true,
             maxed: false,
+            side: 0.0,
+            side_room: 0.0,
             places: places(),
             volumes: Vec::new(),
             cut_paths: HashSet::new(),
@@ -342,6 +351,8 @@ impl App {
 
     // [FEN-41]
     fn relook(&mut self) {
+        self.recall();
+        self.dirty();
         self.glass = look::config().verre;
         self.dark_text = text_is_dark(&self.glass, self.back.as_ref().map(|b| &*b.0));
         self.based = None;
@@ -910,6 +921,9 @@ impl App {
                 }
             }
             Hit::Views => return Then::Views,
+            Hit::Deed(d) => return Then::Deed(d),
+            Hit::Keep => return Then::Keep,
+            Hit::Connect => return Then::Connect,
             Hit::Menu => return Then::Settings,
             Hit::Min => return Then::Min,
             Hit::Max => return Then::Send(WPARAM(if self.maxed { SC_RESTORE } else { SC_MAXIMIZE } as usize)),
@@ -1276,7 +1290,9 @@ impl App {
                     to = self.tabs[self.tab].full(e);
                 }
             }
+            Some(Hit::Go(p)) if self.cfg.favoris.contains(&p.display().to_string()) && v.iter().all(|f| f.is_dir()) => return self.keep(v),
             Some(Hit::Go(p)) => to = p,
+            _ if self.beside() => return self.keep(v),
             _ => {}
         }
         let v: Vec<PathBuf> = v.into_iter().filter(|p| p.parent() != Some(&to) && *p != to).collect();
@@ -1286,6 +1302,39 @@ impl App {
         let same = v.iter().all(|p| p.components().next() == to.components().next());
         let mv = if down(VK_CONTROL) { false } else { same || down(VK_SHIFT) };
         ops::run(self.hwnd, if mv { Job::Move(v, to) } else { Job::Copy(v, to) });
+    }
+
+    // [FEN-44]
+    fn beside(&self) -> bool {
+        let l = self.list_box();
+        l.x > 0.0 && self.mouse.0 < l.x && self.mouse.1 > self.roof()
+    }
+
+    // [FEN-45]
+    fn keep(&mut self, v: Vec<PathBuf>) {
+        let v: Vec<String> = v.into_iter().filter(|p| p.to_string_lossy().starts_with("\\\\") || p.is_dir()).map(|p| p.display().to_string()).collect();
+        self.favourites(|f| {
+            for p in v {
+                if !f.contains(&p) && f.len() < 60 {
+                    f.push(p);
+                }
+            }
+        });
+    }
+
+    // [FEN-49]
+    fn favourites(&mut self, f: impl FnOnce(&mut Vec<String>)) {
+        self.recall();
+        f(&mut self.cfg.favoris);
+        self.save();
+        self.dirty();
+        bus::tell(bus::LOOK);
+    }
+
+    fn recall(&mut self) {
+        if let Some(p) = self.config.as_deref().filter(|p| p.exists()) {
+            self.cfg.favoris = FilesConfig::load(p).favoris;
+        }
     }
 
     fn closing(&mut self) {
@@ -1337,6 +1386,11 @@ enum Act {
     Default,
     Look(Look),
     Tool(Tool),
+    All,
+    Invert,
+    Deeds,
+    Connect,
+    AddFavourite,
 }
 
 fn views(a: &App) -> Vec<Row<Act>> {
@@ -1455,6 +1509,8 @@ fn under(hwnd: HWND, h: Hit) -> Place {
 fn act(hwnd: HWND, x: Act) {
     match x {
         Act::Look(l) => return look::apply(l),
+        Act::Connect => return connect(hwnd),
+        Act::AddFavourite => return add(hwnd),
         Act::Tool(t) => {
             if let Some(v) = with(|a| a.tabs[a.tab].chosen()) {
                 outils::run(hwnd, &v, t);
@@ -1495,15 +1551,14 @@ fn act(hwnd: HWND, x: Act) {
         Act::Favourite => {
             let t = &a.tabs[a.tab];
             let p = t.chosen().first().unwrap_or(&t.path).display().to_string();
-            match a.cfg.favoris.iter().position(|f| *f == p) {
-                Some(i) => {
-                    a.cfg.favoris.remove(i);
-                }
-                None if !p.is_empty() => a.cfg.favoris.push(p),
-                None => {}
+            if !p.is_empty() {
+                a.favourites(|v| match v.iter().position(|f| *f == p) {
+                    Some(i) => {
+                        v.remove(i);
+                    }
+                    None => v.push(p),
+                });
             }
-            a.save();
-            a.dirty();
         }
         Act::Properties => a.properties(),
         Act::Folder => a.create(true),
@@ -1541,7 +1596,22 @@ fn act(hwnd: HWND, x: Act) {
             a.save();
             a.after();
         }
-        Act::Look(_) | Act::Tool(_) | Act::More | Act::Default => {}
+        Act::All => {
+            a.tabs[a.tab].everything();
+            a.after();
+        }
+        Act::Invert => {
+            let t = &mut a.tabs[a.tab];
+            t.picked = t.view.iter().map(|i| &t.all[*i as usize].name).filter(|n| !t.picked.contains(*n)).cloned().collect();
+            a.after();
+        }
+        Act::Deeds => {
+            a.cfg.actions = !a.cfg.actions;
+            a.save();
+            a.clamp();
+            a.after();
+        }
+        Act::Connect | Act::AddFavourite | Act::Look(_) | Act::Tool(_) | Act::More | Act::Default => {}
     });
 }
 
@@ -1554,6 +1624,141 @@ fn shell(hwnd: HWND, v: &[PathBuf]) {
     }
 }
 
+// [FEN-46]
+fn deed(hwnd: HWND, d: Deed) {
+    let at = || under(hwnd, Hit::Deed(d));
+    match d {
+        Deed::Cut => act(hwnd, Act::Cut),
+        Deed::Copy => act(hwnd, Act::Copy),
+        Deed::Paste => act(hwnd, Act::Paste),
+        Deed::Rename => act(hwnd, Act::Rename),
+        Deed::Trash => act(hwnd, Act::Trash),
+        Deed::New => {
+            let ok = with(|a| !a.tabs[a.tab].path.as_os_str().is_empty() && a.tabs[a.tab].search.is_none()).unwrap_or(false);
+            if ok {
+                let rows =
+                    vec![Row::new("Dossier\tCtrl+Maj+N", Act::Folder).icon(icons::FOLDER_NEW), Row::new("Fichier texte", Act::File).icon(icons::FILE_NEW)];
+                ask(hwnd, Some(rows), at());
+            }
+        }
+        Deed::Sort => ask(
+            hwnd,
+            with(|a| match sorts(a) {
+                Row::Sub(_, v) => v,
+                r => vec![r],
+            }),
+            at(),
+        ),
+        Deed::View => ask(hwnd, with(|a| views(a)), at()),
+        Deed::More => ask(hwnd, with(more), at()),
+    }
+}
+
+fn more(a: &mut App) -> Vec<Row<Act>> {
+    let t = &a.tabs[a.tab];
+    let home = t.path.as_os_str().is_empty();
+    let v = if home || t.picked.len() > 200 { Vec::new() } else { t.chosen() };
+    let (some, arch) = (!home && !t.picked.is_empty(), work::archives(&v));
+    vec![
+        Row::new("Tout sélectionner\tCtrl+A", Act::All).icon(icons::CHECK),
+        Row::new("Inverser la sélection", Act::Invert),
+        Row::Line,
+        Row::new("Copier le chemin", Act::CopyPath).icon(icons::LINK).when(some),
+        Row::new("Compresser en ZIP", Act::Pack).icon(icons::ARCHIVE).when(some),
+        Row::new("Extraire ici", Act::Here).icon(icons::ARCHIVE).when(some && arch),
+        Row::new("Options des applications…", Act::More).icon(icons::MORE).when(some),
+        Row::Line,
+        Row::new("Fichiers cachés\tCtrl+H", Act::Hidden).check(a.cfg.caches),
+        Row::new("Panneau d’aperçu", Act::Preview).check(a.cfg.apercu),
+        Row::Line,
+        Row::new("Ajouter un favori…", Act::AddFavourite).icon(icons::STAR),
+        Row::new("Connecter un lecteur réseau…", Act::Connect).icon(icons::SERVER),
+        Row::new("Invite de commandes ici", Act::Console).icon(icons::RUN).when(!home),
+        Row::new("Propriétés\tAlt+Entrée", Act::Properties).icon(icons::INFO).when(!home),
+    ]
+}
+
+// [FEN-47]
+#[derive(Clone, Copy)]
+enum Side {
+    Open,
+    Tab,
+    Window,
+    Keep,
+    Up,
+    Down,
+    Drop,
+    Unplug,
+    Properties,
+}
+
+fn side(hwnd: HWND, p: PathBuf) {
+    let s = p.display().to_string();
+    let rows = with(|a| {
+        let fav = a.cfg.favoris.iter().position(|f| *f == s);
+        let far = a.volumes.iter().any(|v| v.kind == 4 && p.as_os_str() == v.root.as_str());
+        let mut v = vec![
+            Row::new("Ouvrir", Side::Open).icon(icons::EXTERNAL),
+            Row::new("Ouvrir dans un nouvel onglet", Side::Tab).icon(icons::PLUS),
+            Row::new("Ouvrir dans une nouvelle fenêtre", Side::Window).icon(icons::LOCAL),
+            Row::Line,
+        ];
+        match fav {
+            Some(i) => v.extend([
+                Row::new("Monter", Side::Up).icon(icons::UP).when(i > 0),
+                Row::new("Descendre", Side::Down).when(i + 1 < a.cfg.favoris.len()),
+                Row::new("Retirer des favoris", Side::Drop).icon(icons::CLOSE),
+            ]),
+            None if !s.is_empty() => v.push(Row::new("Ajouter aux favoris", Side::Keep).icon(icons::STAR)),
+            None => {}
+        }
+        if far {
+            v.push(Row::new("Déconnecter…", Side::Unplug).icon(icons::OFFLINE));
+        }
+        if !s.is_empty() {
+            v.extend([Row::Line, Row::new("Propriétés", Side::Properties).icon(icons::INFO)]);
+        }
+        v
+    });
+    let Some(x) = rows.and_then(|r| menu::show(r, Place::Cursor)) else { return };
+    match x {
+        Side::Window => open(p, true),
+        Side::Properties => ops::launch(hwnd, &p, w!("properties"), None, None),
+        Side::Unplug => {
+            let _ = unsafe { WNetDisconnectDialog(Some(hwnd), RESOURCETYPE_DISK.0) };
+        }
+        _ => {
+            with(|a| match x {
+                Side::Open => a.go(p, true),
+                Side::Tab => a.open_tab(p),
+                Side::Keep => a.keep(vec![p]),
+                Side::Drop => a.favourites(|v| v.retain(|f| *f != s)),
+                _ => a.favourites(|v| {
+                    shift(v, &s, matches!(x, Side::Up));
+                }),
+            });
+        }
+    }
+}
+
+// [FEN-48]
+fn add(hwnd: HWND) {
+    let now = with(|a| a.tabs[a.tab].path.display().to_string()).unwrap_or_default();
+    let help = "Dossier de ce PC, ou dossier partagé : \\\\serveur\\partage";
+    let Some(t) = prompt::ask("Ajouter un favori", help, &now, false).map(|t| t.trim().trim_matches('"').to_string()) else { return };
+    let p = PathBuf::from(&t);
+    if t.starts_with("\\\\") || p.is_absolute() && p.is_dir() {
+        with(|a| a.keep(vec![p]));
+    } else if !t.is_empty() {
+        sys::alert("Ce dossier est introuvable.");
+    }
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+}
+
+fn connect(hwnd: HWND) {
+    let _ = unsafe { WNetConnectionDialog(hwnd, RESOURCETYPE_DISK.0) };
+}
+
 // [FEN-33]
 fn settings(a: &App) -> Vec<Row<Act>> {
     let t = &a.tabs[a.tab];
@@ -1564,6 +1769,7 @@ fn settings(a: &App) -> Vec<Row<Act>> {
         sorts(a).icon(icons::ROWS),
         Row::new("Fichiers cachés\tCtrl+H", Act::Hidden).check(a.cfg.caches),
         Row::new("Panneau d’aperçu", Act::Preview).check(a.cfg.apercu),
+        Row::new("Barre d’actions", Act::Deeds).check(a.cfg.actions),
         Row::new(if fav { "Retirer des favoris" } else { "Ajouter aux favoris" }, Act::Favourite).icon(icons::STAR).when(!p.is_empty() && t.picked.is_empty()),
         Row::Line,
         look::rows(&a.glass, Act::Look),
@@ -1583,6 +1789,10 @@ fn then(hwnd: HWND, t: Option<Then>) {
         Then::Context(r) => context(hwnd, r),
         Then::Settings => ask(hwnd, with(|a| settings(a)), under(hwnd, Hit::Menu)),
         Then::Views => ask(hwnd, with(|a| views(a)), under(hwnd, Hit::Views)),
+        Then::Deed(d) => deed(hwnd, d),
+        Then::Side(p) => side(hwnd, p),
+        Then::Keep => add(hwnd),
+        Then::Connect => connect(hwnd),
         Then::Shell(v) => shell(hwnd, &v),
         Then::Quit => {
             let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
@@ -1727,6 +1937,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     }
                     Some(Hit::Row(i)) => Then::Context(Some(i)),
                     Some(Hit::Blank) => Then::Context(None),
+                    Some(Hit::Go(p)) if a.beside() => Then::Side(p),
                     _ => Then::Nothing,
                 }
             });
@@ -1752,7 +1963,15 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             with(|a| a.back((w.0 >> 16) & 0xFFFF == 2));
         }
         WM_MOUSEWHEEL => {
-            with(|a| a.wheel((w.0 >> 16) as i16 as f32 / 120.0));
+            let n = (w.0 >> 16) as i16 as f32 / 120.0;
+            with(|a| {
+                if a.beside() && a.side_room > 0.0 {
+                    a.side = (a.side - n * 60.0).clamp(0.0, a.side_room);
+                    a.dirty();
+                } else {
+                    a.wheel(n);
+                }
+            });
         }
         WM_KEYDOWN => then(h, with(|a| a.key(VIRTUAL_KEY(w.0 as u16), false))),
         WM_SYSKEYDOWN if matches!(VIRTUAL_KEY(w.0 as u16), VK_LEFT | VK_RIGHT | VK_UP | VK_RETURN) => then(h, with(|a| a.key(VIRTUAL_KEY(w.0 as u16), true))),

@@ -1,19 +1,37 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use shade_core::files::{Entry, Sort, count, face, type_name, weight};
+use shade_core::files::{Entry, Sort, count, face, place_name, type_name, weight};
 use shade_core::icons;
 use shade_core::paint::{Align, Color};
 use shade_core::ui::{Box2, Edit};
 use shade_core::views::{Plan, View};
 
+use super::ops;
 use super::scan::date;
 use super::tab::State;
 use super::thumbs::{Kind, kind_of};
 use super::win::{App, Focus};
 
+// [VUE-19]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Deed {
+    New,
+    Cut,
+    Copy,
+    Paste,
+    Rename,
+    Trash,
+    Sort,
+    View,
+    More,
+}
+
 // [VUE-01]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Hit {
+    Deed(Deed),
+    Keep,
+    Connect,
     Tab(usize),
     TabClose(usize),
     NewTab,
@@ -41,6 +59,7 @@ pub enum Hit {
 
 const TABS: f32 = 42.0;
 const TOOLS: f32 = 46.0;
+pub const DEEDS: f32 = 40.0;
 const HEAD: f32 = 30.0;
 const FOOT: f32 = 28.0;
 
@@ -53,12 +72,16 @@ struct Ink {
 }
 
 impl App {
+    pub fn roof(&self) -> f32 {
+        TABS + TOOLS + if self.cfg.actions { DEEDS } else { 0.0 }
+    }
+
     // [VUE-02]
     pub fn list_box(&self) -> Box2 {
         let (w, h) = (self.frame.w as f32 / self.k, self.frame.h as f32 / self.k);
         let left = if w > 660.0 { 206.0 } else { 0.0 };
         let right = if self.cfg.apercu && w > 900.0 { 290.0 } else { 0.0 };
-        let top = TABS + TOOLS + HEAD;
+        let top = self.roof() + HEAD;
         Box2::new(left, top, (w - left - right).max(50.0), (h - top - FOOT).max(20.0))
     }
 
@@ -154,6 +177,9 @@ impl App {
         self.fill(Box2::new(l.x, l.y - HEAD, l.w, l.h + HEAD), tint.alpha(0.42));
         self.draw_tabs(&ink);
         self.draw_tools(&ink);
+        if self.cfg.actions {
+            self.draw_deeds(&ink);
+        }
         if l.x > 0.0 {
             self.draw_side(&ink, l.x);
         }
@@ -283,21 +309,44 @@ impl App {
     fn draw_side(&mut self, ink: &Ink, w: f32) {
         let h = self.frame.h as f32 / self.k;
         let here = self.tabs[self.tab].path.clone();
-        let area = Box2::new(0.0, TABS + TOOLS, w, h - TABS - TOOLS);
+        let area = Box2::new(0.0, self.roof(), w, h - self.roof());
         self.clip(Some(area));
-        let mut y = area.y + 2.0;
+        let mut y = area.y + 2.0 - self.side;
         let mut rows: Vec<(String, &'static str, PathBuf, Option<f32>)> = vec![("Ce PC".into(), icons::MONITOR, PathBuf::new(), None)];
         rows.extend(self.places.iter().map(|(n, d, p)| (n.clone(), *d, p.clone(), None)));
-        let fav = self.cfg.favoris.iter().map(PathBuf::from);
-        rows.extend(fav.map(|p| (p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string()), icons::STAR, p, None)));
-        let disks = rows.len();
-        rows.extend(self.volumes.iter().map(|v| (v.title(), if v.kind == 4 { icons::SERVER } else { icons::DRIVE }, PathBuf::from(&v.root), Some(v.used()))));
-        for (i, (n, d, p, used)) in rows.into_iter().enumerate() {
-            if i == disks {
-                y += 6.0;
-                self.fill(Box2::new(16.0, y, w - 32.0, 1.0), ink.fg.alpha(0.12));
-                y += 7.0;
-            }
+        y = self.side_rows(ink, y, w, rows, &here);
+        y = self.side_title(ink, y, w, "Favoris", Some(Hit::Keep));
+        let fav = self.cfg.favoris.clone();
+        let rows: Vec<_> =
+            fav.iter().map(|p| (place_name(p), if p.starts_with("\\\\") { icons::SERVER } else { icons::STAR }, PathBuf::from(p), None)).collect();
+        if rows.is_empty() {
+            self.cut(18.0, y + 18.0, 12.5, "Glissez un dossier ici", w - 30.0, false, ink.faint);
+            y += 28.0;
+        }
+        y = self.side_rows(ink, y, w, rows, &here);
+        let near = self.volumes.iter().filter(|v| v.kind != 4).map(|v| (v.title(), icons::DRIVE, PathBuf::from(&v.root), Some(v.used()))).collect();
+        y = self.side_title(ink, y, w, "Disques", None);
+        y = self.side_rows(ink, y, w, near, &here);
+        let far = self.volumes.iter().filter(|v| v.kind == 4).map(|v| (v.title(), icons::SERVER, PathBuf::from(&v.root), Some(v.used()))).collect();
+        y = self.side_title(ink, y, w, "Réseau", Some(Hit::Connect));
+        y = self.side_rows(ink, y, w, far, &here);
+        self.side_room = (y + self.side - area.y - area.h + 8.0).max(0.0);
+        self.clip(None);
+    }
+
+    // [VUE-20]
+    fn side_title(&mut self, ink: &Ink, y: f32, w: f32, t: &str, add: Option<Hit>) -> f32 {
+        let y = y + 6.0;
+        self.fill(Box2::new(16.0, y, w - 32.0, 1.0), ink.fg.alpha(0.12));
+        self.text(18.0, y + 21.0, 12.0, t, Align::Left, true, ink.soft);
+        if let Some(h) = add {
+            self.button(Box2::new(w - 38.0, y + 5.0, 24.0, 24.0), icons::PLUS, h, true, ink);
+        }
+        y + 31.0
+    }
+
+    fn side_rows(&mut self, ink: &Ink, mut y: f32, w: f32, rows: Vec<(String, &'static str, PathBuf, Option<f32>)>, here: &Path) -> f32 {
+        for (n, d, p, used) in rows {
             let r = Box2::new(8.0, y, w - 16.0, if used.is_some() { 40.0 } else { 32.0 });
             let on = p == here;
             if self.zone(r, Hit::Go(p)) || on {
@@ -312,7 +361,47 @@ impl App {
             }
             y += r.h + 2.0;
         }
-        self.clip(None);
+        y
+    }
+
+    // [VUE-21]
+    fn draw_deeds(&mut self, ink: &Ink) {
+        let w = self.frame.w as f32 / self.k;
+        let t = &self.tabs[self.tab];
+        let home = t.path.as_os_str().is_empty();
+        let n = if home { 0 } else { t.picked.len() };
+        let here = !home && t.search.is_none();
+        let list: [(Deed, &str, &'static str, bool); 9] = [
+            (Deed::New, "Nouveau", icons::PLUS, here),
+            (Deed::Cut, "Couper", icons::CUT, n > 0),
+            (Deed::Copy, "Copier", icons::COPY, n > 0),
+            (Deed::Paste, "Coller", icons::PASTE, here && ops::can_paste()),
+            (Deed::Rename, "Renommer", icons::PENCIL, n == 1),
+            (Deed::Trash, "Supprimer", icons::TRASH, n > 0),
+            (Deed::Sort, "Trier", icons::ROWS, true),
+            (Deed::View, "Affichage", icons::EYE, here),
+            (Deed::More, "Plus", icons::MORE, true),
+        ];
+        let size = 13.0;
+        let wide: Vec<f32> = list.iter().map(|d| self.brush.width(d.1, size, false) + 41.0).collect();
+        let full = wide.iter().sum::<f32>() + 60.0 < w;
+        let mut x = 8.0;
+        for (i, (deed, name, d, on)) in list.into_iter().enumerate() {
+            if matches!(i, 1 | 6) {
+                self.fill(Box2::new(x + 4.0, TABS + TOOLS + 10.0, 1.0, 18.0), ink.fg.alpha(0.14));
+                x += 9.0;
+            }
+            let r = Box2::new(x, TABS + TOOLS + 3.0, if full { wide[i] } else { 36.0 }, 32.0);
+            if self.zone(r, Hit::Deed(deed)) && on {
+                self.round(r, 8.0, ink.hover);
+            }
+            let c = if on { ink.fg } else { ink.faint };
+            self.icon(d, r.x + 10.0, r.y + 8.0, 16.0, c, false);
+            if full {
+                self.text(r.x + 32.0, r.y + 20.5, size, name, Align::Left, false, c);
+            }
+            x += r.w + 2.0;
+        }
     }
 
     // [VUE-15]

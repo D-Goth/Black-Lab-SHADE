@@ -1,5 +1,6 @@
 use std::error::Error;
 
+use shade_core::assist::{Gauge, Session, State, Usage};
 use shade_core::config::{Config, Kind, Style};
 use shade_core::feeds::{Forecast, Headline, Quote, Sky};
 use shade_core::glass::{Backdrop, render};
@@ -60,6 +61,14 @@ fn sample() -> Snapshot {
             quote("AIR.PA", 201.3, 1.2, &[1.0, 1.4, 1.2, 2.0, 2.4, 2.2]),
             quote("EURUSD=X", 1.09, 0.1, &[2.0, 1.9, 2.1, 2.0, 2.2, 2.1]),
         ]),
+        clock: 1_800_000_000,
+        usage: Remote::Ready(Usage {
+            cinq_heures: Some(Gauge { pct: 38.0, fin: 1_800_007_800 }),
+            sept_jours: Some(Gauge { pct: 81.0, fin: 1_800_266_400 }),
+            releve: 1_799_999_760,
+            courbe: [4.0, 9.0, 22.0, 41.0, 63.0, 2.0, 11.0, 24.0, 38.0].iter().enumerate().map(|(i, p)| (1_799_990_000 + i as u64 * 900, *p)).collect(),
+            sessions: [("a".to_string(), Session { nom: "projet".into(), etat: State::Travaille, vu: 1_799_999_990 })].into(),
+        }),
         media: Levels([0.92, 0.7, 0.55, 0.6, 0.4, 0.25, 0.1]),
         mic: Levels([0.5, 0.8, 0.35, 0.3, 0.2, 0.15, 0.0]),
         ..Default::default()

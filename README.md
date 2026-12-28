@@ -151,7 +151,7 @@ La source des cours de bourse n’est pas une interface officielle : elle peut c
 
 ## Compilation
 
-Rust 1.88 ou plus récent.
+Rust 1.89 ou plus récent.
 
 ```
 cargo build --release

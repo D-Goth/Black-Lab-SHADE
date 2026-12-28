@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::thread;
 
+use shade_win::menu::{self, Place, Row};
 pub use shade_win::shell::{fallback, launch, target};
-use shade_win::sys;
-use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, HGLOBAL, HWND, POINT};
+use shade_win::{image, sys};
+use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, HGLOBAL, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IDataObject};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
@@ -14,7 +15,7 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyVa
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, Interface, PCSTR, Result, w};
+use windows::core::{HSTRING, Interface, PCSTR, PWSTR, Result, w};
 
 // [OPE-01]
 pub enum Job {
@@ -232,29 +233,59 @@ pub fn shell_menu(owner: HWND, v: &[PathBuf]) -> Result<()> {
         let m: IContextMenu = Lists::new(v).array()?.BindToHandler(None, &BHID_SFUIObject)?;
         let h = CreatePopupMenu()?;
         m.QueryContextMenu(h, 0, 1, 0x7FFF, CMF_NORMAL | CMF_EXPLORE).ok()?;
-        MENU.set(m.cast::<IContextMenu2>().ok());
-        let mut p = POINT::default();
-        let _ = GetCursorPos(&mut p);
-        let id = TrackPopupMenu(h, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, None, owner, None).0;
-        MENU.set(None);
-        let _ = DestroyMenu(h);
-        if id > 0 {
-            let verb = id as usize - 1;
-            let c = CMINVOKECOMMANDINFO {
+        let id = menu::show(rows_of(h, m.cast::<IContextMenu2>().ok().as_ref(), 0), Place::Cursor);
+        let r = match id {
+            Some(id) => m.InvokeCommand(&CMINVOKECOMMANDINFO {
                 cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
                 hwnd: owner,
-                lpVerb: PCSTR(verb as *const u8),
+                lpVerb: PCSTR((id as usize - 1) as *const u8),
                 nShow: SW_SHOWNORMAL.0,
                 ..Default::default()
-            };
-            m.InvokeCommand(&c)?;
-        }
-        Ok(())
+            }),
+            None => Ok(()),
+        };
+        let _ = DestroyMenu(h);
+        r
     }
 }
 
-thread_local! {
-    pub static MENU: std::cell::Cell<Option<IContextMenu2>> = const { std::cell::Cell::new(None) };
+// [OPE-18]
+fn rows_of(h: HMENU, m: Option<&IContextMenu2>, depth: u32) -> Vec<Row<u32>> {
+    let mut v = Vec::new();
+    for i in 0..unsafe { GetMenuItemCount(Some(h)) }.max(0) as u32 {
+        let mut b = [0u16; 260];
+        let mut f = MENUITEMINFOW {
+            cbSize: size_of::<MENUITEMINFOW>() as u32,
+            fMask: MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_STRING | MIIM_BITMAP,
+            dwTypeData: PWSTR(b.as_mut_ptr()),
+            cch: b.len() as u32,
+            ..Default::default()
+        };
+        if unsafe { GetMenuItemInfoW(h, i, true, &mut f) }.is_err() {
+            continue;
+        }
+        if f.fType.contains(MFT_SEPARATOR) {
+            v.push(Row::Line);
+            continue;
+        }
+        let t = sys::wide(&b).replace("&&", "\u{1}").replace('&', "").replace('\u{1}', "&");
+        if t.is_empty() {
+            continue;
+        }
+        let image = (!(-1..=11).contains(&(f.hbmpItem.0 as isize))).then(|| image::pixels(f.hbmpItem)).flatten();
+        let image = image.and_then(|p| if p.width().max(p.height()) > 24 { image::fit(p, 20, 20, false) } else { Some(p) });
+        let off = f.fState.contains(MFS_DISABLED);
+        let r = if !f.hSubMenu.is_invalid() && depth < 3 {
+            if let Some(m) = m {
+                let _ = unsafe { m.HandleMenuMsg(WM_INITMENUPOPUP, WPARAM(f.hSubMenu.0 as usize), LPARAM(i as isize)) };
+            }
+            Row::sub(&t, rows_of(f.hSubMenu, m, depth + 1))
+        } else {
+            Row::new(&t, f.wID)
+        };
+        v.push(r.image(image).check(f.fState.contains(MFS_CHECKED)).when(!off));
+    }
+    v
 }
 
 // [OPE-13]
@@ -273,6 +304,13 @@ const WIN_E: &str = "Software\\Classes\\CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e
 // [OPE-14]
 pub fn is_default() -> bool {
     CLASSES.iter().all(|c| sys::reg_text(HKEY_CURRENT_USER, c, "").is_some_and(|v| v == "shade"))
+}
+
+// [OPE-17]
+pub fn is_stale() -> bool {
+    let exe = std::env::current_exe().map(|e| e.display().to_string()).unwrap_or_default();
+    let has = |k: &str| sys::reg_text(HKEY_CURRENT_USER, k, "").is_some_and(|c| c.starts_with(&format!("\"{exe}\" ")));
+    is_default() && !(has(&format!("{}\\shade\\command", CLASSES[0])) && has(&format!("{WIN_E}\\shell\\opennewwindow\\command")))
 }
 
 // [OPE-15]
@@ -307,7 +345,7 @@ pub fn set_default(on: bool) -> Result<()> {
     }
     if on {
         let k = format!("{WIN_E}\\shell\\opennewwindow\\command");
-        set(&k, "", &format!("\"{exe}\""))?;
+        set(&k, "", &format!("\"{exe}\" --fichiers"))?;
         set(&k, "DelegateExecute", "")?;
     } else {
         let r = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(WIN_E)) };

@@ -6,9 +6,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VIRTUAL_KEY, VK_A, VK_BACK, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_TAB, VK_UP,
 };
 
-use crate::app::{Dock, Then};
-use crate::apps::path_of;
-use crate::bar::down;
+use super::app::{Dock, Then};
+use super::apps::path_of;
+use super::bar::down;
 
 pub const ROWS: usize = 9;
 const ROW: f32 = 44.0;
@@ -66,7 +66,7 @@ impl Dock {
         let y = (self.bar.at[1] - h - (10.0 * k) as i32).max(m.rect.top);
         let r = self.radius();
         let (ink, accent) = (self.ink(), self.accent());
-        let skin = crate::panel::Skin { back: self.back.as_ref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        let skin = shade_win::panel::Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         self.start.begin([x, y, w, h], r, &skin);
         let (f, b, l) = (&mut self.start.frame, &mut self.brush, &mut self.launcher);
         l.hits.clear();

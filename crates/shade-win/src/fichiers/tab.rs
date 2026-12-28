@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use shade_core::files::{Entry, Sort, fold, sort};
 use shade_core::ui::Edit;
+use shade_core::views::View;
 
 // [ONG-01]
 #[derive(Debug, Clone, PartialEq)]
@@ -30,6 +31,7 @@ pub struct Tab {
     pub id: u64,
     pub fresh: Option<Vec<Entry>>,
     pub wanted: Option<String>,
+    pub show: Option<View>,
 }
 
 impl Tab {
@@ -51,6 +53,7 @@ impl Tab {
             id: 0,
             fresh: None,
             wanted: None,
+            show: None,
         }
     }
 

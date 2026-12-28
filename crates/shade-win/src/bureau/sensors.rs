@@ -25,15 +25,16 @@ use windows::Win32::System::Threading::GetSystemTimes;
 use windows::Win32::System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE, GetComputerNameW};
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
-use crate::sys::{reg_text, wide};
+use super::Life;
+use shade_win::sys::{reg_text, wide};
 
 // [SEN-01]
-pub fn start(snap: Arc<Mutex<Snapshot>>) {
+pub fn start(snap: Arc<Mutex<Snapshot>>, life: Life) {
     let s = snap.clone();
-    thread::spawn(move || watch(&s));
+    thread::spawn(move || watch(&s, life));
     thread::spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        loop {
+        while life.on() {
             let t = now_playing();
             if let Ok(mut s) = snap.lock() {
                 s.track = t;
@@ -44,7 +45,7 @@ pub fn start(snap: Arc<Mutex<Snapshot>>) {
 }
 
 // [SEN-02]
-fn watch(snap: &Mutex<Snapshot>) {
+fn watch(snap: &Mutex<Snapshot>, life: Life) {
     let (cpu_name, gpu_name, host) = (cpu_name(), gpu_name(), host());
     let gpu = Gpu::open();
     let mut prev = cpu_times();
@@ -52,6 +53,9 @@ fn watch(snap: &Mutex<Snapshot>) {
     let mut hist: VecDeque<(f32, f32)> = VecDeque::from(vec![(0.0, 0.0); 40]);
     for turn in 0u64.. {
         thread::sleep(Duration::from_millis(if turn == 0 { 250 } else { 1000 }));
+        if !life.on() {
+            return;
+        }
         let t = cpu_times();
         let (idle, total) = (t.0.wrapping_sub(prev.0) as f32, t.1.wrapping_sub(prev.1) as f32);
         prev = t;

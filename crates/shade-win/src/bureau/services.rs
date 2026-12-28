@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use super::Life;
 use shade_core::config::Config;
 use shade_core::feeds::{self, Headline, Place};
 use shade_core::modules::{Remote, Snapshot};
@@ -90,12 +91,12 @@ impl Due {
 }
 
 // [SVC-05]
-pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>) {
+pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
     thread::spawn(move || {
         let mut due = [const { Due { at: None } }; 4];
         let mut seen = Config::default();
         let mut place: Option<Place> = None;
-        loop {
+        while life.on() {
             let Ok(c) = cfg.lock().map(|c| c.clone()) else { return };
             if c.meteo != seen.meteo {
                 (due[0].at, place) = (None, None);

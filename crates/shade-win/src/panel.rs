@@ -2,8 +2,7 @@ use shade_core::config::Glass;
 use shade_core::glass::{Backdrop, Shape};
 use shade_core::paint::Color;
 use shade_core::ui::Frame;
-use shade_win::screen::Monitor;
-use shade_win::surface::Surface;
+
 use tiny_skia::{FillRule, Mask, Paint, Pixmap, Stroke, Transform};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -11,6 +10,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, IsWindowVisible, SW_HIDE, SW_SHOWNA, ShowWindow, WINDOW_EX_STYLE, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{HSTRING, PCWSTR, Result};
+
+use crate::screen::Monitor;
+use crate::surface::Surface;
 
 // [PAN-01]
 pub struct Panel {

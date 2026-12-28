@@ -39,7 +39,7 @@ impl Meter {
         let (l, a) = (m.levels.clone(), m.active.clone());
         thread::spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-            loop {
+            while Arc::strong_count(&a) > 1 {
                 if a.load(Ordering::Relaxed) {
                     let _ = listen(src, &l, &a, &loud);
                     if let Ok(mut g) = l.lock() {
@@ -61,6 +61,12 @@ impl Meter {
             (Source::Input, _) => 3,
         };
         self.levels.lock().map(|l| l[i]).unwrap_or_default()
+    }
+}
+
+impl Drop for Meter {
+    fn drop(&mut self) {
+        self.active.store(false, Ordering::Relaxed);
     }
 }
 

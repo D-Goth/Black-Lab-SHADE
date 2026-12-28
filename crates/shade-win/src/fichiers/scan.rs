@@ -18,6 +18,8 @@ use windows::Win32::System::WindowsProgramming::{DRIVE_CDROM, DRIVE_REMOTE, DRIV
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 use windows::core::{HSTRING, Result};
 
+use super::thumbs::online_only;
+
 pub const WAKE: u32 = WM_APP + 7;
 
 // [EXP-01]
@@ -63,7 +65,8 @@ pub enum News {
     Changed(PathBuf),
     Volumes(Vec<Volume>),
     Preview(u64, Preview),
-    Glass(Box<Option<(Backdrop, screen::Monitor)>>),
+    Glass(Box<Option<(Arc<Backdrop>, screen::Monitor)>>),
+    Thumb(u64, Option<Pixmap>),
 }
 
 // [EXP-04]
@@ -79,10 +82,12 @@ impl Post {
         (Self { tx, hwnd: hwnd.0 as isize }, rx)
     }
 
-    pub fn send(&self, n: News) {
-        if self.tx.send(n).is_ok() {
+    pub fn send(&self, n: News) -> bool {
+        let ok = self.tx.send(n).is_ok();
+        if ok {
             let _ = unsafe { PostMessageW(Some(HWND(self.hwnd as *mut _)), WAKE, WPARAM(0), LPARAM(0)) };
         }
+        ok
     }
 }
 
@@ -266,7 +271,9 @@ pub fn volumes(post: Post) {
         loop {
             let mask = unsafe { GetLogicalDrives() };
             let v = (0..26u8).filter(|i| mask & (1 << i) != 0).map(|i| volume(&format!("{}:\\", (b'A' + i) as char))).collect();
-            post.send(News::Volumes(v));
+            if !post.send(News::Volumes(v)) {
+                return;
+            }
             thread::sleep(Duration::from_secs(4));
         }
     });
@@ -315,6 +322,11 @@ pub fn preview(post: Post) -> (Sender<Ask>, Arc<AtomicU64>) {
                 continue;
             }
             let name = path.to_string_lossy().into_owned();
+            if online_only(&path) {
+                p.facts.push(("État", "En ligne seulement".into()));
+                post.send(News::Preview(id, p));
+                continue;
+            }
             match family(extension(&name)) {
                 Family::Image => {
                     if let Ok((i, w, h)) = screen::picture(&name, side, side) {
@@ -395,7 +407,7 @@ pub fn glass(post: Post, blur: f32, at: (i32, i32), busy: Arc<AtomicBool>) {
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         let all = screen::monitors();
         let m = all.iter().find(|m| m.contains(at.0, at.1)).or(all.first()).cloned();
-        let b = m.and_then(|m| Some((screen::backdrop(&m, &all, &screen::wallpaper(&m), blur)?, m)));
+        let b = m.and_then(|m| Some((screen::shared(&m, &all, blur)?.0, m)));
         post.send(News::Glass(Box::new(b)));
         busy.store(false, Ordering::Relaxed);
     });

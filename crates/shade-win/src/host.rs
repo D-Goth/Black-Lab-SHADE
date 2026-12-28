@@ -1,0 +1,316 @@
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::time::{Duration, Instant};
+
+use shade_core::config::Config;
+use shade_core::icons;
+use shade_win::menu::{self, Place, Row};
+use shade_win::{bus, look, sys};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::{
+    CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW, GetExitCodeProcess, INFINITE, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    WaitForSingleObject,
+};
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{PCWSTR, w};
+
+use super::{bureau, dock, fichiers};
+
+pub const GUARD: &str = "--gardien";
+pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
+const CLASS: PCWSTR = w!("ShadeHote");
+const TRAY: u32 = WM_APP + 1;
+const ENDED: u32 = WM_APP + 2;
+const RESIDENT: usize = 10;
+const OPEN: usize = 11;
+
+static HOST: AtomicIsize = AtomicIsize::new(0);
+static ROOTS: [AtomicIsize; 2] = [AtomicIsize::new(0), AtomicIsize::new(0)];
+
+// [HOT-02]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Part {
+    Bar = 0,
+    Modules = 1,
+}
+
+pub fn running(p: Part) -> bool {
+    ROOTS[p as usize].load(Ordering::Relaxed) != 0
+}
+
+pub fn wanted(c: &Config, p: Part) -> bool {
+    if p == Part::Bar { c.barre_active } else { c.modules_actifs }
+}
+
+pub fn root(p: Part, h: HWND) {
+    ROOTS[p as usize].store(h.0 as isize, Ordering::Relaxed);
+}
+
+// [HOT-03]
+fn start(p: Part) {
+    if ROOTS[p as usize].swap(-1, Ordering::Relaxed) != 0 {
+        return;
+    }
+    std::thread::spawn(move || {
+        let r = if p == Part::Bar { dock::app::run() } else { bureau::app::run() };
+        ROOTS[p as usize].store(0, Ordering::Relaxed);
+        if let Err(e) = r {
+            if p == Part::Bar {
+                dock::taskbar::give_back();
+            }
+            sys::alert(&format!("{} de SHADE n’a pas pu démarrer.\n\n{e}", if p == Part::Bar { "La barre" } else { "Le bureau" }));
+        }
+        bus::post(HOST.load(Ordering::Relaxed), ENDED, 0, 0);
+    });
+}
+
+fn stop(p: Part) {
+    bus::post(ROOTS[p as usize].load(Ordering::Relaxed), WM_CLOSE, 0, 0);
+}
+
+// [HOT-04]
+pub fn enable(p: Part, on: bool) {
+    let r = look::edit(|c| *(if p == Part::Bar { &mut c.barre_active } else { &mut c.modules_actifs }) = on);
+    if let Err(e) = r {
+        sys::alert(&e.to_string());
+    }
+    if on { start(p) } else { stop(p) }
+}
+
+pub fn quit() {
+    bus::post(HOST.load(Ordering::Relaxed), WM_CLOSE, 0, 0);
+}
+
+pub fn ended() {
+    bus::post(HOST.load(Ordering::Relaxed), ENDED, 0, 0);
+}
+
+fn send(h: HWND, kind: usize, t: &str) {
+    let t: Vec<u16> = t.encode_utf16().collect();
+    let d = COPYDATASTRUCT { dwData: kind, cbData: (t.len() * 2) as u32, lpData: t.as_ptr() as *mut _ };
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let _ = AllowSetForegroundWindow(pid);
+        SendMessageW(h, WM_COPYDATA, None, Some(LPARAM(&raw const d as isize)));
+    }
+}
+
+// [HOT-05]
+fn target(args: &[String]) -> Option<PathBuf> {
+    let a = args.first()?.trim_matches('"').trim();
+    if a == "--fichiers" {
+        return Some(args.get(1).map(PathBuf::from).unwrap_or_default());
+    }
+    Some(PathBuf::from(if a.ends_with(':') { format!("{a}\\") } else { a.to_string() }))
+}
+
+// [HOT-06]
+pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    let path = target(&args);
+    if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
+        match &path {
+            Some(p) => send(h, OPEN, &p.to_string_lossy()),
+            None => send(h, RESIDENT, ""),
+        }
+        return Ok(());
+    }
+    sys::dark_menus();
+    let hwnd = unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let inst = GetModuleHandleW(None)?;
+        let class = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst.into(), lpszClassName: CLASS, ..Default::default() };
+        RegisterClassW(&class);
+        CreateWindowExW(WS_EX_TOOLWINDOW, CLASS, w!("SHADE"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst.into()), None)?
+    };
+    HOST.store(hwnd.0 as isize, Ordering::Relaxed);
+    match path {
+        Some(p) => fichiers::win::open(p, true),
+        None => resident()?,
+    }
+    adopt();
+    let mut m = MSG::default();
+    while unsafe { GetMessageW(&mut m, None, 0, 0) }.as_bool() {
+        unsafe { DispatchMessageW(&m) };
+    }
+    tray(hwnd, false);
+    [Part::Bar, Part::Modules].into_iter().for_each(stop);
+    fichiers::win::close_all();
+    let end = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < end && (running(Part::Bar) || running(Part::Modules) || fichiers::win::count() > 0) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Ok(())
+}
+
+// [HOT-07]
+fn resident() -> Result<(), Box<dyn std::error::Error>> {
+    let p = sys::config_path().ok_or("dossier des réglages introuvable")?;
+    let c = match Config::load(&p) {
+        Ok(c) => c,
+        Err(e) => {
+            let old = p.with_extension("json.illisible");
+            std::fs::rename(&p, &old)?;
+            sys::alert(&format!("{e}\n\nVos anciens réglages sont conservés dans :\n{}", old.display()));
+            Config::default()
+        }
+    };
+    if !p.exists() {
+        c.save(&p)?;
+    }
+    tray(HWND(HOST.load(Ordering::Relaxed) as *mut _), true);
+    for part in [Part::Bar, Part::Modules] {
+        if wanted(&c, part) {
+            start(part);
+        }
+    }
+    Ok(())
+}
+
+// [HOT-08]
+fn adopt() {
+    if sys::autostart("SHADE Barre") {
+        sys::set_autostart("SHADE Barre", false);
+        sys::set_autostart("SHADE", true);
+    }
+    if fichiers::ops::is_stale() {
+        let _ = fichiers::ops::set_default(true);
+    }
+}
+
+// [HOT-09]
+fn tray(h: HWND, on: bool) {
+    let mut d = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: h,
+        uID: 1,
+        uFlags: NIF_MESSAGE | NIF_TIP | NIF_ICON,
+        uCallbackMessage: TRAY,
+        ..Default::default()
+    };
+    for (d, s) in d.szTip.iter_mut().zip("SHADE".encode_utf16()) {
+        *d = s;
+    }
+    unsafe {
+        if on {
+            d.hIcon = CreateIconFromResourceEx(FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default();
+        }
+        let _ = Shell_NotifyIconW(if on { NIM_ADD } else { NIM_DELETE }, &d);
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Act {
+    Files,
+    Part(Part),
+    Look(look::Look),
+    Autostart,
+    Quit,
+}
+
+// [HOT-10]
+fn open_menu() {
+    let c = look::config();
+    let rows = vec![
+        Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
+        Row::Line,
+        Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)),
+        Row::new("Modules de bureau", Act::Part(Part::Modules)).check(running(Part::Modules)),
+        look::rows(&c.verre, Act::Look),
+        Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
+        Row::Line,
+        Row::new("Quitter SHADE", Act::Quit).icon(icons::POWER),
+    ];
+    match menu::show(rows, Place::Cursor) {
+        Some(Act::Files) => fichiers::win::open(PathBuf::new(), true),
+        Some(Act::Part(p)) => enable(p, !running(p)),
+        Some(Act::Look(l)) => look::apply(l),
+        Some(Act::Autostart) => sys::set_autostart("SHADE", !sys::autostart("SHADE")),
+        Some(Act::Quit) => quit(),
+        None => {}
+    }
+}
+
+// [HOT-11]
+unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    static AGAIN: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    match m {
+        TRAY => match l.0 as u32 & 0xFFFF {
+            WM_RBUTTONUP => open_menu(),
+            WM_LBUTTONUP => fichiers::win::open(PathBuf::new(), false),
+            _ => {}
+        },
+        ENDED => {
+            if !running(Part::Bar) && !running(Part::Modules) && fichiers::win::count() == 0 {
+                unsafe { PostQuitMessage(0) };
+            }
+        }
+        WM_COPYDATA => {
+            let d = unsafe { &*(l.0 as *const COPYDATASTRUCT) };
+            let n = d.cbData as usize / 2;
+            let t =
+                if d.lpData.is_null() || n == 0 { String::new() } else { String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(d.lpData.cast(), n) }) };
+            match d.dwData {
+                OPEN => fichiers::win::open(PathBuf::from(t), false),
+                RESIDENT => {
+                    let _ = resident();
+                }
+                _ => return LRESULT(0),
+            }
+            return LRESULT(1);
+        }
+        WM_CLOSE => unsafe { PostQuitMessage(0) },
+        WM_ENDSESSION if w.0 != 0 => dock::taskbar::give_back(),
+        _ if m == *AGAIN.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) }) => {
+            if running(Part::Bar) || running(Part::Modules) {
+                tray(h, true);
+            }
+        }
+        _ => return unsafe { DefWindowProcW(h, m, w, l) },
+    }
+    LRESULT(0)
+}
+
+// [BAR-06]
+pub fn start_guard() -> bool {
+    use std::sync::atomic::AtomicBool;
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if DONE.load(Ordering::Relaxed) {
+        return true;
+    }
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let id = std::process::id().to_string();
+    let ok = [CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW].iter().any(|f| spawn(&exe, &[GUARD, &id], f.0));
+    DONE.store(ok, Ordering::Relaxed);
+    ok
+}
+
+fn spawn(exe: &Path, args: &[&str], flags: u32) -> bool {
+    Command::new(exe).args(args).creation_flags(flags).spawn().is_ok()
+}
+
+// [BAR-07]
+pub fn guard(pid: Option<u32>) {
+    let Some(pid) = pid else { return };
+    let born = Instant::now();
+    let mut code = 0;
+    unsafe {
+        if let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+            WaitForSingleObject(p, INFINITE);
+            let _ = GetExitCodeProcess(p, &mut code);
+            let _ = CloseHandle(p);
+        }
+    }
+    dock::taskbar::give_back();
+    if code >= 0xC000_0000 && born.elapsed() > Duration::from_secs(30) {
+        let _ = std::env::current_exe().map(|e| spawn(&e, &[], 0));
+    }
+}

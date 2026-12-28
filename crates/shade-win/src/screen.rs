@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex, Weak};
+
 use shade_core::glass::Backdrop;
 use tiny_skia::{Color, Pixmap};
 use windows::Win32::Foundation::{GENERIC_READ, LPARAM, RECT};
@@ -112,6 +114,22 @@ pub fn backdrop(m: &Monitor, all: &[Monitor], wp: &Wallpaper, blur: f32) -> Opti
         let _ = paint(&mut pix, m, all, wp, k as f32);
     }
     Some(Backdrop::new(pix, k, blur))
+}
+
+// [SCR-08]
+type Shared = (String, RECT, Wallpaper, u32, Weak<Backdrop>);
+
+pub fn shared(m: &Monitor, all: &[Monitor], blur: f32) -> Option<(Arc<Backdrop>, Wallpaper)> {
+    static CACHE: Mutex<Vec<Shared>> = Mutex::new(Vec::new());
+    let wp = wallpaper(m);
+    let mut c = CACHE.lock().ok()?;
+    c.retain(|e| e.4.strong_count() > 0);
+    if let Some(b) = c.iter().find(|e| e.0 == m.name && e.1 == m.rect && e.2 == wp && e.3 == blur.to_bits()).and_then(|e| e.4.upgrade()) {
+        return Some((b, wp));
+    }
+    let b = Arc::new(backdrop(m, all, &wp, blur)?);
+    c.push((m.name.clone(), m.rect, wp.clone(), blur.to_bits(), Arc::downgrade(&b)));
+    Some((b, wp))
 }
 
 // [SCR-06]

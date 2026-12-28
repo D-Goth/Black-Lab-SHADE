@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "SHADE : modules de bureau en verre fumé pour Windows"
+description = "SHADE : barre des tâches, explorateur et modules de bureau en verre fumé pour Windows"
 
 [lib]
 name = "shade_win"
@@ -15,13 +15,7 @@ path = "src/lib.rs"
 name = "shade"
 path = "src/main.rs"
 
-[[bin]]
-name = "shade-fichiers"
-path = "src/fichiers/main.rs"
 
-[[bin]]
-name = "shade-dock"
-path = "src/dock/main.rs"
 
 [target.'cfg(windows)'.dependencies]
 shade-core = { path = "../shade-core" }

@@ -11,3 +11,4 @@ pub mod modules;
 pub mod paint;
 pub mod spectrum;
 pub mod ui;
+pub mod views;

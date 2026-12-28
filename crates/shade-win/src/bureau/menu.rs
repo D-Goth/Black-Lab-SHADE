@@ -1,0 +1,84 @@
+use shade_core::config::{Config, Kind, Style};
+use shade_core::icons;
+use shade_win::look::{self, Look};
+use shade_win::menu::{Place, Row};
+use shade_win::screen::Monitor;
+
+// [MNU-01]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    Variant(usize),
+    ModuleStyle(Option<Style>),
+    Style(Style),
+    Hide,
+    Toggle(Kind),
+    Send(String),
+    Look(Look),
+    Size(f32),
+    Font(&'static str),
+    City,
+    Rss,
+    Stocks,
+    PublicIp,
+    OpenConfig,
+    Reset,
+    Quit,
+}
+
+// [MNU-03]
+pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: Option<&str>) -> Option<Action> {
+    use Action::{City, Font, Hide, ModuleStyle, OpenConfig, PublicIp, Quit, Reset, Rss, Send, Size, Stocks, Toggle, Variant};
+    let mut v = Vec::new();
+    if let Some(p) = index.and_then(|i| cfg.modules.get(i)) {
+        if !p.module.variants().is_empty() {
+            v.push(Row::sub("Variante", p.module.variants().iter().enumerate().map(|(i, n)| Row::new(n, Variant(i)).check(p.variante == i)).collect()));
+        }
+        v.push(Row::sub(
+            "Style de ce module",
+            vec![
+                Row::new("Comme les autres", ModuleStyle(None)).check(p.style.is_none()),
+                Row::new("Monolith", ModuleStyle(Some(Style::Monolith))).check(p.style == Some(Style::Monolith)),
+                Row::new("Orbit", ModuleStyle(Some(Style::Orbit))).check(p.style == Some(Style::Orbit)),
+            ],
+        ));
+        if monitors.len() > 1 {
+            let name = |i: usize, m: &Monitor| format!("Écran {}{}", i + 1, if m.primary { " (principal)" } else { "" });
+            let list = monitors.iter().enumerate().map(|(i, m)| Row::new(&name(i, m), Send(m.name.clone())).check(current == Some(m.name.as_str())));
+            v.push(Row::sub("Envoyer vers", list.collect()).icon(icons::MONITOR));
+        }
+        v.extend([Row::new("Masquer ce module", Hide).icon(icons::CLOSE), Row::Line]);
+    }
+    let shown = |k: Kind| cfg.modules.iter().any(|p| p.module == k && p.visible);
+    v.push(Row::sub("Modules", Kind::ALL.iter().map(|k| Row::new(k.label(), Toggle(*k)).check(shown(*k))).collect()).icon(icons::BLOCKS));
+    v.push(Row::sub(
+        "Style général",
+        vec![
+            Row::new("Monolith", Action::Style(Style::Monolith)).check(cfg.style == Style::Monolith),
+            Row::new("Orbit", Action::Style(Style::Orbit)).check(cfg.style == Style::Orbit),
+        ],
+    ));
+    let sizes = [60.0, 75.0, 90.0, 100.0, 110.0, 125.0, 150.0];
+    v.push(Row::sub("Taille des modules", sizes.iter().map(|s| Row::new(&format!("{s:.0} %"), Size(*s)).check((cfg.taille - s).abs() < 0.5)).collect()));
+    v.push(Row::sub(
+        "Police",
+        vec![Row::new("Doto (pixel)", Font("doto")).check(cfg.police == "doto"), Row::new("DM Sans", Font("dmsans")).check(cfg.police == "dmsans")],
+    ));
+    v.push(look::rows(&cfg.verre, Action::Look));
+    v.push(Row::sub(
+        "Services",
+        vec![
+            Row::new("Ville de la météo…", City).check(!cfg.meteo.ville.is_empty()),
+            Row::new("Flux RSS…", Rss).check(!cfg.rss.flux.is_empty()),
+            Row::new("Valeurs de bourse…", Stocks).check(!cfg.bourse.valeurs.is_empty()),
+            Row::new("Afficher l’adresse IP externe", PublicIp).check(cfg.ip_externe),
+        ],
+    ));
+    v.extend([
+        Row::Line,
+        Row::new("Replacer les modules", Reset),
+        Row::new("Ouvrir le fichier de réglages", OpenConfig),
+        Row::Line,
+        Row::new("Masquer tous les modules", Quit).icon(icons::POWER),
+    ]);
+    shade_win::menu::show(v, Place::Cursor)
+}

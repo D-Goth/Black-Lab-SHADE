@@ -1,13 +1,15 @@
 use std::path::PathBuf;
 
-use shade_core::files::{Sort, count, face, type_name, weight};
+use shade_core::files::{Entry, Sort, count, face, type_name, weight};
 use shade_core::icons;
 use shade_core::paint::{Align, Color};
 use shade_core::ui::{Box2, Edit};
+use shade_core::views::{Plan, View};
 
-use crate::scan::date;
-use crate::tab::State;
-use crate::win::{App, Focus};
+use super::scan::date;
+use super::tab::State;
+use super::thumbs::{Kind, kind_of};
+use super::win::{App, Focus};
 
 // [VUE-01]
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +30,7 @@ pub enum Hit {
     Blank,
     Bar,
     Panel,
+    Views,
     Menu,
     Min,
     Max,
@@ -158,6 +161,7 @@ impl App {
             self.draw_panel(&ink, Box2::new(l.x + l.w, l.y - HEAD, w - l.x - l.w, l.h + HEAD));
         }
         self.draw_foot(&ink);
+        self.thumbs.flush();
         if !self.maxed {
             let h = self.frame.h as f32 / self.k;
             let e = 1.0 / self.k;
@@ -213,7 +217,7 @@ impl App {
             self.button(Box2::new(8.0 + i as f32 * 36.0, y, 34.0, 34.0), d, h, on, ink);
         }
         let fw = (w * 0.24).clamp(120.0, 260.0);
-        let p = Box2::new(158.0, y, (w - 158.0 - fw - 100.0).max(60.0), 34.0);
+        let p = Box2::new(158.0, y, (w - 158.0 - fw - 136.0).max(60.0), 34.0);
         let live = self.focus == Focus::Path;
         self.round(p, 10.0, ink.fg.alpha(if live { 0.15 } else { 0.08 }));
         self.zone(p, if live { Hit::Field } else { Hit::PathBox });
@@ -234,6 +238,8 @@ impl App {
         if !e.is_empty() || self.tabs[self.tab].search.is_some() {
             self.button(Box2::new(f.x + f.w - 29.0, f.y + 5.0, 24.0, 24.0), icons::CLOSE, Hit::FilterClear, true, ink);
         }
+        let d = self.plan().view.icon();
+        self.button(Box2::new(w - 118.0, y, 34.0, 34.0), d, Hit::Views, true, ink);
         self.button(Box2::new(w - 82.0, y, 34.0, 34.0), icons::PANEL, Hit::Panel, true, ink);
         self.button(Box2::new(w - 46.0, y, 34.0, 34.0), icons::SETTINGS, Hit::Menu, true, ink);
     }
@@ -311,6 +317,14 @@ impl App {
         self.clip(None);
     }
 
+    // [VUE-15]
+    pub fn plan(&self) -> Plan {
+        let t = &self.tabs[self.tab];
+        let plain = t.path.as_os_str().is_empty() || t.search.is_some();
+        let v = if plain { View::Details } else { t.show.unwrap_or_else(|| self.cfg.view_of(&t.path)) };
+        Plan::new(v, self.list_box().w - 18.0, t.view.len(), self.cfg.hauteur_ligne, self.cfg.taille_icones)
+    }
+
     // [VUE-10]
     pub fn columns(&self, w: f32) -> [f32; 3] {
         [if w > 420.0 { 146.0 } else { 0.0 }, if w > 640.0 { 150.0 } else { 0.0 }, if w > 300.0 { 92.0 } else { 0.0 }]
@@ -334,92 +348,197 @@ impl App {
         }
         self.fill(Box2::new(l.x, l.y - 1.0, l.w, 1.0), ink.fg.alpha(0.1));
         self.zone(l, Hit::Blank);
-        let rh = self.cfg.hauteur_ligne;
-        let total = self.tabs[self.tab].view.len();
+        let p = self.plan();
+        let total = p.n;
         let scroll = self.tabs[self.tab].scroll;
-        let from = (scroll / rh) as usize;
-        let to = (((scroll + l.h) / rh).ceil() as usize).min(total);
-        let size = self.cfg.texte;
-        let home = self.tabs[self.tab].path.as_os_str().is_empty();
         self.clip(Some(l));
-        for i in from..to {
-            let r = Box2::new(l.x + 4.0, l.y + i as f32 * rh - scroll, l.w - 18.0, rh);
-            let hot = self.zone(r.meet(l), Hit::Row(i)) && l.has(self.mouse.0, self.mouse.1);
-            let t = &self.tabs[self.tab];
-            let Some(e) = t.at(i).cloned() else { continue };
-            let on = t.picked.contains(&e.name);
-            let aim = t.focus == i && self.focus == Focus::List && self.active;
-            if on || hot {
-                let c = if on { ink.accent.alpha(if hot { 0.36 } else { 0.28 }) } else { ink.hover };
-                self.round(Box2::new(r.x, r.y + 1.0, r.w, rh - 2.0), 7.0, c);
-            }
-            if aim && !on {
-                self.fill(Box2::new(r.x + 3.0, r.y + 8.0, 2.0, rh - 16.0), ink.accent);
-            }
-            let dim = if e.hidden || self.cut_paths.contains(&self.tabs[self.tab].path.join(&*e.name)) { 0.5 } else { 1.0 };
-            let base = r.y + rh / 2.0 + size * 0.35;
-            let s = (rh * 0.56).clamp(14.0, 26.0);
-            let (d, col) = if home { (icons::DRIVE, None) } else { face(&e) };
-            let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
-            let col = if self.dark_text { Color { r: col.r / 2, g: col.g / 2, b: col.b / 2, a: 1.0 } } else { col };
-            self.icon(d, r.x + 10.0, r.y + (rh - s) / 2.0, s, col.alpha(dim), true);
-            let nx = r.x + 20.0 + s;
-            let room = l.x + first - nx - 10.0;
-            let vol = home.then(|| self.volumes.iter().find(|v| *v.root == *e.name).cloned()).flatten();
-            if self.focus == Focus::Rename && self.tabs[self.tab].focus == i {
-                let f = Box2::new(nx - 6.0, r.y + 2.0, room + 10.0, rh - 4.0);
-                self.round(f, 6.0, if self.dark_text { Color::WHITE } else { Color::INK });
-                self.zone(f, Hit::Field);
-                let ed = self.name_edit.clone();
-                self.field(Box2::new(nx, f.y, room, f.h), &ed, size, "Nom", true, ink);
-                self.clip(Some(l));
+        for i in p.shown(scroll, l.h) {
+            let c = p.cell(i);
+            let r = Box2::new(l.x + 4.0 + c.x, l.y + c.y - scroll, c.w, c.h);
+            let hot = self.zone(r.meet(l), Hit::Row(i)) && l.has(self.mouse.0, self.mouse.1) && self.band.is_none();
+            let Some(e) = self.tabs[self.tab].at(i).cloned() else { continue };
+            if p.view == View::Details {
+                self.draw_row(ink, l, r, i, &e, hot, first, cols);
             } else {
-                let n = vol.as_ref().map(|v| v.title()).unwrap_or_else(|| e.name.to_string());
-                let (n, bold) = (n, false);
-                match n.rfind('\\').filter(|_| !home) {
-                    Some(k) => {
-                        let (dir, name) = n.split_at(k + 1);
-                        let w = self.brush.width(name, size, bold).min(room * 0.75);
-                        self.cut(nx, base, size, name, w + 1.0, bold, ink.fg.alpha(dim));
-                        self.cut(nx + w + 12.0, base, size - 1.0, dir.trim_end_matches('\\'), room - w - 14.0, bold, ink.faint);
-                    }
-                    None => self.cut(nx, base, size, &n, room, bold, ink.fg.alpha(dim)),
-                }
+                self.draw_cell(ink, l, r, i, &e, hot, p.view);
             }
-            let mut x = l.x + first;
-            let small = size - 0.8;
-            let c = ink.soft.alpha(dim);
-            if let Some(v) = vol {
-                let bar = Box2::new(x + 14.0, r.y + rh / 2.0 - 3.0, (cols[0] + cols[1] - 34.0).max(0.0), 6.0);
-                if bar.w > 20.0 && v.total > 0 {
-                    self.round(bar, 3.0, ink.fg.alpha(0.14));
-                    self.round(Box2::new(bar.x, bar.y, (bar.w * v.used()).max(6.0), 6.0), 3.0, if v.used() > 0.9 { ink.accent } else { ink.fg.alpha(0.6) });
-                }
-                if cols[2] > 0.0 && v.total > 0 {
-                    self.text(l.x + l.w - 24.0, base, small, &weight(v.free), Align::Right, false, c);
-                }
-                continue;
-            }
-            if cols[0] > 0.0 {
-                self.text(x + 14.0, base, small, &date(e.time), Align::Left, false, c);
-                x += cols[0];
-            }
-            if cols[1] > 0.0 {
-                self.cut(x + 14.0, base, small, &type_name(&e), cols[1] - 18.0, false, c);
-            }
-            if cols[2] > 0.0 && !e.dir {
-                self.text(l.x + l.w - 24.0, base, small, &weight(e.size), Align::Right, false, c);
+        }
+        if let Some(b) = self.band_box() {
+            let b = Box2::new(l.x + 4.0 + b.x, l.y + b.y - scroll, b.w, b.h);
+            self.fill(b, ink.accent.alpha(0.16));
+            let e = 1.0 / self.k;
+            for r in [Box2::new(b.x, b.y, b.w, e), Box2::new(b.x, b.y + b.h - e, b.w, e), Box2::new(b.x, b.y, e, b.h), Box2::new(b.x + b.w - e, b.y, e, b.h)] {
+                self.fill(r, ink.accent.alpha(0.8));
             }
         }
         self.clip(None);
         self.notice(ink, l, total);
-        let full = total as f32 * rh;
+        let full = p.height();
         if full > l.h {
             let h = (l.h * l.h / full).max(34.0);
             let y = l.y + (l.h - h) * (scroll / (full - l.h)).clamp(0.0, 1.0);
             let zone = Box2::new(l.x + l.w - 12.0, l.y, 12.0, l.h);
             let hot = self.zone(zone, Hit::Bar) || self.bar.is_some();
             self.round(Box2::new(l.x + l.w - 10.0, y + 2.0, 6.0, h - 4.0), 3.0, ink.fg.alpha(if hot { 0.5 } else { 0.24 }));
+        }
+    }
+
+    // [VUE-16]
+    fn draw_row(&mut self, ink: &Ink, l: Box2, r: Box2, i: usize, e: &Entry, hot: bool, first: f32, cols: [f32; 3]) {
+        let (rh, size) = (r.h, self.cfg.texte);
+        let home = self.tabs[self.tab].path.as_os_str().is_empty();
+        let t = &self.tabs[self.tab];
+        let on = t.picked.contains(&e.name);
+        let aim = t.focus == i && self.focus == Focus::List && self.active;
+        if on || hot {
+            let c = if on { ink.accent.alpha(if hot { 0.36 } else { 0.28 }) } else { ink.hover };
+            self.round(Box2::new(r.x, r.y + 1.0, r.w, rh - 2.0), 7.0, c);
+        }
+        if aim && !on {
+            self.fill(Box2::new(r.x + 3.0, r.y + 8.0, 2.0, rh - 16.0), ink.accent);
+        }
+        let dim = if e.hidden || self.cut_paths.contains(&self.tabs[self.tab].path.join(&*e.name)) { 0.5 } else { 1.0 };
+        let base = r.y + rh / 2.0 + size * 0.35;
+        let s = (rh * 0.56).clamp(14.0, 26.0);
+        let (d, col) = if home { (icons::DRIVE, None) } else { face(e) };
+        let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
+        let col = if self.dark_text { Color { r: col.r / 2, g: col.g / 2, b: col.b / 2, a: 1.0 } } else { col };
+        if !self.own_icon(e, r.x + 10.0, r.y + (rh - s) / 2.0, s) {
+            self.icon(d, r.x + 10.0, r.y + (rh - s) / 2.0, s, col.alpha(dim), true);
+        }
+        let nx = r.x + 20.0 + s;
+        let room = l.x + first - nx - 10.0;
+        let vol = home.then(|| self.volumes.iter().find(|v| *v.root == *e.name).cloned()).flatten();
+        if self.focus == Focus::Rename && self.tabs[self.tab].focus == i {
+            let f = Box2::new(nx - 6.0, r.y + 2.0, room + 10.0, rh - 4.0);
+            self.round(f, 6.0, if self.dark_text { Color::WHITE } else { Color::INK });
+            self.zone(f, Hit::Field);
+            let ed = self.name_edit.clone();
+            self.field(Box2::new(nx, f.y, room, f.h), &ed, size, "Nom", true, ink);
+            self.clip(Some(l));
+        } else {
+            let n = vol.as_ref().map(|v| v.title()).unwrap_or_else(|| e.name.to_string());
+            let (n, bold) = (n, false);
+            match n.rfind('\\').filter(|_| !home) {
+                Some(k) => {
+                    let (dir, name) = n.split_at(k + 1);
+                    let w = self.brush.width(name, size, bold).min(room * 0.75);
+                    self.cut(nx, base, size, name, w + 1.0, bold, ink.fg.alpha(dim));
+                    self.cut(nx + w + 12.0, base, size - 1.0, dir.trim_end_matches('\\'), room - w - 14.0, bold, ink.faint);
+                }
+                None => self.cut(nx, base, size, &n, room, bold, ink.fg.alpha(dim)),
+            }
+        }
+        let mut x = l.x + first;
+        let small = size - 0.8;
+        let c = ink.soft.alpha(dim);
+        if let Some(v) = vol {
+            let bar = Box2::new(x + 14.0, r.y + rh / 2.0 - 3.0, (cols[0] + cols[1] - 34.0).max(0.0), 6.0);
+            if bar.w > 20.0 && v.total > 0 {
+                self.round(bar, 3.0, ink.fg.alpha(0.14));
+                self.round(Box2::new(bar.x, bar.y, (bar.w * v.used()).max(6.0), 6.0), 3.0, if v.used() > 0.9 { ink.accent } else { ink.fg.alpha(0.6) });
+            }
+            if cols[2] > 0.0 && v.total > 0 {
+                self.text(l.x + l.w - 24.0, base, small, &weight(v.free), Align::Right, false, c);
+            }
+            return;
+        }
+        if cols[0] > 0.0 {
+            self.text(x + 14.0, base, small, &date(e.time), Align::Left, false, c);
+            x += cols[0];
+        }
+        if cols[1] > 0.0 {
+            self.cut(x + 14.0, base, small, &type_name(e), cols[1] - 18.0, false, c);
+        }
+        if cols[2] > 0.0 && !e.dir {
+            self.text(l.x + l.w - 24.0, base, small, &weight(e.size), Align::Right, false, c);
+        }
+    }
+
+    // [VUE-17]
+    fn own_icon(&mut self, e: &Entry, x: f32, y: f32, s: f32) -> bool {
+        let t = &self.tabs[self.tab];
+        let Some(kind) = kind_of(e, false, false).filter(|_| !t.path.as_os_str().is_empty()) else { return false };
+        let Some(p) = self.thumbs.get(&t.path, e, (s * self.k).round() as u32, kind) else { return false };
+        self.frame.image(p, x * self.k, y * self.k);
+        true
+    }
+
+    // [VUE-18]
+    fn draw_cell(&mut self, ink: &Ink, l: Box2, r: Box2, i: usize, e: &Entry, hot: bool, v: View) {
+        let t = &self.tabs[self.tab];
+        let on = t.picked.contains(&e.name);
+        let aim = t.focus == i && self.focus == Focus::List && self.active;
+        let edit = t.focus == i && self.focus == Focus::Rename;
+        let dim = if e.hidden || self.cut_paths.contains(&t.path.join(&*e.name)) { 0.5 } else { 1.0 };
+        let z = r.inset(2.0);
+        let back = if on { ink.accent.alpha(if hot { 0.36 } else { 0.28 }) } else { ink.hover };
+        if on || hot {
+            self.round(z, 9.0, back);
+        } else if aim {
+            self.round(z, 9.0, ink.fg.alpha(0.05));
+        }
+        let (d, col) = face(e);
+        let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
+        let col = if self.dark_text { Color { r: col.r / 2, g: col.g / 2, b: col.b / 2, a: 1.0 } } else { col };
+        let (ix, iy, s) = match v {
+            View::Liste => ((r.x + 10.0), r.y + (r.h - (r.h * 0.56).clamp(14.0, 26.0)) / 2.0, (r.h * 0.56).clamp(14.0, 26.0)),
+            View::Tuiles => (r.x + 12.0, r.y + 10.0, 48.0),
+            View::Galerie => (z.x + 2.0, z.y + 2.0, z.w - 4.0),
+            _ => (r.x + (r.w - self.cfg.taille_icones) / 2.0, r.y + 8.0, self.cfg.taille_icones),
+        };
+        let px = (s * self.k).round() as u32;
+        let kind = kind_of(e, v != View::Liste, v == View::Galerie);
+        let px = if kind == Some(Kind::Icon) && v == View::Galerie { px / 2 } else { px };
+        let mut framed = false;
+        let pic = kind.and_then(|m| self.thumbs.get(&self.tabs[self.tab].path, e, px, m));
+        if let Some(p) = pic {
+            let (w, h) = (p.width() as f32, p.height() as f32);
+            self.frame.image(p, ix * self.k + (s * self.k - w) / 2.0, iy * self.k + (s * self.k - h) / 2.0);
+            framed = v == View::Galerie && kind == Some(Kind::Cover);
+        } else {
+            let q = if v == View::Liste || v == View::Tuiles { s } else { (s * 0.72).min(128.0) };
+            let up = if v == View::Galerie { 10.0 } else { 0.0 };
+            self.icon(d, ix + (s - q) / 2.0, iy + (s - q) / 2.0 - up, q, col.alpha(dim), true);
+        }
+        if framed && (on || hot) {
+            let e = if on { 3.0 } else { 1.5 };
+            let c = if on { ink.accent } else { ink.fg.alpha(0.5) };
+            for r in [Box2::new(ix, iy, s, e), Box2::new(ix, iy + s - e, s, e), Box2::new(ix, iy, e, s), Box2::new(ix + s - e, iy, e, s)] {
+                self.fill(r, c);
+            }
+        }
+        let (size, fg) = (self.cfg.texte, ink.fg.alpha(dim));
+        if edit {
+            let f = match v {
+                View::Liste => Box2::new(ix + s + 4.0, r.y + 2.0, r.w - s - 20.0, r.h - 4.0),
+                View::Tuiles => Box2::new(ix + s + 4.0, r.y + 10.0, r.w - s - 24.0, 28.0),
+                View::Galerie => Box2::new(z.x + 4.0, z.y + z.h - 32.0, z.w - 8.0, 28.0),
+                _ => Box2::new(r.x + 4.0, r.y + r.h - 44.0, r.w - 8.0, 28.0),
+            };
+            self.round(f, 6.0, if self.dark_text { Color::WHITE } else { Color::INK });
+            self.zone(f, Hit::Field);
+            let ed = self.name_edit.clone();
+            self.field(Box2::new(f.x + 6.0, f.y, f.w - 12.0, f.h), &ed, size, "Nom", true, ink);
+            return self.clip(Some(l));
+        }
+        match v {
+            View::Liste => self.cut(ix + s + 10.0, r.y + r.h / 2.0 + size * 0.35, size, &e.name, r.w - s - 28.0, false, fg),
+            View::Tuiles => {
+                let (x, room) = (ix + s + 12.0, r.w - s - 36.0);
+                self.cut(x, r.y + 24.0, size, &e.name, room, false, fg);
+                self.cut(x, r.y + 41.0, 12.0, &type_name(e), room, false, ink.soft.alpha(dim * 0.7));
+                if !e.dir {
+                    self.cut(x, r.y + 56.0, 12.0, &weight(e.size), room, false, ink.soft.alpha(dim * 0.7));
+                }
+            }
+            View::Galerie if framed => {}
+            _ => {
+                let (a, b) = self.brush.wrap(&e.name, size - 0.5, r.w - 14.0);
+                let y = if v == View::Galerie { z.y + z.h - if b.is_empty() { 12.0 } else { 28.0 } } else { r.y + 8.0 + s + 18.0 };
+                self.text(r.x + r.w / 2.0, y, size - 0.5, &a, Align::Center, false, fg);
+                self.text(r.x + r.w / 2.0, y + 16.0, size - 0.5, &b, Align::Center, false, fg);
+            }
         }
     }
 

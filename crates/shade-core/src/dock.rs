@@ -114,7 +114,7 @@ pub struct Task {
 
 impl Task {
     pub fn packaged(&self) -> bool {
-        self.appid.contains('!')
+        self.appid.contains('!') || self.appid.starts_with("shade:")
     }
 
     pub fn key(&self) -> String {
@@ -153,9 +153,18 @@ pub fn merge(pins: &[Pin], tasks: &[Task], order: &mut Vec<String>) -> Vec<Item>
             i.windows.push(win);
             continue;
         }
-        let cible = if t.packaged() || t.exe.is_empty() { format!("shell:AppsFolder\\{}", t.appid) } else { t.exe.clone() };
-        let nom =
-            Path::new(&t.exe.replace('\\', "/")).file_stem().map(|s| s.to_string_lossy().into_owned()).filter(|_| !t.packaged()).unwrap_or(t.title.clone());
+        let cible = if t.appid.starts_with("shade:") {
+            t.appid.clone()
+        } else if t.packaged() || t.exe.is_empty() {
+            format!("shell:AppsFolder\\{}", t.appid)
+        } else {
+            t.exe.clone()
+        };
+        let nom = Path::new(&t.exe.replace('\\', "/"))
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .filter(|_| !t.packaged())
+            .unwrap_or(if t.appid.starts_with("shade:") { "Fichiers".into() } else { t.title.clone() });
         free.push(Item { key, pin: Pin { nom, cible, programme: t.exe.clone(), appid: t.appid.clone() }, pinned: None, windows: vec![win] });
     }
     order.retain(|k| free.iter().any(|i| i.key == *k));

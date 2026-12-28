@@ -2,22 +2,24 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::Instant;
 
-use shade_core::config::{ACCENTS, Config, Glass, TINTS};
+use shade_core::config::Glass;
 use shade_core::files::{Entry, FilesConfig, Sort, extension, fold, valid_name};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::paint::{Color, Font};
 use shade_core::ui::{Box2, Brush, Edit, Frame};
+use shade_core::views::{Step, View};
+use shade_win::look::{self, Look};
+use shade_win::menu::{self, Place, Row};
 use shade_win::screen::Monitor;
-use shade_win::sys;
+use shade_win::{bus, sys};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -25,15 +27,16 @@ use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{BOOL, PCWSTR, w};
 
-use crate::ops::{self, Job};
-use crate::scan::{self, Ask, News, Post, Preview, Volume};
-use crate::tab::{State, Tab};
-use crate::view::Hit;
+use super::ops::{self, Job};
+use super::scan::{self, Ask, News, Post, Preview, Volume};
+use super::tab::{State, Tab};
+use super::thumbs::Thumbs;
+use super::view::Hit;
+use crate::host;
 
 const CLASS: PCWSTR = w!("ShadeFichiers");
-const FIOLE: &[u8] = include_bytes!("../../../../assets/img/fiole.png");
 
 // [FEN-02]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,10 +53,18 @@ enum Then {
     Drag(Vec<PathBuf>),
     Context(Option<usize>),
     Settings,
+    Views,
     Shell(Vec<PathBuf>),
     Quit,
     Send(WPARAM),
     Min,
+}
+
+// [FEN-37]
+pub struct Band {
+    from: (f32, f32),
+    to: (f32, f32),
+    kept: HashSet<Box<str>>,
 }
 
 // [FEN-04]
@@ -80,7 +91,9 @@ pub struct App {
     pub cut_paths: HashSet<PathBuf>,
     pub preview: Preview,
     pub bar: Option<f32>,
-    back: Option<(Backdrop, Monitor)>,
+    pub band: Option<Band>,
+    pub thumbs: Thumbs,
+    back: Option<(Arc<Backdrop>, Monitor)>,
     base: Vec<u32>,
     based: Option<(i32, i32, i32, i32)>,
     busy: Arc<AtomicBool>,
@@ -106,32 +119,49 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
     APP.with(|a| a.try_borrow_mut().ok().and_then(|mut a| a.as_mut().map(f)))
 }
 
+static LAST: AtomicIsize = AtomicIsize::new(0);
+static COUNT: AtomicUsize = AtomicUsize::new(0);
+
+pub fn count() -> usize {
+    COUNT.load(Ordering::Relaxed)
+}
+
 // [FEN-05]
-fn argument() -> Option<PathBuf> {
-    let a = std::env::args().nth(1)?;
-    let a = a.trim_matches('"').trim();
-    if a.is_empty() {
-        return None;
+pub fn open(p: PathBuf, new: bool) {
+    let h = LAST.load(Ordering::Relaxed);
+    if !new && h != 0 && count() > 0 {
+        let b = Box::into_raw(Box::new(p.clone()));
+        if bus::post(h, bus::VISIT, 0, b as isize) {
+            return;
+        }
+        drop(unsafe { Box::from_raw(b) });
     }
-    Some(PathBuf::from(if a.ends_with(':') { format!("{a}\\") } else { a.to_string() }))
+    COUNT.fetch_add(1, Ordering::Relaxed);
+    std::thread::spawn(move || {
+        if let Err(e) = run(p) {
+            sys::alert(&format!("L’explorateur n’a pas pu démarrer.\n\n{e}"));
+        }
+        COUNT.fetch_sub(1, Ordering::Relaxed);
+        host::ended();
+    });
+}
+
+pub fn close_all() {
+    unsafe extern "system" fn each(h: HWND, _: LPARAM) -> BOOL {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        if pid == std::process::id() && crate::dock::taskbar::class(h) == "ShadeFichiers" {
+            bus::post(h.0 as isize, WM_CLOSE, 0, 0);
+        }
+        true.into()
+    }
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(0)) };
 }
 
 // [FEN-06]
-pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
-        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let path = argument();
-        if std::env::var_os("SHADE_REGLAGES").is_none()
-            && let Ok(h) = FindWindowW(CLASS, None)
-        {
-            let t: Vec<u16> = path.map(|p| p.to_string_lossy().encode_utf16().collect()).unwrap_or_default();
-            let d = COPYDATASTRUCT { dwData: 1, cbData: (t.len() * 2) as u32, lpData: t.as_ptr() as *mut _ };
-            let mut pid = 0;
-            GetWindowThreadProcessId(h, Some(&mut pid));
-            let _ = AllowSetForegroundWindow(pid);
-            SendMessageW(h, WM_COPYDATA, None, Some(LPARAM(&raw const d as isize)));
-            return Ok(());
-        }
+        let shift = count() > 1 && IsWindow(Some(HWND(LAST.load(Ordering::Relaxed) as *mut _))).as_bool();
         OleInitialize(None)?;
         let inst = GetModuleHandleW(None)?;
         let class = WNDCLASSEXW {
@@ -139,7 +169,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             style: CS_DBLCLKS,
             lpfnWndProc: Some(proc),
             hInstance: inst.into(),
-            hIcon: CreateIconFromResourceEx(FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default(),
+            hIcon: CreateIconFromResourceEx(host::FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default(),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             lpszClassName: CLASS,
             ..Default::default()
@@ -163,16 +193,26 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
         DragAcceptFiles(hwnd, true);
         let big = cfg.agrandie;
-        let app = App::new(hwnd, k, cfg, config, path.unwrap_or_default())?;
+        let app = App::new(hwnd, k, cfg, config, path)?;
         APP.with(|a| *a.borrow_mut() = Some(app));
         let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+        bus::join(hwnd);
         with(App::resize);
+        if shift && !big {
+            let mut r = RECT::default();
+            let _ = GetWindowRect(hwnd, &mut r);
+            let d = (28.0 * k) as i32;
+            let _ = SetWindowPos(hwnd, None, r.left + d, r.top + d, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
         let _ = ShowWindow(hwnd, if big { SW_SHOWMAXIMIZED } else { SW_SHOW });
+        let _ = SetForegroundWindow(hwnd);
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
+        bus::leave(hwnd);
+        APP.with(|a| a.borrow_mut().take());
     }
     Ok(())
 }
@@ -195,7 +235,7 @@ fn places() -> Vec<(String, &'static str, PathBuf)> {
 impl App {
     fn new(hwnd: HWND, k: f32, cfg: FilesConfig, config: Option<PathBuf>, path: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
         let (post, rx) = Post::new(hwnd);
-        let glass = sys::config_path().and_then(|p| Config::load(&p).ok()).map(|c| c.verre).unwrap_or_default();
+        let glass = look::config().verre;
         let mut a = Self {
             hwnd,
             frame: Frame::new(1, 1),
@@ -219,6 +259,8 @@ impl App {
             cut_paths: HashSet::new(),
             preview: Preview::default(),
             bar: None,
+            band: None,
+            thumbs: Thumbs::new(&post),
             back: None,
             base: Vec::new(),
             based: None,
@@ -263,6 +305,18 @@ impl App {
         }
     }
 
+    // [FEN-41]
+    fn relook(&mut self) {
+        self.glass = look::config().verre;
+        self.dark_text = text_is_dark(&self.glass, self.back.as_ref().map(|b| &*b.0));
+        self.based = None;
+        if !self.glass.actif {
+            self.back = None;
+        }
+        self.reglass();
+        self.dirty();
+    }
+
     // [FEN-09]
     pub fn backdrop(&mut self) {
         let mut p = POINT::default();
@@ -294,7 +348,7 @@ impl App {
     }
 
     fn limit(&self) -> f32 {
-        (self.tabs[self.tab].view.len() as f32 * self.cfg.hauteur_ligne - self.list_box().h).max(0.0)
+        (self.plan().height() - self.list_box().h).max(0.0)
     }
 
     fn clamp(&mut self) {
@@ -490,9 +544,13 @@ impl App {
                         self.dirty();
                     }
                 }
+                News::Thumb(k, p) => {
+                    self.thumbs.receive(k, p);
+                    self.dirty();
+                }
                 News::Glass(b) => {
                     self.back = *b;
-                    self.dark_text = text_is_dark(&self.glass, self.back.as_ref().map(|b| &b.0));
+                    self.dark_text = text_is_dark(&self.glass, self.back.as_ref().map(|b| &*b.0));
                     self.based = None;
                     self.dirty();
                 }
@@ -522,9 +580,10 @@ impl App {
     }
 
     fn reveal(&mut self) {
-        let (rh, h) = (self.cfg.hauteur_ligne, self.list_box().h);
+        let h = self.list_box().h;
+        let c = self.plan().cell(self.tabs[self.tab].focus);
+        let (y, rh) = (c.y, c.h);
         let t = &mut self.tabs[self.tab];
-        let y = t.focus as f32 * rh;
         if y < t.aim {
             t.aim = y;
         } else if y + rh > t.aim + h {
@@ -784,6 +843,8 @@ impl App {
                 if !ctrl {
                     self.tabs[self.tab].picked.clear();
                 }
+                let p = self.inner();
+                self.band = Some(Band { from: p, to: p, kept: self.tabs[self.tab].picked.clone() });
                 self.after();
             }
             Hit::Bar => {
@@ -796,6 +857,7 @@ impl App {
                 self.save();
                 self.after();
             }
+            Hit::Views => return Then::Views,
             Hit::Menu => return Then::Settings,
             Hit::Min => return Then::Min,
             Hit::Max => return Then::Send(WPARAM(if self.maxed { SC_RESTORE } else { SC_MAXIMIZE } as usize)),
@@ -812,10 +874,51 @@ impl App {
         self.dirty();
     }
 
+    // [FEN-38]
+    fn inner(&self) -> (f32, f32) {
+        let l = self.list_box();
+        (self.mouse.0 - l.x - 4.0, self.mouse.1 - l.y + self.tabs[self.tab].scroll)
+    }
+
+    pub fn band_box(&self) -> Option<Box2> {
+        let b = self.band.as_ref()?;
+        let (x, y) = (b.from.0.min(b.to.0), b.from.1.min(b.to.1));
+        let r = Box2::new(x, y, (b.from.0 - b.to.0).abs(), (b.from.1 - b.to.1).abs());
+        (r.w + r.h > 6.0).then_some(r)
+    }
+
+    fn stretch(&mut self) {
+        let l = self.list_box();
+        let push = if self.mouse.1 < l.y { self.mouse.1 - l.y } else { (self.mouse.1 - l.y - l.h).max(0.0) };
+        if push != 0.0 {
+            self.tabs[self.tab].aim += push;
+            self.clamp();
+        }
+        let to = self.inner();
+        let Some(b) = &mut self.band else { return };
+        b.to = to;
+        let mut v = b.kept.clone();
+        if let Some(r) = self.band_box() {
+            let t = &self.tabs[self.tab];
+            v.extend(self.plan().within(r).into_iter().filter_map(|i| t.at(i)).map(|e| e.name.clone()));
+        }
+        self.tabs[self.tab].picked = v;
+    }
+
+    // [FEN-39]
+    pub fn set_view(&mut self, v: View) {
+        let p = self.tabs[self.tab].path.clone();
+        if !p.as_os_str().is_empty() {
+            self.cfg.set_view(&p, v);
+            self.save();
+        }
+        self.reveal();
+    }
+
     // [FEN-25]
     fn slide(&mut self) {
         let l = self.list_box();
-        let full = self.tabs[self.tab].view.len() as f32 * self.cfg.hauteur_ligne;
+        let full = self.plan().height();
         let h = (l.h * l.h / full.max(1.0)).max(34.0);
         let f = ((self.mouse.1 - l.y - h / 2.0) / (l.h - h).max(1.0)).clamp(0.0, 1.0);
         let m = self.limit();
@@ -835,6 +938,9 @@ impl App {
         if self.bar.is_some() {
             self.slide();
         }
+        if self.band.is_some() {
+            self.stretch();
+        }
         self.dirty();
         if let Some((a, b, ..)) = self.press
             && (x - a).hypot(y - b) > 6.0
@@ -848,6 +954,7 @@ impl App {
 
     fn release(&mut self) {
         self.bar = None;
+        self.band = None;
         if let Some((_, _, i, true)) = self.press.take() {
             self.tabs[self.tab].only(i);
             self.after();
@@ -857,12 +964,17 @@ impl App {
 
     // [FEN-26]
     fn wheel(&mut self, notches: f32) {
+        let step = self.plan().ch.clamp(96.0, 180.0);
         if down(VK_CONTROL) {
-            self.cfg.hauteur_ligne = (self.cfg.hauteur_ligne + notches.signum() * 2.0).clamp(22.0, 64.0);
-            self.cfg.texte = (self.cfg.hauteur_ligne * 0.44).clamp(11.0, 20.0);
+            if matches!(self.plan().view, View::Icones | View::Galerie) {
+                self.cfg.taille_icones = (self.cfg.taille_icones * 1.15f32.powf(notches.signum())).round().clamp(40.0, 256.0);
+            } else {
+                self.cfg.hauteur_ligne = (self.cfg.hauteur_ligne + notches.signum() * 2.0).clamp(22.0, 64.0);
+                self.cfg.texte = (self.cfg.hauteur_ligne * 0.44).clamp(11.0, 20.0);
+            }
             self.save();
         } else {
-            self.tabs[self.tab].aim -= notches * self.cfg.hauteur_ligne * 3.0;
+            self.tabs[self.tab].aim -= notches * step;
         }
         self.clamp();
         self.dirty();
@@ -943,22 +1055,25 @@ impl App {
             return Then::Nothing;
         }
         self.dirty();
-        let page = (self.list_box().h / self.cfg.hauteur_ligne) as usize;
-        let n = self.tabs[self.tab].view.len();
+        let plan = self.plan();
+        let n = plan.n;
         let f = self.tabs[self.tab].focus;
+        let flat = plan.cols == 1;
         let to = match k {
-            VK_UP if !alt => Some(f.saturating_sub(1)),
-            VK_DOWN if !alt => Some(if self.tabs[self.tab].picked.is_empty() && f == 0 { 0 } else { f + 1 }),
-            VK_PRIOR => Some(f.saturating_sub(page.max(1))),
-            VK_NEXT => Some(f + page.max(1)),
-            VK_HOME => Some(0),
-            VK_END => Some(usize::MAX),
+            VK_DOWN if !alt && self.tabs[self.tab].picked.is_empty() && f == 0 => Some(Step::Home),
+            VK_UP if !alt => Some(Step::Up),
+            VK_DOWN if !alt => Some(Step::Down),
+            VK_LEFT if !alt && !flat => Some(Step::Left),
+            VK_RIGHT if !alt && !flat => Some(Step::Right),
+            VK_PRIOR => Some(Step::PageUp),
+            VK_NEXT => Some(Step::PageDown),
+            VK_HOME => Some(Step::Home),
+            VK_END => Some(Step::End),
             _ => None,
         };
-        if let Some(i) = to {
+        if let Some(i) = to.map(|s| plan.step(f, s, self.list_box().h)) {
             if n > 0 {
                 let t = &mut self.tabs[self.tab];
-                let i = i.min(n - 1);
                 if ctrl && !shift {
                     t.focus = i
                 } else {
@@ -1018,6 +1133,8 @@ impl App {
                     self.arrange();
                 }
                 VK_N if shift => self.create(true),
+                VK_N => open(self.tabs[self.tab].path.clone(), true),
+                VK_1 | VK_2 | VK_3 | VK_4 | VK_5 if shift => self.set_view(View::ALL[(k.0 - VK_1.0) as usize]),
                 _ => {}
             },
             _ => {}
@@ -1096,29 +1213,65 @@ fn down(k: VIRTUAL_KEY) -> bool {
     s < 0
 }
 
-// [FEN-31]
-fn popup(hwnd: HWND, items: &[(&str, bool, bool)]) -> usize {
-    unsafe {
-        let Ok(m) = CreatePopupMenu() else { return 0 };
-        for (i, (t, on, check)) in items.iter().enumerate() {
-            if t.is_empty() {
-                let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-            } else {
-                let f = if *on { MF_STRING } else { MF_GRAYED } | if *check { MF_CHECKED } else { MF_STRING };
-                let _ = AppendMenuW(m, f, i + 1, &HSTRING::from(*t));
-            }
-        }
-        let mut p = POINT::default();
-        let _ = GetCursorPos(&mut p);
-        let r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, None, hwnd, None).0;
-        let _ = DestroyMenu(m);
-        r as usize
-    }
+// [FEN-32]
+#[derive(Clone, Copy, PartialEq)]
+enum Act {
+    Open,
+    Tab,
+    Window,
+    With,
+    Cut,
+    Copy,
+    CopyPath,
+    Paste,
+    Rename,
+    Trash,
+    Favourite,
+    More,
+    Properties,
+    Folder,
+    File,
+    Console,
+    Reload,
+    View(View),
+    Icons(f32),
+    Everywhere,
+    Sort(Sort),
+    Order(bool),
+    Hidden,
+    Preview,
+    Default,
+    Look(Look),
 }
 
-// [FEN-32]
+fn views(a: &App) -> Vec<Row<Act>> {
+    let now = a.plan().view;
+    let mut v: Vec<Row<Act>> = View::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, v)| Row::new(&format!("{}\tCtrl+Maj+{}", v.label(), i + 1), Act::View(*v)).icon(v.icon()).check(*v == now))
+        .collect();
+    v.push(Row::Line);
+    let s = a.cfg.taille_icones;
+    v.extend(
+        [("Icônes moyennes", 64.0), ("Grandes icônes", 112.0), ("Très grandes icônes", 192.0)]
+            .map(|(n, t)| Row::new(n, Act::Icons(t)).check(now == View::Icones && (s - t).abs() < 8.0)),
+    );
+    v.extend([Row::Line, Row::new("Utiliser cette vue partout", Act::Everywhere)]);
+    v
+}
+
+fn sorts(a: &App) -> Row<Act> {
+    let (by, down) = (a.cfg.tri, a.cfg.decroissant);
+    let mut v: Vec<Row<Act>> = [("Nom", Sort::Nom), ("Date", Sort::Date), ("Type", Sort::Type), ("Taille", Sort::Taille)]
+        .map(|(n, s)| Row::new(n, Act::Sort(s)).check(s == by))
+        .into();
+    v.extend([Row::Line, Row::new("Croissant", Act::Order(false)).check(!down), Row::new("Décroissant", Act::Order(true)).check(down)]);
+    Row::sub("Trier par", v)
+}
+
 fn context(hwnd: HWND, row: Option<usize>) {
-    let Some((n, dir, home, search, multi)) = with(|a| {
+    let rows = with(|a| {
         if let Some(i) = row {
             let t = &mut a.tabs[a.tab];
             if !t.at(i).is_some_and(|e| t.picked.contains(&e.name)) {
@@ -1127,79 +1280,149 @@ fn context(hwnd: HWND, row: Option<usize>) {
         }
         a.after();
         let t = &a.tabs[a.tab];
-        (t.picked.len(), t.current().is_some_and(|e| e.dir), t.path.as_os_str().is_empty(), t.search.is_some(), t.picked.len() > 1)
-    }) else {
-        return;
-    };
+        let (n, dir) = (t.picked.len(), t.current().is_some_and(|e| e.dir));
+        let (home, one) = (t.path.as_os_str().is_empty(), n == 1);
+        if row.is_some() && n > 0 {
+            let mut v = vec![Row::new("Ouvrir\tEntrée", Act::Open).icon(icons::EXTERNAL)];
+            if dir {
+                v.push(Row::new("Ouvrir dans un nouvel onglet\tCtrl+Entrée", Act::Tab).icon(icons::PLUS));
+                v.push(Row::new("Ouvrir dans une nouvelle fenêtre", Act::Window).icon(icons::LOCAL).when(one));
+            } else {
+                v.push(Row::new("Ouvrir avec…", Act::With).icon(icons::APP).when(one));
+            }
+            v.extend([
+                Row::Line,
+                Row::new("Couper\tCtrl+X", Act::Cut).icon(icons::CUT).when(!home),
+                Row::new("Copier\tCtrl+C", Act::Copy).icon(icons::COPY).when(!home),
+                Row::new("Copier le chemin", Act::CopyPath).icon(icons::LINK),
+                Row::Line,
+                Row::new("Renommer\tF2", Act::Rename).icon(icons::PENCIL).when(!home && one),
+                Row::new("Supprimer\tSuppr", Act::Trash).icon(icons::TRASH).when(!home),
+                Row::Line,
+            ]);
+            if dir && one && !home {
+                v.push(Row::new("Ajouter aux favoris", Act::Favourite).icon(icons::STAR));
+            }
+            v.push(Row::new("Options des applications…\tMaj+clic droit", Act::More).icon(icons::MORE));
+            v.push(Row::new("Propriétés\tAlt+Entrée", Act::Properties).icon(icons::INFO));
+            return v;
+        }
+        let ok = !home && t.search.is_none();
+        vec![
+            Row::sub("Affichage", views(a)).icon(icons::EYE).when(ok),
+            sorts(a).icon(icons::ROWS),
+            Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
+            Row::Line,
+            Row::new("Nouveau dossier\tCtrl+Maj+N", Act::Folder).icon(icons::FOLDER_NEW).when(ok),
+            Row::new("Nouveau fichier texte", Act::File).icon(icons::FILE_NEW).when(ok),
+            Row::new("Coller\tCtrl+V", Act::Paste).icon(icons::PASTE).when(ok && ops::can_paste()),
+            Row::Line,
+            Row::new("Invite de commandes ici", Act::Console).icon(icons::RUN).when(!home),
+            Row::new("Propriétés", Act::Properties).icon(icons::INFO).when(!home),
+        ]
+    });
     let _ = unsafe { UpdateWindow(hwnd) };
-    if row.is_some() && n > 0 {
-        let v = [
-            ("Ouvrir\tEntrée", true, false),
-            ("Ouvrir dans un nouvel onglet\tCtrl+Entrée", dir, false),
-            ("Ouvrir avec…", !dir && !multi, false),
-            ("", true, false),
-            ("Couper\tCtrl+X", !home, false),
-            ("Copier\tCtrl+C", !home, false),
-            ("Copier le chemin", true, false),
-            ("", true, false),
-            ("Renommer\tF2", !home && !multi, false),
-            ("Supprimer\tSuppr", !home, false),
-            ("", true, false),
-            ("Ajouter aux favoris", dir && !multi && !home, false),
-            ("Menu Windows complet…", true, false),
-            ("Propriétés\tAlt+Entrée", true, false),
-        ];
-        let r = popup(hwnd, &v);
-        if r == 13 {
+    ask(hwnd, rows, Place::Cursor);
+}
+
+// [FEN-31]
+fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
+    if let Some(a) = rows.and_then(|r| menu::show(r, at)) {
+        act(hwnd, a);
+    }
+}
+
+fn under(hwnd: HWND, h: Hit) -> Place {
+    let r = with(|a| a.hits.iter().find(|x| x.1 == h).map(|x| ((x.0.x + x.0.w) * a.k, (x.0.y + x.0.h + 4.0) * a.k))).flatten();
+    let Some((x, y)) = r else { return Place::Cursor };
+    let mut p = POINT { x: x as i32, y: y as i32 };
+    let _ = unsafe { ClientToScreen(hwnd, &mut p) };
+    Place::Below(p.x, p.y)
+}
+
+// [FEN-40]
+fn act(hwnd: HWND, x: Act) {
+    match x {
+        Act::Look(l) => return look::apply(l),
+        Act::More => {
             if let Some(v) = with(|a| a.tabs[a.tab].chosen()) {
                 shell(hwnd, &v);
             }
             return;
         }
-        with(|a| match r {
-            1 => a.open(false),
-            2 => a.open(true),
-            3 => a.tabs[a.tab].chosen().first().into_iter().for_each(|p| ops::launch(hwnd, p, w!("openas"), None, None)),
-            5 => a.copy(true),
-            6 => a.copy(false),
-            7 => {
-                let t = a.tabs[a.tab].chosen().iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\r\n");
-                let _ = ops::copy_text(hwnd, &t);
+        Act::Default => {
+            if let Err(e) = ops::set_default(!ops::is_default()) {
+                sys::alert(&e.message());
             }
-            9 => a.rename(),
-            10 => a.remove(false),
-            12 => {
-                let v = a.tabs[a.tab].chosen();
-                a.cfg.favoris.extend(v.iter().map(|p| p.display().to_string()));
-                a.cfg.favoris.dedup();
-                a.save();
-                a.dirty();
-            }
-            14 => a.properties(),
-            _ => {}
-        });
-    } else {
-        let ok = !home && !search;
-        let v = [
-            ("Nouveau dossier\tCtrl+Maj+N", ok, false),
-            ("Nouveau fichier texte", ok, false),
-            ("Coller\tCtrl+V", ok && ops::can_paste(), false),
-            ("", true, false),
-            ("Invite de commandes ici", !home, false),
-            ("Actualiser\tF5", true, false),
-            ("Propriétés", !home, false),
-        ];
-        let r = popup(hwnd, &v);
-        with(|a| match r {
-            1 => a.create(true),
-            2 => a.create(false),
-            3 => a.paste(),
-            5 => a.terminal(),
-            6 => a.reload(),
-            7 => a.properties(),
-            _ => {}
-        });
+            return;
+        }
+        _ => {}
     }
+    with(|a| match x {
+        Act::Open => a.open(false),
+        Act::Tab => a.open(true),
+        Act::Window => a.tabs[a.tab].chosen().into_iter().take(1).for_each(|p| open(p, true)),
+        Act::With => a.tabs[a.tab].chosen().first().into_iter().for_each(|p| ops::launch(hwnd, p, w!("openas"), None, None)),
+        Act::Cut => a.copy(true),
+        Act::Copy => a.copy(false),
+        Act::CopyPath => {
+            let t = a.tabs[a.tab].chosen().iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\r\n");
+            let _ = ops::copy_text(hwnd, &t);
+        }
+        Act::Paste => a.paste(),
+        Act::Rename => a.rename(),
+        Act::Trash => a.remove(false),
+        Act::Favourite => {
+            let t = &a.tabs[a.tab];
+            let p = t.chosen().first().unwrap_or(&t.path).display().to_string();
+            match a.cfg.favoris.iter().position(|f| *f == p) {
+                Some(i) => {
+                    a.cfg.favoris.remove(i);
+                }
+                None if !p.is_empty() => a.cfg.favoris.push(p),
+                None => {}
+            }
+            a.save();
+            a.dirty();
+        }
+        Act::Properties => a.properties(),
+        Act::Folder => a.create(true),
+        Act::File => a.create(false),
+        Act::Console => a.terminal(),
+        Act::Reload => a.reload(),
+        Act::View(v) => a.set_view(v),
+        Act::Icons(s) => {
+            a.cfg.taille_icones = s;
+            a.set_view(View::Icones);
+        }
+        Act::Everywhere => {
+            a.cfg.vue = a.plan().view;
+            a.cfg.vues.clear();
+            a.save();
+        }
+        Act::Sort(s) => {
+            a.cfg.tri = s;
+            a.save();
+            a.arrange();
+        }
+        Act::Order(d) => {
+            a.cfg.decroissant = d;
+            a.save();
+            a.arrange();
+        }
+        Act::Hidden => {
+            a.cfg.caches = !a.cfg.caches;
+            a.save();
+            a.arrange();
+        }
+        Act::Preview => {
+            a.cfg.apercu = !a.cfg.apercu;
+            a.peeked = None;
+            a.save();
+            a.after();
+        }
+        Act::Look(_) | Act::More | Act::Default => {}
+    });
 }
 
 fn shell(hwnd: HWND, v: &[PathBuf]) {
@@ -1212,80 +1435,20 @@ fn shell(hwnd: HWND, v: &[PathBuf]) {
 }
 
 // [FEN-33]
-fn settings(hwnd: HWND) {
-    let Some((g, c, fav)) = with(|a| {
-        let p = a.tabs[a.tab].path.display().to_string();
-        (a.glass.clone(), a.cfg.clone(), a.cfg.favoris.iter().position(|f| *f == p))
-    }) else {
-        return;
-    };
-    let on = ops::is_default();
-    let mut v: Vec<(&str, bool, bool)> = vec![
-        ("Fichiers cachés\tCtrl+H", true, c.caches),
-        ("Panneau d’aperçu", true, c.apercu),
-        ("Effet de verre", true, g.actif),
-        (if fav.is_some() { "Retirer ce dossier des favoris" } else { "Ajouter ce dossier aux favoris" }, true, false),
-        ("", true, false),
-        ("Ouvrir les dossiers et Win+E avec SHADE", true, on),
-        ("", true, false),
-    ];
-    let first = v.len();
-    v.extend(ACCENTS.iter().map(|(n, h)| (*n, true, g.accent.eq_ignore_ascii_case(h))));
-    v.push(("", true, false));
-    let second = v.len();
-    v.extend(TINTS.iter().map(|(n, h)| (*n, true, g.teinte.eq_ignore_ascii_case(h))));
-    v.push(("", true, false));
-    let third = v.len();
-    const HARD: [(&str, f32); 5] = [("Verre très clair", 25.0), ("Verre clair", 45.0), ("Verre fumé", 62.0), ("Verre sombre", 80.0), ("Opaque", 100.0)];
-    v.extend(HARD.iter().map(|(n, h)| (*n, true, (g.durete - h).abs() < 3.0)));
-    let Some(r) = popup(hwnd, &v).checked_sub(1) else { return };
-    if r == 5 {
-        if let Err(e) = ops::set_default(!on) {
-            sys::alert(&e.message());
-        }
-        return;
-    }
-    with(|a| {
-        match r {
-            0 => a.cfg.caches = !c.caches,
-            1 => a.cfg.apercu = !c.apercu,
-            3 => match fav {
-                Some(i) => {
-                    a.cfg.favoris.remove(i);
-                }
-                None => {
-                    let p = a.tabs[a.tab].path.display().to_string();
-                    if !p.is_empty() {
-                        a.cfg.favoris.push(p);
-                    }
-                }
-            },
-            _ => {
-                if r == 2 {
-                    a.glass.actif = !g.actif;
-                } else if r >= third {
-                    a.glass.durete = HARD[r - third].1;
-                } else if r >= second {
-                    a.glass.teinte = TINTS[r - second].1.into();
-                } else if r >= first {
-                    a.glass.accent = ACCENTS[r - first].1.into();
-                }
-                if let Some(p) = sys::config_path()
-                    && let Ok(mut c) = Config::load(&p)
-                {
-                    c.verre = a.glass.clone();
-                    let _ = c.save(&p);
-                }
-                a.dark_text = text_is_dark(&a.glass, a.back.as_ref().map(|b| &b.0));
-                a.based = None;
-                if a.back.is_none() {
-                    a.reglass();
-                }
-            }
-        }
-        a.save();
-        a.arrange();
-    });
+fn settings(a: &App) -> Vec<Row<Act>> {
+    let t = &a.tabs[a.tab];
+    let p = t.path.display().to_string();
+    let fav = a.cfg.favoris.contains(&p);
+    vec![
+        Row::sub("Affichage", views(a)).icon(icons::EYE).when(!p.is_empty()),
+        sorts(a).icon(icons::ROWS),
+        Row::new("Fichiers cachés\tCtrl+H", Act::Hidden).check(a.cfg.caches),
+        Row::new("Panneau d’aperçu", Act::Preview).check(a.cfg.apercu),
+        Row::new(if fav { "Retirer des favoris" } else { "Ajouter aux favoris" }, Act::Favourite).icon(icons::STAR).when(!p.is_empty() && t.picked.is_empty()),
+        Row::Line,
+        look::rows(&a.glass, Act::Look),
+        Row::new("Ouvrir les dossiers et Win+E avec SHADE", Act::Default).check(ops::is_default()),
+    ]
 }
 
 // [FEN-34]
@@ -1298,7 +1461,8 @@ fn then(hwnd: HWND, t: Option<Then>) {
             with(App::release);
         }
         Then::Context(r) => context(hwnd, r),
-        Then::Settings => settings(hwnd),
+        Then::Settings => ask(hwnd, with(|a| settings(a)), under(hwnd, Hit::Menu)),
+        Then::Views => ask(hwnd, with(|a| views(a)), under(hwnd, Hit::Views)),
         Then::Shell(v) => shell(hwnd, &v),
         Then::Quit => {
             let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
@@ -1348,13 +1512,6 @@ fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
 // [FEN-36]
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let at = || with(|a| (l.0 as i16 as f32 / a.k, (l.0 >> 16) as i16 as f32 / a.k));
-    if matches!(m, WM_INITMENUPOPUP | WM_DRAWITEM | WM_MEASUREITEM)
-        && let Some(c) = ops::MENU.take()
-    {
-        let _ = unsafe { c.HandleMenuMsg(m, w, l) };
-        ops::MENU.set(Some(c));
-        return LRESULT(0);
-    }
     match m {
         WM_NCCALCSIZE if w.0 != 0 => {
             if unsafe { IsZoomed(h) }.as_bool() {
@@ -1396,6 +1553,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             let _ = unsafe { SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE) };
         }
         WM_ACTIVATE => {
+            if w.0 & 0xFFFF != 0 {
+                LAST.store(h.0 as isize, Ordering::Relaxed);
+            }
             with(|a| {
                 a.active = w.0 & 0xFFFF != 0;
                 a.dirty();
@@ -1491,23 +1651,22 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 a.dropped(v);
             });
         }
-        WM_COPYDATA => {
-            let d = unsafe { &*(l.0 as *const COPYDATASTRUCT) };
-            if d.dwData == 1 {
-                let t = if d.lpData.is_null() {
-                    String::new()
-                } else {
-                    String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(d.lpData.cast(), d.cbData as usize / 2) })
-                };
-                with(|a| a.open_tab(PathBuf::from(t)));
-                unsafe {
-                    if IsIconic(h).as_bool() {
-                        let _ = ShowWindow(h, SW_RESTORE);
-                    }
-                    let _ = SetForegroundWindow(h);
+        bus::VISIT => {
+            let p = unsafe { Box::from_raw(l.0 as *mut PathBuf) };
+            with(|a| {
+                if !p.as_os_str().is_empty() {
+                    a.open_tab(*p);
                 }
-                return LRESULT(1);
+            });
+            unsafe {
+                if IsIconic(h).as_bool() {
+                    let _ = ShowWindow(h, SW_RESTORE);
+                }
+                let _ = SetForegroundWindow(h);
             }
+        }
+        bus::LOOK => {
+            with(App::relook);
         }
         WM_CLOSE => {
             with(App::closing);

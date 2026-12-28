@@ -1,11 +1,8 @@
-use std::os::windows::process::CommandExt;
-use std::process::Command;
 use std::time::Duration;
 
 use shade_win::screen::{Monitor, monitors};
 use shade_win::sys::wide;
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
-use windows::Win32::System::Threading::{CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW, INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::{ABM_GETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -13,8 +10,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos, SystemParametersInfoW,
 };
 use windows::core::BOOL;
-
-pub const GUARD: &str = "--gardien";
 
 pub fn class(h: HWND) -> String {
     let mut b = [0u16; 128];
@@ -111,23 +106,4 @@ pub fn give_back() {
         }
         left.iter().for_each(|(r, m)| reserve(m, *r, true));
     }
-}
-
-// [BAR-06]
-pub fn start_guard() -> bool {
-    let Ok(exe) = std::env::current_exe() else { return false };
-    let id = std::process::id().to_string();
-    [CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW].iter().any(|f| Command::new(&exe).args([GUARD, &id]).creation_flags(f.0).spawn().is_ok())
-}
-
-// [BAR-07]
-pub fn guard(pid: Option<u32>) {
-    let Some(pid) = pid else { return };
-    unsafe {
-        if let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
-            WaitForSingleObject(p, INFINITE);
-            let _ = CloseHandle(p);
-        }
-    }
-    give_back();
 }

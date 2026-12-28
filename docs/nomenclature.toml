@@ -31,6 +31,13 @@ APL = "Applications et icônes"
 PAN = "Fenêtres de verre"
 LAN = "Menu SHADE"
 DOC = "Barre : dessin"
+HOT = "Application"
+BUS = "Échanges internes"
+ASP = "Apparence commune"
+MEN = "Menus en verre"
+IMG = "Images de Windows"
+MIN = "Miniatures"
+AFF = "Vues de l’explorateur (shade-core)"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -369,6 +376,7 @@ titre = "Création de l’apparence"
 definition = "Charge le logo et en prépare une version sombre pour les teintes claires."
 
 [codes.APP-01]
+retire = true
 titre = "Démarrage"
 definition = "Lance l’application et affiche l’erreur éventuelle."
 
@@ -393,6 +401,7 @@ titre = "Boucle principale"
 definition = "Instance unique, densité par écran, fenêtre de contrôle et boucle de messages."
 
 [codes.APP-07]
+retire = true
 titre = "Icône de notification"
 definition = "Icône près de l’horloge, avec le même menu."
 
@@ -673,6 +682,7 @@ titre = "Action"
 definition = "Choix possibles du menu."
 
 [codes.MNU-02]
+retire = true
 titre = "Construction"
 definition = "Construit les menus et associe chaque ligne à une action."
 
@@ -681,6 +691,7 @@ titre = "Menu"
 definition = "Menu d’un module ou de l’icône de notification."
 
 [codes.MNU-04]
+retire = true
 titre = "Paliers"
 definition = "Liste de valeurs d’un réglage."
 
@@ -1061,6 +1072,7 @@ titre = "Pied"
 definition = "Nombre, sélection et espace libre."
 
 [codes.FEN-01]
+retire = true
 titre = "Démarrage"
 definition = "Lance l’explorateur."
 
@@ -1273,6 +1285,7 @@ titre = "Touche Windows seule"
 definition = "Reconnaît un appui sans autre touche. Ne retient que deux états, jamais les touches tapées."
 
 [codes.DAP-01]
+retire = true
 titre = "Démarrage"
 definition = "Lance la barre, le gardien (`--gardien`) ou la remise en état (`--rendre`)."
 
@@ -1583,3 +1596,239 @@ definition = "Anime le survol."
 [codes.BAR-08]
 titre = "Fenêtres agrandies"
 definition = "Ajuste les fenêtres agrandies à la place disponible. Le changement de zone de travail n’est pas annoncé aux applications, car l’Explorateur l’annulerait aussitôt."
+
+[codes.SCR-08]
+titre = "Fond partagé"
+definition = "Un seul fond flouté par écran pour toute l’application, libéré quand plus rien ne l’utilise."
+
+[codes.DAP-39]
+titre = "Nouvelle apparence"
+definition = "Applique aussitôt un changement de couleur ou de verre."
+
+[codes.APP-32]
+titre = "Durée de vie"
+definition = "Arrête les fils de mesure quand les modules sont masqués."
+
+[codes.FIC-16]
+titre = "Vue par dossier"
+definition = "Retient l’affichage choisi pour chaque dossier (500 au plus)."
+
+[codes.UIX-17]
+titre = "Nom sur deux lignes"
+definition = "Coupe un nom à un endroit lisible."
+
+[codes.VUE-15]
+titre = "Vue courante"
+definition = "Vue du dossier affiché. « Ce PC » et les résultats de recherche restent en détails."
+
+[codes.VUE-16]
+titre = "Ligne"
+definition = "Ligne de la vue Détails."
+
+[codes.VUE-17]
+titre = "Icône du programme"
+definition = "Vraie icône des programmes et des raccourcis."
+
+[codes.VUE-18]
+titre = "Case"
+definition = "Case des vues Liste, Icônes, Tuiles et Galerie."
+
+[codes.OPE-17]
+titre = "Ancien chemin"
+definition = "Reconnaît une association qui vise un ancien exécutable."
+
+[codes.OPE-18]
+titre = "Menu des applications"
+definition = "Lit le menu ajouté par les autres applications pour l’afficher en verre."
+
+[codes.FEN-37]
+titre = "Cadre de sélection"
+definition = "Sélection à la souris."
+
+[codes.FEN-38]
+titre = "Sélection au cadre"
+definition = "Choisit les éléments touchés et fait défiler au bord."
+
+[codes.FEN-39]
+titre = "Choix d’une vue"
+definition = "Change la vue du dossier."
+
+[codes.FEN-40]
+titre = "Actions des menus"
+definition = "Exécute l’action choisie."
+
+[codes.FEN-41]
+titre = "Nouvelle apparence"
+definition = "Applique aussitôt un changement de couleur ou de verre."
+
+[codes.HOT-01]
+titre = "Démarrage"
+definition = "Une seule application : barre, fenêtres, menus et modules."
+
+[codes.HOT-02]
+titre = "Parties"
+definition = "Barre et modules, chacun sur son fil."
+
+[codes.HOT-03]
+titre = "Départ et arrêt d’une partie"
+definition = "Une partie se lance ou s’arrête sans toucher aux autres."
+
+[codes.HOT-04]
+titre = "Activer"
+definition = "Garde le choix dans les réglages."
+
+[codes.HOT-05]
+titre = "Dossier demandé"
+definition = "Dossier reçu au lancement."
+
+[codes.HOT-06]
+titre = "Lancement"
+definition = "Un second lancement passe sa demande à l’application déjà ouverte. Avec un dossier et sans SHADE ouvert, seule la fenêtre s’ouvre."
+
+[codes.HOT-07]
+titre = "Résident"
+definition = "Lit les réglages, puis lance les parties choisies."
+
+[codes.HOT-08]
+titre = "Reprise"
+definition = "Remplace les réglages laissés par les anciens programmes séparés."
+
+[codes.HOT-09]
+titre = "Icône"
+definition = "Icône près de l’horloge de Windows."
+
+[codes.HOT-10]
+titre = "Menu de l’icône"
+definition = "Parties, apparence et démarrage."
+
+[codes.HOT-11]
+titre = "Messages"
+definition = "Messages de l’hôte."
+
+[codes.BUS-01]
+titre = "Inscription"
+definition = "Fenêtres à prévenir."
+
+[codes.BUS-02]
+titre = "Envoi"
+definition = "Prévient une fenêtre, ou toutes."
+
+[codes.ASP-01]
+titre = "Réglage"
+definition = "Couleurs et verre, communs à toutes les parties."
+
+[codes.ASP-02]
+titre = "Écriture"
+definition = "Modifie les réglages puis prévient toutes les parties."
+
+[codes.ASP-03]
+titre = "Menu Apparence"
+definition = "Même menu partout."
+
+[codes.ASP-04]
+titre = "Application"
+definition = "Applique le choix."
+
+[codes.MEN-01]
+titre = "Ligne"
+definition = "Texte, raccourci, icône, pastille de couleur ou coche."
+
+[codes.MEN-02]
+titre = "Place"
+definition = "À la souris, au-dessus ou au-dessous d’un point."
+
+[codes.MEN-03]
+titre = "Niveau"
+definition = "Menu ou sous-menu ouvert."
+
+[codes.MEN-04]
+titre = "Ouverture"
+definition = "Affiche un menu et attend le choix."
+
+[codes.MEN-05]
+titre = "Nouveau niveau"
+definition = "Calcule la taille et la place, sans sortir de l’écran."
+
+[codes.MEN-06]
+titre = "Dessin"
+definition = "Dessine un niveau."
+
+[codes.MEN-07]
+titre = "Survol"
+definition = "Choisit une ligne et ouvre son sous-menu."
+
+[codes.MEN-08]
+titre = "Clavier"
+definition = "Flèches, Entrée, Échap et première lettre."
+
+[codes.MEN-09]
+titre = "Attente"
+definition = "Traite les messages du menu. Un clic ailleurs ou un changement de fenêtre le ferme."
+
+[codes.IMG-01]
+titre = "Image d’un fichier"
+definition = "Icône ou miniature fournie par Windows."
+
+[codes.IMG-02]
+titre = "Mise à la taille"
+definition = "Contient ou remplit la place demandée."
+
+[codes.MIN-01]
+titre = "Genre"
+definition = "Icône, image entière ou image recadrée."
+
+[codes.MIN-02]
+titre = "Réserve"
+definition = "Miniatures en mémoire, 64 Mo au plus."
+
+[codes.MIN-03]
+titre = "Choix"
+definition = "Miniature selon la famille du fichier."
+
+[codes.MIN-04]
+titre = "En ligne seulement"
+definition = "Reconnaît un fichier absent du disque, pour ne jamais le télécharger par l’aperçu."
+
+[codes.MIN-05]
+titre = "Fabrication"
+definition = "Demande la miniature à Windows."
+
+[codes.MIN-06]
+titre = "Fils"
+definition = "Trois fils, les éléments visibles d’abord."
+
+[codes.MIN-07]
+titre = "Demande"
+definition = "Rend la miniature ou la demande."
+
+[codes.MIN-08]
+titre = "Fin d’image"
+definition = "Oublie les demandes qui ne sont plus à l’écran."
+
+[codes.MIN-09]
+titre = "Réception"
+definition = "Range la miniature et libère les plus anciennes."
+
+[codes.AFF-01]
+titre = "Vue"
+definition = "Détails, Liste, Icônes, Tuiles et Galerie."
+
+[codes.AFF-02]
+titre = "Plan"
+definition = "Grille d’une vue."
+
+[codes.AFF-03]
+titre = "Calcul"
+definition = "Colonnes et cases selon la largeur."
+
+[codes.AFF-04]
+titre = "Éléments visibles"
+definition = "Seuls ces éléments sont dessinés."
+
+[codes.AFF-05]
+titre = "Pas"
+definition = "Déplacement au clavier dans la grille."
+
+[codes.AFF-06]
+titre = "Cadre"
+definition = "Éléments touchés par le cadre de sélection."

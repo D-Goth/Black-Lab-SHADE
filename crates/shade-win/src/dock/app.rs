@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
@@ -9,35 +10,39 @@ use std::time::{Duration, Instant, SystemTime};
 use shade_core::config::{Config, Glass, Kind};
 use shade_core::dock::{self, App, Click, DockConfig, Item, Pin, WinTap};
 use shade_core::glass::{Backdrop, text_is_dark};
+use shade_core::icons;
 use shade_core::paint::Font;
 use shade_core::ui::{Box2, Brush, Edit};
 use shade_win::audio::{Source, Volume};
+use shade_win::look::{self, Look};
+use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor, Wallpaper};
-use shade_win::{prompt, shell, sys};
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use shade_win::{bus, prompt, shell, sys};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Power::SetSuspendState;
-use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
-use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{PCWSTR, w};
 
-use crate::apps;
-use crate::bar::{Icons, Spot, down};
-use crate::launcher::{self, Launcher};
-use crate::panel::Panel;
-use crate::status::{self, Status};
-use crate::taskbar;
-use crate::tasks::Tasks;
+use super::apps;
+use super::bar::{Icons, Spot, down};
+use super::launcher::{self, Launcher};
+use super::status::{self, Status};
+use super::taskbar;
+use super::tasks::Tasks;
+use crate::{fichiers, host};
+use shade_win::panel::Panel;
 
 pub const WAKE: u32 = WM_APP + 1;
 const NEXT: u32 = WM_APP + 2;
 const OPEN: u32 = WM_APP + 3;
+pub const HERE: &str = "shade:fichiers";
 const TICK: usize = 1;
 const OURS: usize = 0x5AADE;
 const CLASS: PCWSTR = w!("ShadeDock");
@@ -58,19 +63,13 @@ pub struct Drag {
 // [DAP-03]
 pub enum Then {
     Nothing,
-    Menu(Vec<Row>, i32),
+    Menu(Vec<Row<Act>>, i32),
     Launch(String),
     Command(String),
     Show(isize),
     Toggle,
     CloseStart,
     Keys(VIRTUAL_KEY),
-}
-
-pub enum Row {
-    Item(String, bool, Act),
-    Line,
-    Sub(String, Vec<Row>),
 }
 
 #[derive(Debug, Clone)]
@@ -87,6 +86,7 @@ pub enum Act {
     WinKey,
     Size(f32),
     Autostart,
+    Look(Look),
     Power(Power),
     Quit,
 }
@@ -105,7 +105,7 @@ pub struct Dock {
     pub k: f32,
     pub monitor: Monitor,
     pub edge: i32,
-    pub back: Option<Backdrop>,
+    pub back: Option<Arc<Backdrop>>,
     pub glass: Glass,
     pub dark_text: bool,
     pub turn: u32,
@@ -154,11 +154,6 @@ fn with<R>(f: impl FnOnce(&mut Dock) -> R) -> Option<R> {
 // [DAP-05]
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
-        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let _lock = CreateMutexW(None, false, w!("BlackLabShadeDock"))?;
-        if GetLastError() == ERROR_ALREADY_EXISTS {
-            return Ok(());
-        }
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let class = WNDCLASSW {
             lpfnWndProc: Some(proc),
@@ -169,25 +164,28 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         };
         RegisterClassW(&class);
         let dock = Dock::new()?;
-        if !taskbar::start_guard() {
+        if !host::start_guard() {
             return Err("le gardien qui rétablit la barre de Windows n’a pas démarré".into());
         }
         let root = dock.bar.hwnd;
         ROOT.store(root.0 as isize, Ordering::Relaxed);
+        host::root(host::Part::Bar, root);
+        bus::join(root);
         DOCK.with(|a| *a.borrow_mut() = Some(dock));
         with(|d| {
             d.place();
             d.refresh_apps();
             d.bar.show(true);
         });
-        let hook = |a: u32, b: u32| SetWinEventHook(a, b, None, Some(event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        let mut hooks = Vec::new();
+        let hook = |a: u32, b: u32| SetWinEventHook(a, b, None, Some(event), 0, 0, WINEVENT_OUTOFCONTEXT);
         for (a, b) in [
             (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
             (EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE),
             (EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE),
             (EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED),
         ] {
-            hook(a, b);
+            hooks.push(hook(a, b));
         }
         let _ = RegisterShellHookWindow(root);
         SetTimer(Some(root), TICK, 100, None);
@@ -196,6 +194,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
+        hooks.into_iter().for_each(|h| {
+            let _ = UnhookWinEvent(h);
+        });
+        watch_key(false);
+        bus::leave(root);
+        ROOT.store(0, Ordering::Relaxed);
+        if let Some(d) = DOCK.with(|d| d.borrow_mut().take()) {
+            [d.bar.hwnd, d.start.hwnd, d.tip.hwnd].into_iter().for_each(|h| {
+                let _ = DestroyWindow(h);
+            });
+        }
         taskbar::give_back();
     }
     Ok(())
@@ -203,7 +212,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 // [DAP-06]
 unsafe extern "system" fn event(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, _: i32, _: u32, _: u32) {
-    if object == 0 && !h.is_invalid() {
+    if object == 0 && !h.is_invalid() && !matches!(taskbar::class(h).as_str(), "ShadeDock" | "ShadeMenu" | "ShadeModule") {
         DIRTY.store(true, Ordering::Relaxed);
     }
 }
@@ -332,6 +341,9 @@ impl Dock {
             windows: Vec::new(),
             cfg,
         };
+        for p in d.cfg.epingles.iter_mut().flatten().filter(|p| p.cible.ends_with("shade-fichiers.exe")) {
+            *p = apps::own_pin();
+        }
         if d.cfg.epingles.is_none() {
             d.cfg.epingles = Some(apps::windows_pins());
             d.save();
@@ -350,8 +362,8 @@ impl Dock {
         let all = screen::monitors();
         let Some(m) = all.first().cloned() else { return };
         self.wall = screen::wallpaper(&m);
-        self.back = self.glass.actif.then(|| screen::backdrop(&m, &all, &self.wall, self.glass.flou)).flatten();
-        self.dark_text = text_is_dark(&self.glass, self.back.as_ref());
+        self.back = self.glass.actif.then(|| screen::shared(&m, &all, self.glass.flou)).flatten().map(|b| b.0);
+        self.dark_text = text_is_dark(&self.glass, self.back.as_deref());
         self.turn += 1;
         self.k = m.dpi;
         self.monitor = m;
@@ -456,9 +468,7 @@ impl Dock {
     fn tick(&mut self) {
         self.ticks = self.ticks.wrapping_add(1);
         let f = unsafe { GetForegroundWindow() };
-        let mut pid = 0;
-        unsafe { GetWindowThreadProcessId(f, Some(&mut pid)) };
-        let mine = pid == std::process::id();
+        let mine = unsafe { GetWindowThreadProcessId(f, None) == GetCurrentThreadId() } || taskbar::class(f) == "ShadeMenu";
         if !mine && f.0 as isize != self.front {
             self.front = f.0 as isize;
             self.flash.remove(&self.front);
@@ -470,23 +480,27 @@ impl Dock {
         self.peeking();
         self.bar.show(self.peek.is_none() && (mine || !self.fullscreen(f)));
         if self.ticks.is_multiple_of(10) {
-            let s = stamp(&self.look);
-            if s != self.stamp {
-                self.stamp = s;
-                if let Ok(c) = Config::load(&self.look)
-                    && c.verre != self.glass
-                {
-                    self.glass = c.verre;
-                    self.place();
-                }
-            }
+            self.relook();
             self.keep();
-            if crate::bar::clock().0 != self.shown_time {
+            if super::bar::clock().0 != self.shown_time {
                 self.paint_bar();
             }
         }
         if self.ticks.is_multiple_of(50) && screen::wallpaper(&self.monitor) != self.wall {
             self.place();
+        }
+    }
+
+    // [DAP-39]
+    fn relook(&mut self) {
+        let s = stamp(&self.look);
+        if s != self.stamp {
+            self.stamp = s;
+            let g = look::config().verre;
+            if g != self.glass {
+                self.glass = g;
+                self.place();
+            }
         }
     }
 
@@ -607,13 +621,13 @@ impl Dock {
         }
     }
 
-    fn windows_of(&self, i: usize) -> Vec<Row> {
+    fn windows_of(&self, i: usize) -> Vec<Row<Act>> {
         let short = |t: &str| if t.chars().count() > 70 { t.chars().take(69).chain(['…']).collect() } else { t.to_string() };
-        self.items[i].windows.iter().map(|(h, t)| Row::Item(short(t), *h == self.front, Act::Show(*h))).collect()
+        self.items[i].windows.iter().map(|(h, t)| Row::new(&short(t), Act::Show(*h)).check(*h == self.front)).collect()
     }
 
     // [DAP-24]
-    fn context(&self, s: Option<Spot>) -> Vec<Row> {
+    fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
         let Some(Spot::App(i)) = s.filter(|s| matches!(s, Spot::App(i) if *i < self.items.len())) else {
             return match s {
                 Some(Spot::Ai) => self.ai(),
@@ -626,49 +640,50 @@ impl Dock {
         if !v.is_empty() {
             v.push(Row::Line);
         }
-        v.push(Row::Item(if it.windows.is_empty() { "Ouvrir" } else { "Nouvelle fenêtre" }.into(), false, Act::Launch(it.pin.cible.clone())));
+        v.push(Row::new(if it.windows.is_empty() { "Ouvrir" } else { "Nouvelle fenêtre" }, Act::Launch(it.pin.cible.clone())).icon(icons::EXTERNAL));
         v.push(match it.pinned {
-            Some(p) => Row::Item("Détacher de la barre".into(), false, Act::Unpin(p)),
-            None => Row::Item("Épingler à la barre".into(), false, Act::Pin(i)),
+            Some(p) => Row::new("Détacher de la barre", Act::Unpin(p)).icon(icons::PIN),
+            None => Row::new("Épingler à la barre", Act::Pin(i)).icon(icons::PIN),
         });
         if !it.windows.is_empty() {
             let n = if it.windows.len() > 1 { "Fermer toutes les fenêtres" } else { "Fermer la fenêtre" };
-            v.extend([Row::Line, Row::Item(n.into(), false, Act::Close(it.windows.iter().map(|w| w.0).collect()))]);
+            v.extend([Row::Line, Row::new(n, Act::Close(it.windows.iter().map(|w| w.0).collect())).icon(icons::CLOSE)]);
         }
         v
     }
 
     // [DAP-25]
-    fn ai(&self) -> Vec<Row> {
-        let mut v: Vec<Row> = self.cfg.ia.iter().map(|p| Row::Item(p.nom.clone(), false, Act::Launch(p.cible.clone()))).collect();
-        v.extend([Row::Line, Row::Item("Modifier la liste…".into(), false, Act::EditAi)]);
+    fn ai(&self) -> Vec<Row<Act>> {
+        let mut v: Vec<Row<Act>> = self.cfg.ia.iter().map(|p| Row::new(&p.nom, Act::Launch(p.cible.clone())).icon(icons::SPARK)).collect();
+        v.extend([Row::Line, Row::new("Modifier la liste…", Act::EditAi).icon(icons::PENCIL)]);
         v
     }
 
     // [DAP-26]
-    fn drawer(&self) -> Vec<Row> {
-        if unsafe { FindWindowW(w!("ShadeModule"), None) }.is_err() {
-            return vec![Row::Item("Lancer les modules de bureau".into(), false, Act::Modules)];
-        }
-        let c = Config::load(&self.look).unwrap_or_default();
-        Kind::ALL.iter().map(|k| Row::Item(k.label().into(), c.modules.iter().any(|m| m.module == *k && m.visible), Act::Module(*k))).collect()
+    fn drawer(&self) -> Vec<Row<Act>> {
+        let on = host::running(host::Part::Modules);
+        let c = look::config();
+        let mut v = vec![Row::new("Modules de bureau", Act::Modules).check(on), Row::Line];
+        v.extend(Kind::ALL.iter().map(|k| Row::new(k.label(), Act::Module(*k)).check(on && c.modules.iter().any(|m| m.module == *k && m.visible))));
+        v
     }
 
     // [DAP-27]
-    pub fn settings(&self) -> Vec<Row> {
-        let mut v = vec![Row::Item("Remplacer la barre de Windows".into(), self.cfg.remplacer_barre, Act::Replace)];
+    pub fn settings(&self) -> Vec<Row<Act>> {
+        let mut v = vec![Row::new("Remplacer la barre de Windows", Act::Replace).check(self.cfg.remplacer_barre)];
         if self.cfg.remplacer_barre {
-            v.push(Row::Item("Touche Windows : ouvrir le menu SHADE".into(), self.cfg.touche_windows, Act::WinKey));
+            v.push(Row::new("Touche Windows : menu SHADE", Act::WinKey).check(self.cfg.touche_windows));
         }
         let sizes = [24.0, 28.0, 32.0, 36.0, 42.0, 48.0, 56.0];
         v.extend([
-            Row::Sub("Taille des icônes".into(), sizes.iter().map(|s| Row::Item(format!("{s:.0} px"), self.cfg.taille == *s, Act::Size(*s))).collect()),
-            Row::Item("Démarrer avec Windows".into(), sys::autostart("SHADE Barre"), Act::Autostart),
+            look::rows(&self.glass, Act::Look),
+            Row::sub("Taille des icônes", sizes.iter().map(|s| Row::new(&format!("{s:.0} px"), Act::Size(*s)).check(self.cfg.taille == *s)).collect()),
+            Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
             Row::Line,
-            Row::Item("Gestionnaire des tâches".into(), false, Act::Launch("taskmgr.exe".into())),
-            Row::Item("Paramètres de Windows".into(), false, Act::Launch("ms-settings:".into())),
+            Row::new("Gestionnaire des tâches", Act::Launch("taskmgr.exe".into())).icon(icons::MONITOR),
+            Row::new("Paramètres de Windows", Act::Launch("ms-settings:".into())).icon(icons::SETTINGS),
             Row::Line,
-            Row::Item("Quitter la barre SHADE".into(), false, Act::Quit),
+            Row::new("Quitter SHADE", Act::Quit).icon(icons::POWER),
         ]);
         v
     }
@@ -741,12 +756,12 @@ impl Dock {
         self.refresh();
     }
 
-    fn start_menu(&self, x: f32, y: f32) -> Option<Vec<Row>> {
+    fn start_menu(&self, x: f32, y: f32) -> Option<Vec<Row<Act>>> {
         let Some(launcher::Spot::App(i)) = self.launcher.hit(x, y) else { return None };
         let a = self.launcher.apps.get(*self.launcher.found.get(i)?)?;
         Some(vec![
-            Row::Item("Ouvrir".into(), false, Act::Launch(apps::path_of(&a.id))),
-            Row::Item("Épingler à la barre".into(), false, Act::Pin(usize::MAX - i)),
+            Row::new("Ouvrir", Act::Launch(apps::path_of(&a.id))).icon(icons::EXTERNAL),
+            Row::new("Épingler à la barre", Act::Pin(usize::MAX - i)).icon(icons::PIN),
         ])
     }
 
@@ -761,50 +776,19 @@ impl Dock {
 }
 
 // [DAP-30]
-fn popup(rows: Vec<Row>, at: Option<i32>) -> Option<Act> {
-    fn fill(m: HMENU, rows: Vec<Row>, acts: &mut Vec<Act>) {
-        for r in rows {
-            let _ = unsafe {
-                match r {
-                    Row::Item(t, on, a) => {
-                        acts.push(a);
-                        AppendMenuW(m, if on { MF_STRING | MF_CHECKED } else { MF_STRING }, acts.len(), &HSTRING::from(t.replace('&', "&&")))
-                    }
-                    Row::Line => AppendMenuW(m, MF_SEPARATOR, 0, None),
-                    Row::Sub(t, v) => CreatePopupMenu().and_then(|s| {
-                        fill(s, v, acts);
-                        AppendMenuW(m, MF_POPUP, s.0 as usize, &HSTRING::from(t))
-                    }),
-                }
-            };
-        }
-    }
-    let (owner, top) = with(|d| {
+fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
+    let top = with(|d| {
         d.tip.show(false);
-        (d.bar.hwnd, d.bar.at[1])
+        d.bar.at[1]
     })?;
-    let mut acts = Vec::new();
-    unsafe {
-        let m = CreatePopupMenu().ok()?;
-        fill(m, rows, &mut acts);
-        let p = cursor();
-        let (x, y, flags) = match at {
-            Some(x) => (x, top - 6, TPM_CENTERALIGN | TPM_BOTTOMALIGN),
-            None => (p.x, p.y, TPM_LEFTALIGN | TPM_TOPALIGN),
-        };
-        let before = GetForegroundWindow();
-        let _ = SetForegroundWindow(owner);
-        let r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | flags, x, y, None, owner, None);
-        let _ = DestroyMenu(m);
-        if r.0 == 0 {
-            let _ = SetForegroundWindow(before);
-        }
-        (r.0 as usize).checked_sub(1).and_then(|i| acts.into_iter().nth(i))
-    }
+    menu::show(rows, at.map(|x| Place::Above(x, top)).unwrap_or(Place::Cursor))
 }
 
 // [DAP-31]
 fn launch(t: &str) {
+    if t == HERE {
+        return fichiers::win::open(PathBuf::new(), true);
+    }
     let p = Path::new(t);
     if p.is_absolute() {
         shell::launch(HWND::default(), p, PCWSTR::null(), None, None);
@@ -869,29 +853,21 @@ fn perform(a: Act) {
                 });
             }
         }
-        Act::Modules => {
-            if let Ok(p) = std::env::current_exe() {
-                let p = p.with_file_name("shade.exe");
-                if p.exists() {
-                    launch(&p.to_string_lossy());
-                } else {
-                    sys::alert("Placez shade.exe dans le même dossier que shade-dock.exe pour utiliser les modules.");
-                }
-            }
-        }
+        Act::Modules => host::enable(host::Part::Modules, !host::running(host::Part::Modules)),
         Act::Module(k) => {
-            let Some(p) = with(|d| d.look.clone()) else { return };
-            let r = Config::load(&p).and_then(|mut c| {
-                c.modules.iter_mut().filter(|m| m.module == k).for_each(|m| m.visible = !m.visible);
-                c.save(&p)
-            });
+            let on = host::running(host::Part::Modules);
+            let r = look::edit(|c| c.modules.iter_mut().filter(|m| m.module == k).for_each(|m| m.visible = !on || !m.visible));
             if let Err(e) = r {
                 sys::alert(&e.to_string());
             }
+            if !on {
+                host::enable(host::Part::Modules, true);
+            }
         }
-        Act::Autostart => sys::set_autostart("SHADE Barre", !sys::autostart("SHADE Barre")),
+        Act::Autostart => sys::set_autostart("SHADE", !sys::autostart("SHADE")),
+        Act::Look(l) => look::apply(l),
         Act::Power(p) => power(p),
-        Act::Quit => unsafe { PostQuitMessage(0) },
+        Act::Quit => host::quit(),
         Act::Pin(i) if i > usize::MAX / 2 => {
             with(|d| d.pin_found(usize::MAX - i));
         }
@@ -937,7 +913,7 @@ fn point(l: LPARAM) -> (f32, f32) {
 fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
     let (x, y) = point(l);
     match m {
-        WM_ACTIVATE if w.0 & 0xFFFF == 0 => {
+        WM_ACTIVATE if w.0 & 0xFFFF == 0 && taskbar::class(HWND(l.0 as *mut _)) != "ShadeMenu" => {
             with(Dock::close_start);
         }
         WM_KEYDOWN => then(with(|d| d.launcher_key(VIRTUAL_KEY(w.0 as u16)))),
@@ -981,14 +957,14 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
                     }
                 }
                 Some(launcher::Spot::Power) => {
-                    let row = |t: &str, p| Row::Item(t.into(), false, Act::Power(p));
+                    let row = |t: &str, d, p| Row::new(t, Act::Power(p)).icon(d);
                     let v = vec![
-                        row("Verrouiller", Power::Lock),
-                        row("Mettre en veille", Power::Sleep),
-                        row("Fermer la session", Power::LogOut),
+                        row("Verrouiller", icons::LOCK, Power::Lock),
+                        row("Mettre en veille", icons::MOON, Power::Sleep),
+                        row("Fermer la session", icons::LOGOUT, Power::LogOut),
                         Row::Line,
-                        row("Redémarrer", Power::Restart),
-                        row("Arrêter", Power::Off),
+                        row("Redémarrer", icons::REFRESH, Power::Restart),
+                        row("Arrêter", icons::POWER, Power::Off),
                     ];
                     if let Some(a) = popup(v, None) {
                         perform(a);
@@ -1071,6 +1047,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     Volume::step(Source::Output, (w.0 >> 16) as i16 as f32 / 120.0 * 0.02);
                     d.volume();
                 }
+            });
+        }
+        bus::LOOK => {
+            with(|d| {
+                d.stamp = None;
+                d.relook();
             });
         }
         WM_DISPLAYCHANGE | WM_DPICHANGED => {

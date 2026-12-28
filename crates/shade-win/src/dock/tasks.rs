@@ -12,6 +12,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, GUID, PWSTR};
 
+use super::app::HERE;
+use super::taskbar::class;
+
 const APP_ID: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3), pid: 5 };
 
 // [TSK-01]
@@ -78,7 +81,8 @@ impl Tasks {
                 if title.is_empty() {
                     return None;
                 }
-                let (exe, appid) = self.known.entry(n).or_insert_with(|| identity(h)).clone();
+                let (exe, appid) =
+                    self.known.entry(n).or_insert_with(|| if class(h) == "ShadeFichiers" { (String::new(), HERE.into()) } else { identity(h) }).clone();
                 (!exe.ends_with("\\TextInputHost.exe")).then_some(Task { hwnd: n, title, exe, appid })
             })
             .collect()

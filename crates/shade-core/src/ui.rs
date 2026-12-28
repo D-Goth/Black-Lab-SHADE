@@ -96,6 +96,29 @@ impl Brush {
     }
 }
 
+impl Brush {
+    // [UIX-17]
+    pub fn wrap(&mut self, t: &str, size: f32, room: f32) -> (String, String) {
+        if self.width(t, size, false) <= room {
+            return (t.to_string(), String::new());
+        }
+        let (mut used, mut cut, mut soft) = (0.0, 0, 0);
+        for (i, c) in t.char_indices() {
+            used += self.font.advance(c, false) * size;
+            if used > room {
+                break;
+            }
+            cut = i + c.len_utf8();
+            if matches!(c, ' ' | '-' | '_' | '.') {
+                soft = cut;
+            }
+        }
+        let cut = if soft * 2 > cut { soft } else { cut };
+        let rest = self.elide(t[cut..].trim_start(), size, false, room);
+        (t[..cut].trim_end().to_string(), rest)
+    }
+}
+
 fn stamp(p: &tiny_skia::Path, stroke: Option<f32>) -> Option<Stamp> {
     let b = p.bounds();
     let pad = stroke.unwrap_or(0.0) + 1.0;
@@ -420,6 +443,16 @@ mod tests {
         f.fill(Box2::new(0.0, 0.0, 50.0, 30.0), Color::WHITE);
         assert_eq!(f.px[10 * 50 + 10], 0xFFFF_FFFF);
         assert_ne!(f.px[20 * 50 + 20], 0xFFFF_FFFF);
+    }
+
+    #[test]
+    fn deux_lignes() {
+        let mut b = Brush::new(Font::sans().unwrap());
+        assert_eq!(b.wrap("court", 14.0, 200.0), ("court".into(), String::new()));
+        let (x, y) = b.wrap("Rapport annuel 2026.pdf", 14.0, 110.0);
+        assert_eq!((x.as_str(), y.as_str()), ("Rapport annuel", "2026.pdf"));
+        let (x, y) = b.wrap("étééééééééééééééééééééééééééééé.txt", 14.0, 80.0);
+        assert!(b.width(&x, 14.0, false) <= 80.0 && y.ends_with('…'), "{x} {y}");
     }
 
     #[test]

@@ -1,10 +1,12 @@
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::config::ConfigError;
 use crate::icons;
+use crate::views::View;
 
 // [FIC-01]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -261,6 +263,9 @@ pub struct FilesConfig {
     pub favoris: Vec<String>,
     pub fenetre: Option<[i32; 4]>,
     pub agrandie: bool,
+    pub vue: View,
+    pub taille_icones: f32,
+    pub vues: BTreeMap<String, View>,
 }
 
 impl Default for FilesConfig {
@@ -275,6 +280,9 @@ impl Default for FilesConfig {
             favoris: Vec::new(),
             fenetre: None,
             agrandie: false,
+            vue: View::Details,
+            taille_icones: 96.0,
+            vues: BTreeMap::new(),
         }
     }
 }
@@ -285,8 +293,26 @@ impl FilesConfig {
         let mut c: Self = std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         c.hauteur_ligne = if c.hauteur_ligne.is_finite() { c.hauteur_ligne.clamp(22.0, 64.0) } else { 32.0 };
         c.texte = if c.texte.is_finite() { c.texte.clamp(11.0, 24.0) } else { 14.0 };
+        c.taille_icones = if c.taille_icones.is_finite() { c.taille_icones.clamp(40.0, 256.0) } else { 96.0 };
         c.favoris.truncate(60);
         c
+    }
+
+    // [FIC-16]
+    pub fn view_of(&self, dir: &Path) -> View {
+        self.vues.get(&fold(&dir.to_string_lossy())).copied().unwrap_or(self.vue)
+    }
+
+    pub fn set_view(&mut self, dir: &Path, v: View) {
+        let k = fold(&dir.to_string_lossy());
+        if v == self.vue {
+            self.vues.remove(&k);
+        } else {
+            if self.vues.len() >= 500 {
+                self.vues.pop_first();
+            }
+            self.vues.insert(k, v);
+        }
     }
 
     pub fn save(&self, p: &Path) -> Result<(), ConfigError> {

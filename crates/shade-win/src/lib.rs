@@ -1,6 +1,11 @@
 #![cfg(windows)]
 
 pub mod audio;
+pub mod bus;
+pub mod image;
+pub mod look;
+pub mod menu;
+pub mod panel;
 pub mod prompt;
 pub mod screen;
 pub mod shell;

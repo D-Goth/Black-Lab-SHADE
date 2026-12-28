@@ -12,29 +12,25 @@ use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, draw, glidin
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
 use tiny_skia::{Pixmap, Transform};
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetLocalTime;
-use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, ReleaseCapture, SetCapture, VK_LBUTTON};
-use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
-    SHQueryUserNotificationState, Shell_NotifyIconW,
-};
+use windows::Win32::UI::Shell::{QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, w};
 
-use crate::audio::{Meter, Source, Volume};
-use crate::menu::{self, Action};
-use crate::screen::{self, Monitor, Wallpaper};
-use crate::surface::Surface;
-use crate::{prompt, sensors, services, sys};
+use shade_win::audio::{Meter, Source, Volume};
+use shade_win::screen::{self, Monitor, Wallpaper};
+use shade_win::surface::Surface;
+use shade_win::{bus, look, prompt, sys};
 
-const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
-const TRAY: u32 = WM_APP + 1;
+use super::menu::{self, Action};
+use super::{Life, sensors, services};
+use crate::host;
+
 const PULSE: u32 = WM_APP + 2;
 const CLOCK: usize = 1;
 
@@ -67,7 +63,7 @@ struct App {
     snap: Arc<Mutex<Snapshot>>,
     monitors: Vec<Monitor>,
     walls: Vec<Wallpaper>,
-    backs: Vec<Option<Backdrop>>,
+    backs: Vec<Option<Arc<Backdrop>>>,
     modules: Vec<Module>,
     font: Font,
     look: Look,
@@ -97,11 +93,6 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 // [APP-06]
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
-        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let _lock = CreateMutexW(None, false, w!("BlackLabShade"))?;
-        if GetLastError() == ERROR_ALREADY_EXISTS {
-            return Ok(());
-        }
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let inst = GetModuleHandleW(None)?;
         let class = WNDCLASSW {
@@ -116,7 +107,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let app = App::new(root)?;
         APP.with(|a| *a.borrow_mut() = Some(app));
         with(App::rebuild);
-        tray(root, true);
+        host::root(host::Part::Modules, root);
+        bus::join(root);
         SetTimer(Some(root), CLOCK, 100, None);
         if let Some((want, idle)) = with(|a| (a.want.clone(), a.idle.clone())) {
             pace(root, want, idle);
@@ -126,30 +118,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
-        tray(root, false);
+        bus::leave(root);
+        Life::end();
+        APP.with(|a| a.borrow_mut().take());
     }
     Ok(())
-}
-
-// [APP-07]
-fn tray(root: HWND, on: bool) {
-    let mut d = NOTIFYICONDATAW {
-        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-        hWnd: root,
-        uID: 1,
-        uFlags: NIF_MESSAGE | NIF_TIP | NIF_ICON,
-        uCallbackMessage: TRAY,
-        ..Default::default()
-    };
-    for (d, s) in d.szTip.iter_mut().zip("SHADE".encode_utf16()) {
-        *d = s;
-    }
-    unsafe {
-        if on {
-            d.hIcon = CreateIconFromResourceEx(FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default();
-        }
-        let _ = Shell_NotifyIconW(if on { NIM_ADD } else { NIM_DELETE }, &d);
-    }
 }
 
 fn font_of(name: &str) -> Font {
@@ -190,8 +163,9 @@ impl App {
         let snap = Arc::new(Mutex::new(Snapshot { now: moment(), ..Default::default() }));
         let shared = Arc::new(Mutex::new(cfg.clone()));
         let want = Arc::new(AtomicBool::new(false));
-        sensors::start(snap.clone());
-        services::start(snap.clone(), shared.clone());
+        let life = Life::next();
+        sensors::start(snap.clone(), life);
+        services::start(snap.clone(), shared.clone(), life);
         Ok(Self {
             root,
             stamp: stamp(&path),
@@ -204,7 +178,7 @@ impl App {
             walls: Vec::new(),
             backs: Vec::new(),
             modules: Vec::new(),
-            look: Look::new(FIOLE),
+            look: Look::new(host::FIOLE),
             surface: Surface::new(),
             output: Meter::start(Source::Output, want.clone()),
             input: Meter::start(Source::Input, want.clone()),
@@ -239,8 +213,7 @@ impl App {
     fn rebuild(&mut self) {
         let monitors = screen::monitors();
         let walls: Vec<_> = monitors.iter().map(screen::wallpaper).collect();
-        self.backs =
-            monitors.iter().zip(&walls).map(|(m, w)| self.cfg.verre.actif.then(|| screen::backdrop(m, &monitors, w, self.cfg.verre.flou)).flatten()).collect();
+        self.backs = monitors.iter().map(|m| self.cfg.verre.actif.then(|| screen::shared(m, &monitors, self.cfg.verre.flou)).flatten().map(|b| b.0)).collect();
         self.monitors = monitors;
         self.walls = walls;
         self.layout();
@@ -320,7 +293,7 @@ impl App {
         let Some(mut pix) = Pixmap::new((w * m.scale).ceil() as u32, (h * m.scale).ceil() as u32) else { return };
         let r = self.monitors.get(m.screen).map(|s| s.rect).unwrap_or_default();
         let origin = ((m.at.0 - r.left) as f32, (m.at.1 - r.top) as f32);
-        let back = self.backs.get(m.screen).and_then(Option::as_ref);
+        let back = self.backs.get(m.screen).and_then(Option::as_deref);
         render(&mut pix, back, origin, &shapes(p.module, style, self.drives, m.scale), &self.cfg.verre, m.scale);
         m.glass = pix;
     }
@@ -330,7 +303,7 @@ impl App {
         let m = &mut self.modules[n];
         let p = &self.cfg.modules[m.index];
         let mut pix = m.glass.clone();
-        let back = self.backs.get(m.screen).and_then(Option::as_ref);
+        let back = self.backs.get(m.screen).and_then(Option::as_deref);
         self.look.fg = if text_is_dark(&self.cfg.verre, back) { Color::INK } else { Color::WHITE };
         let Ok(mut s) = self.snap.lock().map(|s| s.clone()) else { return };
         s.phase = self.born.elapsed().as_secs_f32() % 3600.0;
@@ -530,17 +503,11 @@ impl App {
                 let on = c.modules.iter().any(|p| p.module == k && p.visible);
                 c.modules.iter_mut().filter(|p| p.module == k).for_each(|p| p.visible = !on);
             }
-            Action::Accent(v) => c.verre.accent = v.into(),
-            Action::Tint(v) => c.verre.teinte = v.into(),
-            Action::Hardness(v) => c.verre.durete = v,
-            Action::Blur(v) => c.verre.flou = v,
-            Action::Radius(v) => c.verre.arrondi = v,
             Action::Size(v) => c.taille = v,
             Action::Font(v) => {
                 c.police = v.into();
                 self.font = font_of(v);
             }
-            Action::Glass => c.verre.actif = !c.verre.actif,
             Action::PublicIp => c.ip_externe = !c.ip_externe,
             Action::Reset => c.modules.iter_mut().for_each(|p| p.position = None),
             _ => return,
@@ -659,10 +626,10 @@ fn desktop_raised() -> Option<HWND> {
 fn open_menu(h: HWND) {
     let data = with(|a| {
         let i = a.find(h);
-        (a.root, a.cfg.clone(), i.map(|i| a.modules[i].index), a.monitors.clone(), i.and_then(|i| a.monitors.get(a.modules[i].screen)).map(|m| m.name.clone()))
+        (a.cfg.clone(), i.map(|i| a.modules[i].index), a.monitors.clone(), i.and_then(|i| a.monitors.get(a.modules[i].screen)).map(|m| m.name.clone()))
     });
-    let Some((root, cfg, index, monitors, at)) = data else { return };
-    let Some(a) = menu::show(root, &cfg, index, &monitors, at.as_deref()) else { return };
+    let Some((cfg, index, monitors, at)) = data else { return };
+    let Some(a) = menu::show(&cfg, index, &monitors, at.as_deref()) else { return };
     let lines = |t: String| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect::<Vec<_>>();
     let edit = |f: &dyn Fn(&mut Config)| {
         with(|a| {
@@ -674,16 +641,12 @@ fn open_menu(h: HWND) {
     };
     let reveal = |c: &mut Config, k: Kind| c.modules.iter_mut().filter(|p| p.module == k).for_each(|p| p.visible = true);
     match a {
-        Action::Quit => {
-            let _ = unsafe { DestroyWindow(root) };
-        }
+        Action::Quit => host::enable(host::Part::Modules, false),
+        Action::Look(l) => look::apply(l),
         Action::OpenConfig => {
             if let Some(p) = with(|a| a.path.display().to_string()) {
                 sys::open(&p);
             }
-        }
-        Action::Autostart => {
-            sys::set_autostart("SHADE", !sys::autostart("SHADE"));
         }
         Action::City => {
             let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLaissez vide pour désactiver la météo.";
@@ -735,7 +698,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         WM_TIMER if w.0 == CLOCK => {
             with(App::tick);
         }
-        TRAY if matches!(l.0 as u32 & 0xFFFF, WM_RBUTTONUP | WM_LBUTTONUP) => open_menu(h),
+        bus::LOOK if root => {
+            with(App::reload);
+        }
         WM_RBUTTONUP if !root => open_menu(h),
         WM_LBUTTONDOWN if !root => {
             let p = cursor();

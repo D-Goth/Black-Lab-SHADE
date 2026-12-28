@@ -4,11 +4,29 @@
 
 ![Explorateur de fichiers](docs/images/fichiers.jpg)
 
-> **État : en développement.** L’explorateur de fichiers, la barre des tâches et les modules de bureau sont utilisables. Le remplacement complet d’`explorer.exe` est l’étape suivante.
+> **État : en développement.** Une seule application, `shade.exe`, gère la barre des tâches, les fenêtres de dossiers, les menus et les modules de bureau. Le remplacement complet d’`explorer.exe` est l’étape suivante.
+
+## Une seule application
+
+Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affiche ; tout le reste s’active depuis ses menus ou depuis l’icône près de l’horloge de Windows.
+
+- **Un seul programme** : les parties partagent le fond de verre et les réglages. Chacune a son propre fil : un gros dossier ne ralentit pas la barre.
+- **Une seule apparence** : accent, teinte, dureté, flou et arrondi changent partout à la fois, sans redémarrage.
+- **Menus en verre** : les menus de SHADE, et ceux que les autres applications ajoutent aux fichiers (7-Zip, « Envoyer vers »…).
+
+| Commande | Effet |
+|---|---|
+| `shade.exe` | Lancer SHADE |
+| `shade.exe "C:\Dossier"` | Ouvrir un dossier |
+| `shade.exe --fichiers` | Ouvrir l’explorateur |
+| `shade.exe --rendre` | Rétablir la barre de Windows |
+
+![Menus](docs/images/menus.jpg)
 
 ## Explorateur de fichiers
 
-`shade-fichiers.exe` remplace les fenêtres de dossiers de Windows.
+- **Cinq vues** : détails, liste, icônes (de 40 à 256 px), tuiles et galerie. Le choix est retenu pour chaque dossier.
+- **Miniatures** des images, vidéos et PDF, chargées à côté de l’affichage. Un fichier « en ligne seulement » (OneDrive) n’est jamais téléchargé pour un aperçu.
 
 - Onglets, historique, chemin cliquable, favoris, disques avec leur occupation, volet d’aperçu.
 - Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
@@ -25,11 +43,15 @@
 | Ctrl+F, puis Entrée | Filtrer, puis chercher dans les sous-dossiers |
 | F2, Suppr, Maj+Suppr | Renommer, corbeille, suppression définitive |
 | Ctrl+Maj+N | Nouveau dossier |
+| Ctrl+Maj+1 à 5 | Changer de vue |
+| Ctrl+N | Nouvelle fenêtre |
 | Ctrl+H | Fichiers cachés |
-| Ctrl+molette | Taille des lignes |
-| Maj+clic droit | Menu Windows complet |
+| Ctrl+molette | Taille des lignes ou des icônes |
+| Maj+clic droit | Options ajoutées par les autres applications |
 
-Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+E avec SHADE. Ce choix ne touche que votre compte et se retire au même endroit. Décochez-le avant de supprimer `shade-fichiers.exe`.
+Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+E avec SHADE. Ce choix ne touche que votre compte et se retire au même endroit. Décochez-le avant de supprimer `shade.exe`.
+
+![Vue en icônes](docs/images/vues.jpg)
 
 Limites actuelles : pas d’annulation (Ctrl+Z), et certaines applications ouvrent encore l’Explorateur de Windows pour « Afficher dans le dossier ».
 
@@ -37,10 +59,10 @@ Limites actuelles : pas d’annulation (Ctrl+Z), et certaines applications ouvre
 
 ![Barre et menu](docs/images/barre.jpg)
 
-`shade-dock.exe` affiche une barre flottante sur l’écran principal : menu avec recherche, applications épinglées et ouvertes, assistants IA, tiroir à modules, réseau, batterie, volume et horloge.
+SHADE affiche une barre flottante sur l’écran principal : menu avec recherche, applications épinglées et ouvertes, assistants IA, tiroir à modules, réseau, batterie, volume et horloge.
 
 - **Essai sans risque** : au premier lancement, la barre s’affiche au-dessus de celle de Windows et reprend ses épingles. Clic droit, puis « Remplacer la barre de Windows », pour masquer celle de Windows.
-- **Retour garanti** : un processus gardien rétablit la barre de Windows dès que SHADE s’arrête, même après un plantage. En dernier recours, `shade-dock.exe --rendre` fait la même chose.
+- **Retour garanti** : un processus gardien rétablit la barre de Windows dès que SHADE s’arrête, même après un plantage. En dernier recours, `shade.exe --rendre` fait la même chose.
 - **Aucun réglage de Windows n’est modifié** : la barre est masquée pour la session en cours seulement.
 
 | Action | Effet |
@@ -71,7 +93,7 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 
 ## Utilisation des modules
 
-Lancez `shade.exe`, sans installation ni droit administrateur.
+Affichez-les depuis le tiroir à modules de la barre.
 
 | Action | Effet |
 |---|---|
@@ -125,7 +147,7 @@ docs/                nomenclature du code
 
 Le code `unsafe` est limité à `shade-win`, pour les appels à Windows ; le moteur n’en contient pas.
 
-Merci à [RustyFiles](https://github.com/gelenmedya/rustyfiles) (MIT) : ses notes sur la zone de travail de Windows ont servi à mettre au point la barre des tâches.
+Merci à [RustyFiles](https://github.com/gelenmedya/rustyfiles) (MIT) : ses notes sur la zone de travail de Windows ont servi à mettre au point la barre des tâches, et ses vues ont inspiré celles de l’explorateur.
 
 Le code ne contient pas de commentaires : chaque élément porte un code de référence, expliqué dans [docs/NOMENCLATURE.md](docs/NOMENCLATURE.md).
 

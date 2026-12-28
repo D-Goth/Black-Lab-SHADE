@@ -9,10 +9,10 @@ use tiny_skia::Pixmap;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
 
-use crate::app::Dock;
-use crate::apps::{Order, Picture};
-use crate::panel::Skin;
-use crate::status::Net;
+use super::app::{Dock, HERE};
+use super::apps::{Order, Picture};
+use super::status::Net;
+use shade_win::panel::Skin;
 
 pub fn down(k: i32) -> bool {
     unsafe { GetKeyState(k) < 0 }
@@ -139,7 +139,7 @@ impl Dock {
         let r = self.radius().min(h / 2.0);
         let (ink, accent) = (self.ink(), self.accent());
         let m = self.monitor.clone();
-        let skin = Skin { back: self.back.as_ref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         self.bar.begin([x, y, w as i32, h as i32], r, &skin);
         self.hits.clear();
         let (f, b) = (&mut self.bar.frame, &mut self.brush);
@@ -171,7 +171,7 @@ impl Dock {
                 f.round(b, z, ir, ink.alpha(a));
             }
             let iy = cy + 4.0 * k - lift * 3.0 * k;
-            if it.pin.programme.ends_with("\\shade-fichiers.exe") {
+            if it.pin.appid == HERE {
                 f.icon(b, icons::FOLDER, px + 4.0 * k, iy, icon, accent, true);
             } else {
                 match self.icons.get(&it.key, icon as u32, || it.pin.cible.clone()) {
@@ -277,7 +277,7 @@ impl Dock {
         let x = (self.bar.at[0] + (z.x + z.w / 2.0) as i32 - w / 2).clamp(m.rect.left + 4, (m.rect.right - w - 4).max(m.rect.left + 4));
         let y = self.bar.at[1] - h - (8.0 * k) as i32;
         let (ink, r) = (self.ink(), self.radius().min(10.0 * k));
-        let skin = Skin { back: self.back.as_ref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         self.tip.begin([x, y, w, h], r, &skin);
         self.tip.frame.text(&mut self.brush, w as f32 / 2.0, 20.0 * k, 13.0 * k, &t, Align::Center, false, ink);
         self.tip.present();

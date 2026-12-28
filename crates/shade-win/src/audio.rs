@@ -1,0 +1,225 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use shade_core::spectrum::{Analyzer, BULLSEYE, KARR, KITT, Levels, Tuning, VOX};
+use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Media::Audio::{
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, EDataFlow, IAudioCaptureClient, IAudioClient, IMMDevice,
+    IMMDeviceEnumerator, MMDeviceEnumerator, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eConsole, eRender,
+};
+use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree};
+use windows::core::Result;
+
+const TUNINGS: [Tuning; 4] = [BULLSEYE, KITT, KARR, VOX];
+
+// [AUD-01]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Output,
+    Input,
+}
+
+impl Source {
+    fn flow(self) -> EDataFlow {
+        if self == Source::Output { eRender } else { eCapture }
+    }
+}
+
+// [AUD-02]
+pub struct Meter {
+    levels: Arc<Mutex<[Levels; 4]>>,
+    pub active: Arc<AtomicBool>,
+}
+
+impl Meter {
+    pub fn start(src: Source) -> Self {
+        let m = Self { levels: Arc::default(), active: Arc::new(AtomicBool::new(false)) };
+        let (l, a) = (m.levels.clone(), m.active.clone());
+        thread::spawn(move || {
+            let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+            loop {
+                if a.load(Ordering::Relaxed) {
+                    let _ = listen(src, &l, &a);
+                    if let Ok(mut g) = l.lock() {
+                        *g = Default::default();
+                    }
+                }
+                thread::sleep(Duration::from_millis(700));
+            }
+        });
+        m
+    }
+
+    // [AUD-03]
+    pub fn levels(&self, src: Source, variant: usize) -> Levels {
+        let i = match (src, variant) {
+            (_, 0 | 1) => 0,
+            (Source::Output, 2) => 1,
+            (Source::Output, _) => 2,
+            (Source::Input, _) => 3,
+        };
+        self.levels.lock().map(|l| l[i]).unwrap_or_default()
+    }
+}
+
+// [AUD-04]
+fn device(src: Source) -> Result<IMMDevice> {
+    unsafe {
+        let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        e.GetDefaultAudioEndpoint(src.flow(), eConsole)
+    }
+}
+
+fn device_id(d: &IMMDevice) -> Result<String> {
+    unsafe {
+        let p = d.GetId()?;
+        let s = p.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(p.0 as *const _));
+        Ok(s)
+    }
+}
+
+// [AUD-05]
+#[derive(Clone, Copy)]
+struct Format {
+    rate: f32,
+    channels: usize,
+    bytes: usize,
+    float: bool,
+}
+
+unsafe fn format_of(p: *const WAVEFORMATEX) -> Format {
+    let f = unsafe { p.read_unaligned() };
+    let tag = if f.wFormatTag == 0xFFFE {
+        let e = unsafe { (p as *const WAVEFORMATEXTENSIBLE).read_unaligned() };
+        let g = e.SubFormat;
+        g.data1 as u16
+    } else {
+        f.wFormatTag
+    };
+    Format { rate: f.nSamplesPerSec as f32, channels: f.nChannels.max(1) as usize, bytes: f.wBitsPerSample as usize / 8, float: tag == 3 }
+}
+
+// [AUD-06]
+fn sample(b: &[u8], f: Format) -> f32 {
+    match (f.float, b) {
+        (true, [a, b, c, d]) => f32::from_le_bytes([*a, *b, *c, *d]),
+        (false, [a, b]) => i16::from_le_bytes([*a, *b]) as f32 / 32768.0,
+        (false, [a, b, c]) => i32::from_le_bytes([0, *a, *b, *c]) as f32 / 2_147_483_648.0,
+        (false, [a, b, c, d]) => i32::from_le_bytes([*a, *b, *c, *d]) as f32 / 2_147_483_648.0,
+        _ => 0.0,
+    }
+}
+
+// [AUD-07]
+fn listen(src: Source, out: &Mutex<[Levels; 4]>, active: &AtomicBool) -> Result<()> {
+    let dev = device(src)?;
+    let id = device_id(&dev)?;
+    let (client, cap, fmt) = unsafe {
+        let c: IAudioClient = dev.Activate(CLSCTX_ALL, None)?;
+        let wf = c.GetMixFormat()?;
+        let fmt = format_of(wf);
+        let flags = if src == Source::Output { AUDCLNT_STREAMFLAGS_LOOPBACK } else { 0 };
+        let r = c.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 2_000_000, 0, wf, None);
+        CoTaskMemFree(Some(wf as *const _));
+        r?;
+        let cap: IAudioCaptureClient = c.GetService()?;
+        c.Start()?;
+        (c, cap, fmt)
+    };
+    let mut an = Analyzer::default();
+    let mut lv = [Levels::default(); 4];
+    let (mut last, mut heard, mut checked) = (Instant::now(), Instant::now(), Instant::now());
+    let r = loop {
+        thread::sleep(Duration::from_millis(30));
+        if !active.load(Ordering::Relaxed) {
+            break Ok(());
+        }
+        match drain(&cap, &mut an, fmt) {
+            Ok(true) => heard = Instant::now(),
+            Ok(false) => {}
+            Err(e) => break Err(e),
+        }
+        let dt = last.elapsed().as_secs_f32() * 1000.0;
+        last = Instant::now();
+        let quiet = heard.elapsed() > Duration::from_millis(120);
+        if !quiet {
+            an.analyze();
+        } else if lv.iter().all(Levels::silent) {
+            thread::sleep(Duration::from_millis(40));
+        }
+        for (l, t) in lv.iter_mut().zip(&TUNINGS) {
+            l.follow(if quiet { [0.0; 7] } else { an.bands(t, fmt.rate) }, t, dt);
+        }
+        if let Ok(mut g) = out.lock() {
+            *g = lv;
+        }
+        if checked.elapsed() > Duration::from_secs(3) {
+            checked = Instant::now();
+            if device(src).and_then(|d| device_id(&d)).is_ok_and(|n| n != id) {
+                break Ok(());
+            }
+        }
+    };
+    let _ = unsafe { client.Stop() };
+    r
+}
+
+// [AUD-08]
+fn drain(cap: &IAudioCaptureClient, an: &mut Analyzer, f: Format) -> Result<bool> {
+    let mut heard = false;
+    unsafe {
+        while cap.GetNextPacketSize()? > 0 {
+            let (mut data, mut frames, mut flags) = (std::ptr::null_mut(), 0u32, 0u32);
+            cap.GetBuffer(&mut data, &mut frames, &mut flags, None, None)?;
+            if flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 == 0 && !data.is_null() && f.bytes > 0 {
+                let raw = std::slice::from_raw_parts(data, frames as usize * f.channels * f.bytes);
+                let mut peak = 0.0f32;
+                an.push(raw.chunks_exact(f.channels * f.bytes).map(|fr| {
+                    let v = fr.chunks_exact(f.bytes).map(|s| sample(s, f)).sum::<f32>() / f.channels as f32;
+                    peak = peak.max(v.abs());
+                    v
+                }));
+                heard |= peak > 1e-5;
+            }
+            cap.ReleaseBuffer(frames)?;
+        }
+    }
+    Ok(heard)
+}
+
+// [AUD-09]
+pub struct Volume;
+
+impl Volume {
+    fn endpoint(src: Source) -> Result<IAudioEndpointVolume> {
+        unsafe { device(src)?.Activate(CLSCTX_ALL, None) }
+    }
+
+    pub fn read(src: Source) -> Option<(f32, bool)> {
+        let e = Self::endpoint(src).ok()?;
+        unsafe { Some((e.GetMasterVolumeLevelScalar().ok()?, e.GetMute().ok()?.as_bool())) }
+    }
+
+    pub fn step(src: Source, d: f32) {
+        if let Ok(e) = Self::endpoint(src) {
+            unsafe {
+                let v = e.GetMasterVolumeLevelScalar().unwrap_or(0.0);
+                let _ = e.SetMasterVolumeLevelScalar((v + d).clamp(0.0, 1.0), std::ptr::null());
+                let _ = e.SetMute(false, std::ptr::null());
+            }
+        }
+    }
+
+    pub fn toggle(src: Source) {
+        if let Ok(e) = Self::endpoint(src) {
+            unsafe {
+                if let Ok(m) = e.GetMute() {
+                    let _ = e.SetMute(!m.as_bool(), std::ptr::null());
+                }
+            }
+        }
+    }
+}

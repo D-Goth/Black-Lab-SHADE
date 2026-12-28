@@ -1,0 +1,51 @@
+use std::path::PathBuf;
+
+use windows::Win32::Foundation::{ERROR_SUCCESS, WIN32_ERROR};
+use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL};
+use windows::core::{HSTRING, PCWSTR, w};
+
+const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+
+// [SYS-01]
+pub fn alert(text: &str) {
+    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("SHADE"), MB_OK | MB_ICONERROR) };
+}
+
+// [SYS-02]
+pub fn open(target: &str) {
+    unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(target), None, None, SW_SHOWNORMAL) };
+}
+
+// [SYS-03]
+pub fn config_path() -> Option<PathBuf> {
+    std::env::var_os("SHADE_REGLAGES").map(PathBuf::from).or_else(|| std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("SHADE").join("reglages.json")))
+}
+
+// [SYS-04]
+pub fn reg_text(root: HKEY, key: &str, value: &str) -> Option<String> {
+    let mut buf = [0u16; 1024];
+    let mut len = (buf.len() * 2) as u32;
+    let r = unsafe { RegGetValueW(root, &HSTRING::from(key), &HSTRING::from(value), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) };
+    (r == ERROR_SUCCESS).then(|| wide(&buf[..(len as usize / 2).min(buf.len())]))
+}
+
+// [SYS-05]
+pub fn autostart() -> bool {
+    reg_text(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "SHADE").is_some()
+}
+
+pub fn set_autostart(on: bool) -> WIN32_ERROR {
+    if !on {
+        return unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("SHADE")) };
+    }
+    let exe = std::env::current_exe().unwrap_or_default();
+    let v: Vec<u16> = format!("\"{}\"", exe.display()).encode_utf16().chain([0]).collect();
+    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("SHADE"), REG_SZ.0, Some(v.as_ptr().cast()), (v.len() * 2) as u32) }
+}
+
+// [SYS-06]
+pub fn wide(b: &[u16]) -> String {
+    String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]).trim().to_string()
+}

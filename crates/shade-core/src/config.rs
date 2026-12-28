@@ -1,0 +1,305 @@
+use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+// [CFG-01]
+#[derive(Debug, Error)]
+pub enum ConfigError {
+    #[error("lecture ou écriture des réglages : {0}")]
+    Io(#[from] std::io::Error),
+    #[error("réglages illisibles : {0}")]
+    Json(#[from] serde_json::Error),
+}
+
+// [CFG-02]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Style {
+    Monolith,
+    Orbit,
+}
+
+// [CFG-03]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Clock,
+    Disk,
+    System,
+    Media,
+    Weather,
+    Network,
+    Ip,
+    Date,
+    Rss,
+    Stocks,
+    Mic,
+    Volume,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 12] = [
+        Kind::Clock,
+        Kind::Disk,
+        Kind::System,
+        Kind::Media,
+        Kind::Weather,
+        Kind::Network,
+        Kind::Ip,
+        Kind::Date,
+        Kind::Rss,
+        Kind::Stocks,
+        Kind::Mic,
+        Kind::Volume,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Clock => "Horloge",
+            Kind::Disk => "Stockage",
+            Kind::System => "Dashboard",
+            Kind::Media => "Média",
+            Kind::Weather => "Météo",
+            Kind::Network => "Réseau",
+            Kind::Ip => "Infos IP",
+            Kind::Date => "Calendrier",
+            Kind::Rss => "Flux RSS",
+            Kind::Stocks => "Bourse",
+            Kind::Mic => "Micro",
+            Kind::Volume => "Volume",
+        }
+    }
+
+    pub fn variants(self) -> &'static [&'static str] {
+        match self {
+            Kind::Clock => &["Analogique", "Numérique"],
+            Kind::Media => &["Bullseye", "Bullseye inversé", "K.I.T.T.", "K.A.R.R."],
+            Kind::Mic => &["Bullseye", "Bullseye inversé", "Vox Box", "Vox Box inversé"],
+            _ => &[],
+        }
+    }
+}
+
+// [CFG-04]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Placement {
+    pub module: Kind,
+    #[serde(default)]
+    pub ecran: Option<String>,
+    #[serde(default)]
+    pub position: Option<(f32, f32)>,
+    #[serde(default)]
+    pub style: Option<Style>,
+    #[serde(default)]
+    pub variante: usize,
+    #[serde(default = "yes")]
+    pub visible: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Placement {
+    pub fn new(module: Kind, visible: bool) -> Self {
+        Self { module, ecran: None, position: None, style: None, variante: 0, visible }
+    }
+}
+
+// [CFG-05]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Glass {
+    pub actif: bool,
+    pub teinte: String,
+    pub accent: String,
+    pub durete: f32,
+    pub flou: f32,
+    pub arrondi: f32,
+}
+
+impl Default for Glass {
+    fn default() -> Self {
+        Self { actif: true, teinte: "#0f0f12".into(), accent: "#ff1654".into(), durete: 62.0, flou: 22.0, arrondi: 20.0 }
+    }
+}
+
+// [CFG-06]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Weather {
+    pub ville: String,
+}
+
+// [CFG-07]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rss {
+    pub flux: Vec<String>,
+    pub minutes: u32,
+}
+
+impl Default for Rss {
+    fn default() -> Self {
+        Self { flux: Vec::new(), minutes: 20 }
+    }
+}
+
+// [CFG-08]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Stocks {
+    pub valeurs: Vec<String>,
+    pub minutes: u32,
+}
+
+impl Default for Stocks {
+    fn default() -> Self {
+        Self { valeurs: Vec::new(), minutes: 10 }
+    }
+}
+
+// [CFG-09]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub style: Style,
+    pub police: String,
+    pub taille: f32,
+    pub verre: Glass,
+    pub ip_externe: bool,
+    pub meteo: Weather,
+    pub rss: Rss,
+    pub bourse: Stocks,
+    pub modules: Vec<Placement>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        let hidden = [Kind::Date, Kind::Rss, Kind::Stocks];
+        Self {
+            style: Style::Monolith,
+            police: "doto".into(),
+            taille: 100.0,
+            verre: Glass::default(),
+            ip_externe: false,
+            meteo: Weather::default(),
+            rss: Rss::default(),
+            bourse: Stocks::default(),
+            modules: Kind::ALL.iter().map(|k| Placement::new(*k, !hidden.contains(k))).collect(),
+        }
+    }
+}
+
+impl Config {
+    // [CFG-10]
+    pub fn sanitize(mut self) -> Self {
+        let clamp = |v: f32, lo: f32, hi: f32, def: f32| if v.is_finite() { v.clamp(lo, hi) } else { def };
+        self.taille = clamp(self.taille, 50.0, 200.0, 100.0);
+        self.verre.durete = clamp(self.verre.durete, 0.0, 100.0, 62.0);
+        self.verre.flou = clamp(self.verre.flou, 0.0, 60.0, 22.0);
+        self.verre.arrondi = clamp(self.verre.arrondi, 0.0, 60.0, 20.0);
+        self.rss.minutes = self.rss.minutes.clamp(5, 1440);
+        self.bourse.minutes = self.bourse.minutes.clamp(5, 1440);
+        self.rss.flux.retain(|u| is_web_url(u));
+        self.rss.flux.truncate(20);
+        self.bourse.valeurs.retain(|s| is_symbol(s));
+        self.bourse.valeurs.truncate(20);
+        self.modules.truncate(64);
+        for m in &mut self.modules {
+            if m.variante >= m.module.variants().len().max(1) {
+                m.variante = 0;
+            }
+            if m.position.is_some_and(|(x, y)| !x.is_finite() || !y.is_finite()) {
+                m.position = None;
+            }
+        }
+        for k in Kind::ALL {
+            if !self.modules.iter().any(|m| m.module == k) {
+                self.modules.push(Placement::new(k, false));
+            }
+        }
+        self
+    }
+
+    // [CFG-11]
+    pub fn load(path: &Path) -> Result<Self, ConfigError> {
+        match fs::read_to_string(path) {
+            Ok(t) => Ok(serde_json::from_str::<Config>(t.trim_start_matches('\u{feff}'))?.sanitize()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    // [CFG-12]
+    pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
+        fs::rename(&tmp, path)?;
+        Ok(())
+    }
+
+    pub fn style_of(&self, p: &Placement) -> Style {
+        p.style.unwrap_or(self.style)
+    }
+}
+
+// [CFG-13]
+pub fn is_web_url(u: &str) -> bool {
+    let rest = u.strip_prefix("https://").or_else(|| u.strip_prefix("http://"));
+    rest.is_some_and(|r| !r.is_empty() && !r.starts_with('/')) && u.len() < 2048 && u.chars().all(|c| !c.is_control() && c != ' ' && c != '"')
+}
+
+// [CFG-14]
+pub fn is_symbol(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 24 && s.chars().all(|c| c.is_ascii_alphanumeric() || ".-=^".contains(c))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valeurs_par_defaut_sans_reseau() {
+        let c = Config::default();
+        assert!(c.rss.flux.is_empty() && c.bourse.valeurs.is_empty() && c.meteo.ville.is_empty() && !c.ip_externe);
+    }
+
+    #[test]
+    fn fichier_partiel_complete() {
+        let c: Config = serde_json::from_str(r#"{"style":"orbit","verre":{"flou":900},"modules":[{"module":"mic","variante":9}]}"#).unwrap();
+        let c = c.sanitize();
+        assert_eq!(c.style, Style::Orbit);
+        assert_eq!(c.verre.flou, 60.0);
+        assert_eq!(c.modules[0].variante, 0);
+        assert_eq!(c.modules.len(), Kind::ALL.len());
+    }
+
+    #[test]
+    fn adresses_filtrees() {
+        assert!(is_web_url("https://black-lab.fr/rss"));
+        for u in ["file:///c:/x", "javascript:alert(1)", "https://", "http:///x", "https://a b"] {
+            assert!(!is_web_url(u), "{u}");
+        }
+        assert!(is_symbol("^FCHI") && is_symbol("BTC-EUR") && !is_symbol("A/B") && !is_symbol("a?b"));
+    }
+
+    #[test]
+    fn aller_retour() {
+        let dir = std::env::temp_dir().join(format!("shade-{}", std::process::id()));
+        let p = dir.join("reglages.json");
+        let mut c = Config::default();
+        c.modules[0].position = Some((12.0, 34.0));
+        c.save(&p).unwrap();
+        assert_eq!(Config::load(&p).unwrap(), c);
+        fs::write(&p, "{").unwrap();
+        assert!(Config::load(&p).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

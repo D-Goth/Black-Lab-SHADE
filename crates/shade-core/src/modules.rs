@@ -1,0 +1,719 @@
+use tiny_skia::{ColorU8, Pixmap};
+
+use crate::config::{Kind, Style};
+use crate::feeds::{Forecast, Headline, Quote, Sky};
+use crate::glass::Shape;
+use crate::icons;
+use crate::paint::{Align, Canvas, Color};
+use crate::spectrum::Levels;
+
+pub const TILE_H: f32 = 260.0;
+pub const DISC: f32 = 160.0;
+const GAP: f32 = 6.0;
+
+// [MOD-01]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Drive {
+    pub name: String,
+    pub used: f32,
+    pub free: String,
+}
+
+// [MOD-02]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Moment {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+    pub weekday: u32,
+    pub hour: u32,
+    pub minute: u32,
+    pub second: u32,
+}
+
+// [MOD-03]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Track {
+    pub title: String,
+    pub artist: String,
+    pub progress: f32,
+    pub playing: bool,
+}
+
+// [MOD-04]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Remote<T> {
+    #[default]
+    Unset,
+    Loading,
+    Failed,
+    Ready(T),
+}
+
+// [MOD-05]
+#[derive(Debug, Clone, Default)]
+pub struct Snapshot {
+    pub now: Moment,
+    pub tick: u64,
+    pub cpu: f32,
+    pub cpu_name: String,
+    pub ram: f32,
+    pub ram_text: String,
+    pub gpu: Option<f32>,
+    pub gpu_name: String,
+    pub drives: Vec<Drive>,
+    pub net_in: f32,
+    pub net_out: f32,
+    pub net_hist: Vec<(f32, f32)>,
+    pub host: String,
+    pub ip_local: String,
+    pub ip_public: Remote<String>,
+    pub uptime: String,
+    pub track: Option<Track>,
+    pub volume: f32,
+    pub muted: bool,
+    pub mic_muted: bool,
+    pub weather: Remote<Forecast>,
+    pub news: Remote<Vec<Headline>>,
+    pub news_at: usize,
+    pub quotes: Remote<Vec<Quote>>,
+    pub media: Levels,
+    pub mic: Levels,
+}
+
+// [MOD-06]
+pub struct Look {
+    pub fg: Color,
+    pub accent: Color,
+    pub logos: Option<[Pixmap; 2]>,
+}
+
+impl Look {
+    // [MOD-26]
+    pub fn new(png: &[u8]) -> Self {
+        let ink = |mut p: Pixmap| {
+            for c in p.pixels_mut() {
+                *c = ColorU8::from_rgba(20, 20, 22, c.alpha()).premultiply();
+            }
+            p
+        };
+        Self { fg: Color::WHITE, accent: Color::WHITE, logos: Pixmap::decode_png(png).ok().map(|p| [p.clone(), ink(p)]) }
+    }
+}
+
+const DAYS: [&str; 7] = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+fn day(m: &Moment) -> &'static str {
+    DAYS[m.weekday as usize % 7]
+}
+
+fn month(m: &Moment) -> &'static str {
+    MONTHS[(m.month.max(1) as usize - 1) % 12]
+}
+
+// [MOD-07]
+pub fn discs(k: Kind, drives: usize) -> usize {
+    match k {
+        Kind::Clock | Kind::System => 3,
+        Kind::Disk => drives.clamp(1, 6),
+        _ => 1,
+    }
+}
+
+// [MOD-08]
+pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
+    match s {
+        Style::Monolith => (
+            match k {
+                Kind::Clock => 280.0,
+                Kind::Disk => 360.0,
+                Kind::System => 440.0,
+                Kind::Rss => 440.0,
+                Kind::Ip | Kind::Stocks => 230.0,
+                _ => 200.0,
+            },
+            TILE_H,
+        ),
+        Style::Orbit => {
+            let n = discs(k, drives) as f32;
+            let long = n * DISC + (n - 1.0) * GAP;
+            if k == Kind::System { (DISC, long) } else { (long, DISC) }
+        }
+    }
+}
+
+// [MOD-09]
+pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
+    match s {
+        Style::Monolith => {
+            let (w, h) = size(k, s, drives);
+            vec![Shape::Tile { x: 0.0, y: 0.0, w: w * scale, h: h * scale }]
+        }
+        Style::Orbit => (0..discs(k, drives))
+            .map(|i| {
+                let d = (i as f32 * (DISC + GAP) + DISC / 2.0) * scale;
+                let c = DISC / 2.0 * scale;
+                if k == Kind::System { Shape::Disc { x: c, y: d, r: c } } else { Shape::Disc { x: d, y: c, r: c } }
+            })
+            .collect(),
+    }
+}
+
+// [MOD-10]
+pub fn animated(k: Kind) -> bool {
+    matches!(k, Kind::Media | Kind::Mic)
+}
+
+// [MOD-11]
+pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: &Look) {
+    let mut p = Pen { c, d, l, v: variant };
+    match s {
+        Style::Monolith => p.tile(k),
+        Style::Orbit => p.orbit(k),
+    }
+}
+
+// [MOD-12]
+struct Pen<'a, 'b> {
+    c: &'a mut Canvas<'b>,
+    d: &'a Snapshot,
+    l: &'a Look,
+    v: usize,
+}
+
+fn pct(v: f32) -> String {
+    format!("{:.0}%", v.clamp(0.0, 100.0))
+}
+
+// [MOD-13]
+pub fn rate(bytes: f32) -> String {
+    let b = bytes.max(0.0);
+    if b < 1000.0 {
+        format!("{b:.0} o/s")
+    } else if b < 1e6 {
+        format!("{:.0} Ko/s", b / 1e3)
+    } else {
+        format!("{:.1} Mo/s", b / 1e6).replace('.', ",")
+    }
+}
+
+// [MOD-14]
+pub fn clip(t: &str, n: usize) -> String {
+    if t.chars().count() <= n { t.to_string() } else { t.chars().take(n.saturating_sub(1)).collect::<String>().trim_end().to_string() + "…" }
+}
+
+// [MOD-15]
+pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut words = t.split(' ').peekable();
+    while let Some(w) = words.next() {
+        let len = out.last().map(|l| l.chars().count()).unwrap_or(0);
+        if len > 0 && len + 1 + w.chars().count() > n {
+            if out.len() == lines {
+                let rest = format!("{} {w}", out[lines - 1]);
+                out[lines - 1] = clip(&format!("{rest} {}", words.collect::<Vec<_>>().join(" ")), n);
+                return out;
+            }
+            out.push(String::new());
+        }
+        if let Some(l) = out.last_mut() {
+            if !l.is_empty() {
+                l.push(' ');
+            }
+            l.push_str(&clip(w, n));
+        }
+    }
+    out
+}
+
+fn sky_icon(s: Sky) -> &'static str {
+    match s {
+        Sky::Clear => icons::SUN,
+        Sky::Partly => icons::PARTLY,
+        Sky::Cloud => icons::CLOUD,
+        Sky::Fog => icons::FOG,
+        Sky::Rain => icons::RAIN,
+        Sky::Snow => icons::SNOW,
+        Sky::Storm => icons::STORM,
+    }
+}
+
+fn price(v: f64) -> String {
+    let s = if v >= 1000.0 { format!("{v:.0}") } else { format!("{v:.2}") };
+    s.replace('.', ",")
+}
+
+fn change(v: f64) -> String {
+    format!("{v:+.1}%").replace('.', ",")
+}
+
+impl Pen<'_, '_> {
+    fn mid(&mut self, x: f32, y: f32, s: f32, t: &str, bold: bool, c: Color) {
+        self.c.text(x, y, s, t, Align::Center, bold, c);
+    }
+
+    // [MOD-16]
+    fn title(&mut self, x: f32, y: f32, t: &str) {
+        let c = self.l.fg.alpha(0.85);
+        self.mid(x, y, 16.0, &t.to_uppercase(), false, c);
+        self.c.rect(x - 15.0, y + 8.0, 30.0, 2.0, self.l.accent);
+    }
+
+    // [MOD-17]
+    fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
+        self.c.arc(x, y, r, 0.0, 360.0, w, self.l.fg.alpha(0.1));
+        self.c.arc(x, y, r, -90.0, v.clamp(0.0, 1.0) * 360.0, w, col);
+    }
+
+    // [MOD-18]
+    fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
+        let base = if self.v == 1 { -90.0 } else { 90.0 };
+        for (i, v) in lv.0.iter().take(6).enumerate() {
+            let v = v.clamp(0.0, 1.0);
+            let col = if i % 2 == 0 { self.l.accent } else { self.l.fg.alpha(0.8) };
+            self.c.arc(x, y, 67.0 - i as f32 * 8.0, base - v * 180.0, v * 360.0, 2.6, col);
+        }
+    }
+
+    // [MOD-19]
+    fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) {
+        let mut b = [lv.0[0], lv.0[1], lv.0[2]];
+        if self.v == 3 {
+            b.reverse();
+        }
+        for (i, v) in [b[0], b[1], b[2], b[1], b[0]].into_iter().enumerate() {
+            let n = ((v * 10.0) as i32).min(9);
+            for q in 0..n {
+                let col = self.l.accent.alpha((75.0 + q as f32 * 22.5) / 255.0);
+                self.c.rect(x + i as f32 * dx, y - q as f32 * dy, w, h, col);
+                if q > 0 {
+                    self.c.rect(x + i as f32 * dx, y + q as f32 * dy, w, h, col);
+                }
+            }
+        }
+    }
+
+    // [MOD-20]
+    fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
+        let (a, b) = match s {
+            Remote::Unset => ("À configurer", what),
+            Remote::Loading => ("Chargement…", ""),
+            _ => ("Indisponible", "Nouvel essai bientôt"),
+        };
+        let c = self.l.fg;
+        self.mid(x, y, 14.0, a, true, c);
+        for (i, l) in wrap(b, 16, 2).iter().enumerate() {
+            self.mid(x, y + 20.0 + i as f32 * 16.0, 13.0, l, false, c.alpha(0.7));
+        }
+    }
+
+    fn logo(&mut self, x: f32, y: f32) {
+        if let Some(l) = &self.l.logos {
+            self.c.image(&l[(self.l.fg.luminance() < 0.5) as usize], x, y, 20.0);
+        }
+    }
+
+    fn hand(&mut self, a: f32, len: f32, n: usize, col: Color) {
+        for i in 1..=n {
+            let r = i as f32 * len / n as f32;
+            self.c.disc(140.0 + a.sin() * r, 130.0 - a.cos() * r, 2.6, col);
+        }
+    }
+
+    // [MOD-21]
+    fn tile(&mut self, k: Kind) {
+        let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
+        let soft = fg.alpha(0.75);
+        let (w, _) = size(k, Style::Monolith, d.drives.len());
+        let m = w / 2.0;
+        match k {
+            Kind::Clock if self.v == 1 => {
+                let n = &d.now;
+                self.mid(m, 92.0, 84.0, &format!("{:02}:{:02}", n.hour, n.minute), true, fg);
+                self.mid(m, 166.0, 70.0, &n.year.to_string(), true, fg.alpha(0.45));
+                self.mid(m, 206.0, 16.0, &format!("{} {} {}", day(n), n.day, month(n)).to_uppercase(), false, soft);
+                self.c.rect(m - 20.0, 218.0, 40.0, 2.0, ac);
+            }
+            Kind::Clock => {
+                let n = &d.now;
+                let turn = std::f32::consts::TAU;
+                for i in 0..12 {
+                    let a = i as f32 * turn / 12.0;
+                    self.c.disc(140.0 + a.sin() * 106.0, 130.0 - a.cos() * 106.0, if i % 3 == 0 { 4.6 } else { 3.2 }, fg);
+                }
+                self.hand((n.hour as f32 % 12.0 + n.minute as f32 / 60.0) * turn / 12.0, 58.0, 7, ac);
+                self.hand((n.minute as f32 + n.second as f32 / 60.0) * turn / 60.0, 88.0, 11, fg);
+                self.mid(m, 86.0, 19.0, &format!("{} {} {}", clip3(day(n)), n.day, clip3(month(n))), true, fg);
+                self.mid(m, 198.0, 24.0, &format!("{:02}:{:02}", n.hour, n.minute), true, fg);
+            }
+            Kind::Date => {
+                let n = &d.now;
+                self.title(m, 30.0, month(n));
+                self.mid(m, 142.0, 84.0, &n.day.to_string(), true, fg);
+                self.week(28.0, 24.0, 186.0, 16.0);
+                self.mid(m, 222.0, 18.0, &n.year.to_string(), false, soft);
+            }
+            Kind::Disk => {
+                self.title(m, 28.0, "Stockage");
+                let n = d.drives.len().min(6);
+                let top = if n <= 3 { 0 } else { n / 2 };
+                for (i, v) in d.drives.iter().take(6).enumerate() {
+                    let (row, col, cnt) = if i < top { (0, i, top) } else { (1, i - top, n - top) };
+                    let x = m + (col as f32 - (cnt as f32 - 1.0) / 2.0) * 112.0;
+                    let y = if top == 0 { 134.0 } else { 82.0 + row as f32 * 100.0 };
+                    self.ring(x, y, 32.0, v.used / 100.0, 5.0, if v.used > 80.0 { ac } else { fg });
+                    self.mid(x, y - 1.0, 17.0, &v.name, true, ac);
+                    self.mid(x, y + 16.0, 14.0, &pct(v.used), true, fg);
+                    self.mid(x, y + 54.0, 14.0, &v.free, false, soft);
+                }
+            }
+            Kind::System => {
+                self.title(m, 30.0, "Dashboard");
+                let g = d.gpu.map(pct).unwrap_or_else(|| "—".into());
+                let rows = [("CPU", pct(d.cpu), &d.cpu_name), ("RAM", pct(d.ram), &d.ram_text), ("GPU", g, &d.gpu_name)];
+                for (i, (n, v, s)) in rows.iter().enumerate() {
+                    let x = 82.0 + i as f32 * 138.0;
+                    self.c.arc(x, 130.0, 61.0, 0.0, 360.0, 2.5, ac);
+                    self.mid(x, 130.0, 38.0, v, true, fg);
+                    self.mid(x, 150.0, 13.0, &clip(s, 13), false, soft);
+                    self.mid(x, 176.0, 15.0, n, false, fg);
+                }
+                let pos = (d.tick * 2 % 22) as i64;
+                let pos = if pos > 11 { 22 - pos } else { pos };
+                for i in 0..12 {
+                    let a = (1.0 - (i - pos).abs() as f32 * 0.28).max(0.14);
+                    self.c.rrect(148.0 + i as f32 * 12.2, 220.0, 9.0, 11.0, 1.5, ac.alpha(a));
+                }
+            }
+            Kind::Media => {
+                let t = d.track.clone().unwrap_or_default();
+                let bars = self.v > 1;
+                self.title(m, if bars { 18.0 } else { 28.0 }, "Média");
+                let y = if bars { 220.0 } else { 62.0 };
+                let name = if t.title.is_empty() { "Aucune lecture".to_string() } else { clip(&t.title, 21) };
+                self.mid(m, y, 13.0, &name, true, fg);
+                self.mid(m, y + 16.0, 13.0, &clip(&t.artist, 21), false, soft);
+                if bars {
+                    self.vox(42.0, 115.0, 26.0, 12.0, 8.0, 10.0, d.media);
+                    self.c.rect(28.0, 244.0, 144.0, 3.0, fg.alpha(0.12));
+                    self.c.rect(28.0, 244.0, 144.0 * t.progress.clamp(0.0, 1.0), 3.0, ac);
+                } else {
+                    self.target(m, 164.0, &t);
+                }
+            }
+            Kind::Mic => {
+                self.title(m, 30.0, "Micro");
+                if d.mic_muted {
+                    self.c.icon(icons::MIC_OFF, m, 144.0, 54.0, fg, false);
+                } else if self.v > 1 {
+                    self.vox(42.0, 134.0, 26.0, 12.0, 8.0, 10.0, d.mic);
+                } else {
+                    self.bullseye(m, 154.0, d.mic);
+                    self.c.icon(icons::MIC, m, 154.0, 24.0, fg, false);
+                }
+            }
+            Kind::Volume => {
+                self.title(m, 30.0, "Volume");
+                let v = if d.muted { 0.0 } else { d.volume };
+                self.ring(m, 136.0, 54.0, v, 7.0, ac);
+                self.c.icon(if d.muted { icons::VOLUME_OFF } else { icons::VOLUME }, m, 136.0, 42.0, fg, false);
+                self.mid(m, 222.0, 18.0, &pct(v * 100.0), true, fg);
+            }
+            Kind::Weather => {
+                self.title(m, 30.0, "Météo");
+                match &d.weather {
+                    Remote::Ready(f) => {
+                        self.c.icon(sky_icon(f.sky), m, 68.0, 44.0, ac, f.sky == Sky::Cloud);
+                        self.mid(m, 122.0, 32.0, &format!("{:.0}°C", f.now), true, fg);
+                        self.mid(m, 144.0, 15.0, f.sky.label(), false, soft);
+                        for (i, (n, hi, lo, s)) in f.days.iter().enumerate() {
+                            let (x, col) = (28.0 + i as f32 * 48.0, if i % 2 == 1 { ac } else { fg });
+                            self.mid(x, 176.0, 14.0, n, false, col);
+                            self.c.icon(sky_icon(*s), x, 192.0, 18.0, col, false);
+                            self.mid(x, 219.0, 14.0, &format!("{hi:.0}°"), false, col);
+                            self.mid(x, 237.0, 14.0, &format!("{lo:.0}°"), false, col.alpha(0.75));
+                        }
+                    }
+                    s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
+                }
+            }
+            Kind::Network => {
+                self.title(m, 30.0, "Réseau");
+                for (i, (n, v, col)) in [("Reçu", d.net_in, fg), ("Émis", d.net_out, ac)].into_iter().enumerate() {
+                    let y = 72.0 + i as f32 * 96.0;
+                    self.c.text(20.0, y, 14.0, n, Align::Left, false, soft);
+                    self.c.text(180.0, y, 17.0, &rate(v), Align::Right, true, col);
+                    let h: Vec<f32> = d.net_hist.iter().map(|p| if i == 0 { p.0 } else { p.1 }).collect();
+                    self.spark(20.0, y + 14.0, 160.0, 50.0, &h, 2.0, col, 0.0);
+                }
+            }
+            Kind::Ip => {
+                let ext = match &d.ip_public {
+                    Remote::Ready(s) => s.as_str(),
+                    Remote::Unset => "désactivée",
+                    _ => "…",
+                };
+                for (i, (n, v)) in [("Machine", d.host.as_str()), ("Interne", &d.ip_local), ("Externe", ext), ("Actif", &d.uptime)].into_iter().enumerate() {
+                    let y = 44.0 + i as f32 * 50.0;
+                    self.c.text(18.0, y, 14.0, n, Align::Left, false, soft);
+                    self.c.text(212.0, y, 15.0, &clip(v, 15), Align::Right, true, fg);
+                    if i < 3 {
+                        self.c.rect(18.0, y + 18.0, 194.0, 1.0, fg.alpha(0.14));
+                    }
+                }
+            }
+            Kind::Rss => {
+                self.title(m, 30.0, "Flux RSS");
+                match &d.news {
+                    Remote::Ready(v) if !v.is_empty() => {
+                        for i in 0..4.min(v.len()) {
+                            let h = &v[(d.news_at + i) % v.len()];
+                            let y = 70.0 + i as f32 * 48.0;
+                            self.c.text(18.0, y, 13.0, &clip(&h.source, 40), Align::Left, true, ac);
+                            self.c.text(18.0, y + 19.0, 14.0, &clip(&h.title, 47), Align::Left, false, fg);
+                        }
+                    }
+                    s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
+                }
+            }
+            Kind::Stocks => {
+                self.title(m, 30.0, "Bourse");
+                match &d.quotes {
+                    Remote::Ready(v) if !v.is_empty() => {
+                        for i in 0..4.min(v.len()) {
+                            let q = &v[(d.news_at + i) % v.len()];
+                            let (y, col) = (72.0 + i as f32 * 48.0, if q.change >= 0.0 { Color::GREEN } else { ac });
+                            self.c.text(16.0, y, 14.0, &clip(&q.symbol, 9), Align::Left, true, fg);
+                            self.c.text(16.0, y + 18.0, 13.0, &format!("{} {}", price(q.price), q.currency), Align::Left, false, soft);
+                            let lo = q.trend.iter().cloned().fold(f32::MAX, f32::min);
+                            self.spark(112.0, y - 8.0, 46.0, 24.0, &q.trend, 1.6, col, if q.trend.is_empty() { 0.0 } else { lo });
+                            self.c.text(216.0, y + 8.0, 14.0, &change(q.change), Align::Right, true, col);
+                        }
+                    }
+                    s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
+                }
+            }
+        }
+        if !matches!(k, Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media) {
+            self.logo(w - 20.0, 240.0);
+        }
+    }
+
+    // [MOD-22]
+    fn target(&mut self, x: f32, y: f32, t: &Track) {
+        let (fg, ac) = (self.l.fg, self.l.accent);
+        let base = if self.v == 1 { -90.0 } else { 90.0 };
+        let p = t.progress.clamp(0.0, 1.0);
+        self.c.arc(x, y, 76.0, 0.0, 360.0, 2.0, fg.alpha(0.1));
+        self.c.arc(x, y, 76.0, base - p * 180.0, p * 360.0, 2.4, ac);
+        self.bullseye(x, y, self.d.media);
+        let col = ac.alpha(if t.playing { 1.0 } else { 0.5 });
+        self.c.arc(x, y, 13.0, 0.0, 360.0, 2.0, col);
+        self.c.icon(if t.playing { icons::PAUSE } else { icons::PLAY }, x, y, 13.0, col, false);
+    }
+
+    // [MOD-23]
+    fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: Color, floor: f32) {
+        if v.len() < 2 {
+            return;
+        }
+        let hi = v.iter().cloned().fold(floor, f32::max);
+        let span = (hi - floor).max(f32::EPSILON);
+        let step = w / (v.len() - 1) as f32;
+        let pts: Vec<_> = v.iter().enumerate().map(|(i, p)| (x + i as f32 * step, y + h - (p - floor) / span * h)).collect();
+        self.c.polyline(&pts, line, col);
+    }
+
+    fn week(&mut self, x: f32, step: f32, y: f32, s: f32) {
+        let now = (self.d.now.weekday + 6) % 7;
+        for (i, l) in ["L", "M", "M", "J", "V", "S", "D"].into_iter().enumerate() {
+            let on = i as u32 == now;
+            let col = if on { self.l.accent } else { self.l.fg.alpha(0.7) };
+            self.mid(x + i as f32 * step, y, s, l, on, col);
+        }
+    }
+
+    // [MOD-24]
+    fn orbit(&mut self, k: Kind) {
+        let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
+        let soft = fg.alpha(0.75);
+        let keep = self.c.t;
+        for i in 0..discs(k, d.drives.len()) {
+            let off = i as f32 * (DISC + GAP);
+            self.c.t = if k == Kind::System { keep.pre_translate(0.0, off) } else { keep.pre_translate(off, 0.0) };
+            match k {
+                Kind::Clock => {
+                    let (n, v) = [("Heures", d.now.hour), ("Minutes", d.now.minute), ("Secondes", d.now.second)][i];
+                    self.title(80.0, 40.0, n);
+                    self.mid(80.0, 107.0, 62.0, &format!("{v:02}"), true, fg);
+                }
+                Kind::System => {
+                    let g = d.gpu.map(pct).unwrap_or_else(|| "—".into());
+                    let (n, v, s) = [("CPU", pct(d.cpu), &d.cpu_name), ("RAM", pct(d.ram), &d.ram_text), ("GPU", g, &d.gpu_name)][i].clone();
+                    self.title(80.0, 40.0, n);
+                    self.mid(80.0, 100.0, 50.0, &v, true, fg);
+                    self.mid(80.0, 126.0, 13.0, &clip(s, 13), false, soft);
+                }
+                Kind::Disk => {
+                    if let Some(v) = d.drives.get(i) {
+                        self.ring(80.0, 80.0, 75.0, v.used / 100.0, 5.0, ac);
+                        self.title(80.0, 42.0, &v.name);
+                        self.mid(80.0, 100.0, 46.0, &pct(v.used), true, fg);
+                        self.mid(80.0, 124.0, 14.0, &v.free, false, soft);
+                    }
+                }
+                Kind::Media => {
+                    let t = d.track.clone().unwrap_or_default();
+                    if self.v > 1 {
+                        self.title(80.0, 24.0, "Média");
+                        self.vox(32.0, 78.0, 22.0, 8.0, 4.0, 5.0, d.media);
+                        self.c.rect(45.0, 134.0, 70.0, 3.0, fg.alpha(0.12));
+                        self.c.rect(45.0, 134.0, 70.0 * t.progress.clamp(0.0, 1.0), 3.0, ac);
+                    } else {
+                        self.target(80.0, 80.0, &t);
+                    }
+                }
+                Kind::Mic if d.mic_muted || self.v > 1 => {
+                    self.title(80.0, 24.0, "Micro");
+                    if d.mic_muted {
+                        self.c.icon(icons::MIC_OFF, 80.0, 82.0, 38.0, fg, false);
+                    } else {
+                        self.vox(32.0, 78.0, 22.0, 8.0, 4.0, 5.0, d.mic);
+                    }
+                    self.logo(80.0, 136.0);
+                }
+                Kind::Mic => {
+                    self.bullseye(80.0, 80.0, d.mic);
+                    self.c.icon(icons::MIC, 80.0, 80.0, 24.0, fg, false);
+                }
+                Kind::Volume => {
+                    let v = if d.muted { 0.0 } else { d.volume };
+                    self.ring(80.0, 80.0, 73.0, v, 6.0, ac);
+                    self.title(80.0, 40.0, "Volume");
+                    self.c.icon(if d.muted { icons::VOLUME_OFF } else { icons::VOLUME }, 80.0, 84.0, 44.0, fg, false);
+                    self.mid(80.0, 130.0, 16.0, &pct(v * 100.0), true, fg);
+                }
+                Kind::Weather => match &d.weather {
+                    Remote::Ready(f) => {
+                        self.c.icon(sky_icon(f.sky), 80.0, 38.0, 42.0, ac, f.sky == Sky::Cloud);
+                        self.mid(80.0, 100.0, 44.0, &format!("{:.0}°C", f.now), true, fg);
+                        self.mid(80.0, 126.0, 15.0, f.sky.label(), false, soft);
+                    }
+                    s => {
+                        self.title(80.0, 40.0, "Météo");
+                        self.state(80.0, 78.0, "Clic droit, Services", &s.kind());
+                    }
+                },
+                Kind::Network => {
+                    self.title(80.0, 40.0, "Réseau");
+                    self.mid(80.0, 82.0, 17.0, &format!("↓ {}", rate(d.net_in)), true, fg);
+                    self.mid(80.0, 112.0, 17.0, &format!("↑ {}", rate(d.net_out)), true, ac);
+                }
+                Kind::Ip => {
+                    self.title(80.0, 40.0, "Système");
+                    self.mid(80.0, 72.0, 15.0, &clip(&d.host, 14), true, fg);
+                    self.mid(80.0, 93.0, 14.0, &d.ip_local, false, fg);
+                    if let Remote::Ready(s) = &d.ip_public {
+                        self.mid(80.0, 112.0, 14.0, &clip(s, 15), false, ac);
+                    }
+                    self.mid(80.0, 132.0, 13.0, &d.uptime, false, soft);
+                }
+                Kind::Date => {
+                    self.title(80.0, 36.0, month(&d.now));
+                    self.mid(80.0, 96.0, 56.0, &d.now.day.to_string(), true, fg);
+                    self.week(38.0, 14.0, 118.0, 13.0);
+                    self.mid(80.0, 140.0, 14.0, &d.now.year.to_string(), false, soft);
+                }
+                Kind::Rss => {
+                    self.title(80.0, 32.0, "RSS");
+                    match &d.news {
+                        Remote::Ready(v) if !v.is_empty() => {
+                            let h = &v[d.news_at % v.len()];
+                            for (i, l) in wrap(&h.title, 15, 4).iter().enumerate() {
+                                self.mid(80.0, 62.0 + i as f32 * 17.0, 13.0, l, false, fg);
+                            }
+                            self.mid(80.0, 137.0, 13.0, &clip(&h.source, 11), true, ac);
+                        }
+                        s => self.state(80.0, 78.0, "Clic droit, Services", &s.kind()),
+                    }
+                }
+                Kind::Stocks => match &d.quotes {
+                    Remote::Ready(v) if !v.is_empty() => {
+                        let q = &v[d.news_at % v.len()];
+                        let col = if q.change >= 0.0 { Color::GREEN } else { ac };
+                        self.title(80.0, 36.0, &clip(&q.symbol, 10));
+                        self.mid(80.0, 78.0, 26.0, &price(q.price), true, fg);
+                        let lo = q.trend.iter().cloned().fold(f32::MAX, f32::min);
+                        self.spark(45.0, 88.0, 70.0, 22.0, &q.trend, 1.8, col, if q.trend.is_empty() { 0.0 } else { lo });
+                        self.mid(80.0, 132.0, 16.0, &change(q.change), true, col);
+                    }
+                    s => {
+                        self.title(80.0, 40.0, "Bourse");
+                        self.state(80.0, 78.0, "Clic droit, Services", &s.kind());
+                    }
+                },
+            }
+        }
+        self.c.t = keep;
+    }
+}
+
+impl<T> Remote<T> {
+    // [MOD-25]
+    pub fn kind(&self) -> Remote<()> {
+        match self {
+            Remote::Unset => Remote::Unset,
+            Remote::Loading => Remote::Loading,
+            Remote::Failed => Remote::Failed,
+            Remote::Ready(_) => Remote::Failed,
+        }
+    }
+}
+
+fn clip3(s: &str) -> String {
+    s.chars().take(3).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::paint::Font;
+    use tiny_skia::Transform;
+
+    #[test]
+    fn decoupage_du_texte() {
+        let l = wrap("Un très long titre qui ne tient pas dans le cercle du tout", 15, 3);
+        assert_eq!(l.len(), 3);
+        assert!(l.iter().all(|x| x.chars().count() <= 15), "{l:?}");
+        assert!(l[2].ends_with('…'));
+        assert_eq!(wrap("court", 15, 3), ["court"]);
+        assert_eq!(clip("éàè", 2), "é…");
+    }
+
+    #[test]
+    fn debits() {
+        assert_eq!(rate(396.0), "396 o/s");
+        assert_eq!(rate(1_250_000.0), "1,2 Mo/s");
+    }
+
+    #[test]
+    fn chaque_module_se_dessine_meme_vide() {
+        let mut f = Font::doto().unwrap();
+        let look = Look { fg: Color::WHITE, accent: Color::GREEN, logos: None };
+        for d in [
+            Snapshot::default(),
+            Snapshot { drives: vec![Drive::default(); 9], news: Remote::Ready(vec![]), quotes: Remote::Ready(vec![]), ..Default::default() },
+        ] {
+            for k in Kind::ALL {
+                for s in [Style::Monolith, Style::Orbit] {
+                    for v in 0..k.variants().len().max(1) {
+                        let (w, h) = size(k, s, d.drives.len());
+                        let mut p = Pixmap::new(w as u32, h as u32).unwrap();
+                        draw(&mut Canvas { pix: &mut p, font: &mut f, t: Transform::identity() }, k, s, v, &d, &look);
+                    }
+                }
+            }
+        }
+    }
+}

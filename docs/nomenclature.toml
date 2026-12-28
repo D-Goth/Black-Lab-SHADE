@@ -1,0 +1,669 @@
+[prefixes]
+CFG = "Réglages (shade-core)"
+PNT = "Dessin et texte (shade-core)"
+GLS = "Verre (shade-core)"
+SPC = "Analyse du son (shade-core)"
+FLX = "Flux et services (shade-core)"
+LAY = "Placement (shade-core)"
+MOD = "Modules (shade-core)"
+APP = "Application Windows"
+SYS = "Outils Windows"
+SRF = "Affichage des fenêtres"
+SCR = "Écrans et fond d’écran"
+AUD = "Son"
+SEN = "Capteurs"
+SVC = "Services en ligne"
+PRM = "Saisie"
+MNU = "Menu"
+
+[codes.CFG-01]
+titre = "Erreur de réglages"
+definition = "Erreur de lecture, d’écriture ou de format du fichier de réglages."
+
+[codes.CFG-02]
+titre = "Style"
+definition = "Style de présentation d’un module : dalles jointives (Monolith) ou cercles (Orbit)."
+
+[codes.CFG-03]
+titre = "Module"
+definition = "Liste des modules disponibles, avec leur nom affiché et leurs variantes."
+
+[codes.CFG-04]
+titre = "Placement"
+definition = "Un module posé : écran, position, style propre, variante et visibilité. La position est relative à l’écran, en unités indépendantes de la densité."
+
+[codes.CFG-05]
+titre = "Verre"
+definition = "Réglages du verre : teinte, accent, dureté, flou et arrondi."
+
+[codes.CFG-06]
+titre = "Météo"
+definition = "Ville choisie. Vide : aucune requête."
+
+[codes.CFG-07]
+titre = "Flux RSS"
+definition = "Adresses des flux et fréquence. Vide : aucune requête."
+
+[codes.CFG-08]
+titre = "Bourse"
+definition = "Codes suivis et fréquence. Vide : aucune requête."
+
+[codes.CFG-09]
+titre = "Réglages"
+definition = "Ensemble des réglages enregistrés dans `reglages.json`."
+
+[codes.CFG-10]
+titre = "Assainissement"
+definition = "Ramène chaque valeur dans ses bornes, écarte les adresses et codes invalides et ajoute les modules manquants (masqués)."
+
+[codes.CFG-11]
+titre = "Lecture"
+definition = "Lit les réglages ; un fichier absent donne les valeurs par défaut."
+
+[codes.CFG-12]
+titre = "Écriture"
+definition = "Écrit dans un fichier temporaire puis le renomme, pour ne jamais laisser un fichier à moitié écrit."
+
+[codes.CFG-13]
+titre = "Adresse web"
+definition = "N’accepte que http et https, sans espace ni caractère de contrôle."
+
+[codes.CFG-14]
+titre = "Code de valeur"
+definition = "N’accepte que les caractères d’un code boursier."
+
+[codes.PNT-01]
+titre = "Couleur"
+definition = "Couleur avec opacité, lecture hexadécimale et luminance."
+
+[codes.PNT-02]
+titre = "Erreur de police"
+definition = "Police illisible."
+
+[codes.PNT-03]
+titre = "Glyphe"
+definition = "Contour d’un caractère et sa largeur, pour une taille de 1."
+
+[codes.PNT-04]
+titre = "Police"
+definition = "Police chargée, avec ses deux graisses et un cache de contours."
+
+[codes.PNT-05]
+titre = "Chargement d’une police"
+definition = "Vérifie la police puis calcule un facteur d’échelle pour qu’elle occupe la même largeur que la police de référence."
+
+[codes.PNT-06]
+titre = "Ajustement du texte"
+definition = "Taille réelle d’un texte : réduite si le texte dépasse la place prévue par la maquette."
+
+[codes.PNT-07]
+titre = "Alignement"
+definition = "Alignement horizontal du texte."
+
+[codes.PNT-08]
+titre = "Surface de dessin"
+definition = "Image, police et transformation courante ; toutes les coordonnées sont en unités de maquette."
+
+[codes.PNT-09]
+titre = "Arc"
+definition = "Arc de cercle tracé avec des courbes de Bézier, en degrés, 0 à droite et sens horaire."
+
+[codes.PNT-10]
+titre = "Texte"
+definition = "Dessine un texte ajusté à son emplacement."
+
+[codes.PNT-11]
+titre = "Icône"
+definition = "Dessine une icône de 24 unités de côté."
+
+[codes.PNT-12]
+titre = "Rectangle arrondi"
+definition = "Contour d’un rectangle aux angles arrondis."
+
+[codes.PNT-13]
+titre = "Lecture d’une icône"
+definition = "Lit un tracé simplifié (M, L, C, Z)."
+
+[codes.GLS-01]
+titre = "Forme"
+definition = "Forme d’un module : dalle ou cercle."
+
+[codes.GLS-02]
+titre = "Fond flouté"
+definition = "Fond d’écran d’un écran, réduit et flouté une seule fois puis partagé par tous les modules."
+
+[codes.GLS-03]
+titre = "Facteur de réduction"
+definition = "Un fond flouté est gardé au quart de sa taille, donc seize fois moins de mémoire. Sans flou, la taille réelle est conservée."
+
+[codes.GLS-04]
+titre = "Flou"
+definition = "Trois passes de flou par moyenne, proches d’un flou gaussien."
+
+[codes.GLS-05]
+titre = "Passe de flou"
+definition = "Moyenne glissante sur une ligne ou une colonne, à coût constant quel que soit le rayon."
+
+[codes.GLS-06]
+titre = "Rendu du verre"
+definition = "Assemble le fond flouté, la teinte et le liseré, avec des bords lissés."
+
+[codes.GLS-07]
+titre = "Couleur du texte"
+definition = "Choisit un texte clair ou sombre selon la teinte et le fond."
+
+[codes.SPC-01]
+titre = "Réglage d’analyse"
+definition = "Bandes, fréquences, temps d’attaque et de retombée, sensibilité."
+
+[codes.SPC-02]
+titre = "Réglages des variantes"
+definition = "Valeurs de chaque variante sonore."
+
+[codes.SPC-03]
+titre = "Analyseur"
+definition = "Mémoire circulaire des 2048 derniers échantillons et fenêtre de Hann."
+
+[codes.SPC-04]
+titre = "Analyse"
+definition = "Transformée de Fourier et puissance par fréquence."
+
+[codes.SPC-05]
+titre = "Bandes"
+definition = "Niveau de chaque bande, en échelle logarithmique de 0 à 1."
+
+[codes.SPC-06]
+titre = "Niveaux"
+definition = "Niveaux affichés, qui suivent la mesure selon l’attaque et la retombée."
+
+[codes.SPC-07]
+titre = "Transformée de Fourier"
+definition = "Transformée rapide en base 2, sans dépendance."
+
+[codes.FLX-01]
+titre = "Erreur de flux"
+definition = "Réponse vide ou illisible."
+
+[codes.FLX-02]
+titre = "Titre"
+definition = "Titre d’un flux, avec sa source et son lien."
+
+[codes.FLX-03]
+titre = "Lecture RSS et Atom"
+definition = "Extrait les titres. Un lien qui n’est pas http ou https est ignoré."
+
+[codes.FLX-04]
+titre = "Nettoyage"
+definition = "Retire les balises et les caractères de contrôle, décode les entités et limite la longueur : le texte est affiché en brut."
+
+[codes.FLX-05]
+titre = "Ciel"
+definition = "État du ciel d’après le code météo international."
+
+[codes.FLX-06]
+titre = "Prévision"
+definition = "Température actuelle et quatre jours suivants."
+
+[codes.FLX-07]
+titre = "Lieu"
+definition = "Coordonnées trouvées pour la ville choisie."
+
+[codes.FLX-08]
+titre = "Lecture de la météo"
+definition = "Lit la réponse d’Open-Meteo."
+
+[codes.FLX-09]
+titre = "Jour de la semaine"
+definition = "Jour abrégé d’une date au format AAAA-MM-JJ."
+
+[codes.FLX-10]
+titre = "Cours"
+definition = "Cours d’une valeur, variation en pourcentage et courbe du jour."
+
+[codes.FLX-11]
+titre = "Lecture d’un cours"
+definition = "Lit la réponse de Yahoo Finance."
+
+[codes.LAY-01]
+titre = "Zone"
+definition = "Surface disponible sur un écran, hors barre des tâches."
+
+[codes.LAY-02]
+titre = "Élément"
+definition = "Module à placer, avec son style et sa taille."
+
+[codes.LAY-03]
+titre = "Placement automatique"
+definition = "Place les modules sans position choisie."
+
+[codes.LAY-04]
+titre = "Placement Monolith"
+definition = "Dalles jointives en bas de l’écran, sur plusieurs rangées si besoin ; micro à gauche et volume à droite."
+
+[codes.LAY-05]
+titre = "Placement Orbit"
+definition = "Cercles le long des bords de l’écran."
+
+[codes.LAY-06]
+titre = "Aimant"
+definition = "Colle un module au bord de l’écran ou d’un autre module proche."
+
+[codes.MOD-01]
+titre = "Disque"
+definition = "Nom, occupation et espace libre d’un disque."
+
+[codes.MOD-02]
+titre = "Instant"
+definition = "Date et heure locales."
+
+[codes.MOD-03]
+titre = "Lecture en cours"
+definition = "Titre, artiste, avancement et état de lecture."
+
+[codes.MOD-04]
+titre = "Donnée distante"
+definition = "Non configurée, en attente, en erreur ou disponible."
+
+[codes.MOD-05]
+titre = "Relevé"
+definition = "Toutes les données affichées par les modules à un instant."
+
+[codes.MOD-06]
+titre = "Apparence"
+definition = "Couleur du texte, accent et logo."
+
+[codes.MOD-07]
+titre = "Nombre de cercles"
+definition = "Nombre de cercles d’un module en style Orbit."
+
+[codes.MOD-08]
+titre = "Taille"
+definition = "Taille d’un module en unités de maquette."
+
+[codes.MOD-09]
+titre = "Formes"
+definition = "Formes de verre d’un module, à l’échelle de l’écran."
+
+[codes.MOD-10]
+titre = "Module animé"
+definition = "Modules redessinés en continu quand il y a du son."
+
+[codes.MOD-11]
+titre = "Dessin d’un module"
+definition = "Point d’entrée du dessin."
+
+[codes.MOD-12]
+titre = "Traceur"
+definition = "Contexte de dessin d’un module."
+
+[codes.MOD-13]
+titre = "Débit"
+definition = "Débit lisible."
+
+[codes.MOD-14]
+titre = "Coupe"
+definition = "Coupe un texte trop long."
+
+[codes.MOD-15]
+titre = "Retour à la ligne"
+definition = "Répartit un texte sur quelques lignes."
+
+[codes.MOD-16]
+titre = "Titre"
+definition = "Titre d’un module et son trait d’accent."
+
+[codes.MOD-17]
+titre = "Jauge circulaire"
+definition = "Jauge en anneau."
+
+[codes.MOD-18]
+titre = "Bullseye"
+definition = "Six anneaux qui s’ouvrent depuis le bas, ou depuis le haut en variante inversée."
+
+[codes.MOD-19]
+titre = "Vox"
+definition = "Cinq colonnes en miroir sur neuf niveaux (K.I.T.T., K.A.R.R., Vox Box)."
+
+[codes.MOD-20]
+titre = "État d’un service"
+definition = "Message affiché quand une donnée distante manque."
+
+[codes.MOD-21]
+titre = "Dalle"
+definition = "Dessin d’un module en style Monolith."
+
+[codes.MOD-22]
+titre = "Cible média"
+definition = "Avancement, anneaux sonores et bouton de lecture."
+
+[codes.MOD-23]
+titre = "Courbe"
+definition = "Petite courbe d’historique."
+
+[codes.MOD-24]
+titre = "Cercles"
+definition = "Dessin d’un module en style Orbit."
+
+[codes.MOD-25]
+titre = "État sans donnée"
+definition = "État d’une donnée distante, sans son contenu."
+
+[codes.MOD-26]
+titre = "Création de l’apparence"
+definition = "Charge le logo et en prépare une version sombre pour les teintes claires."
+
+[codes.APP-01]
+titre = "Démarrage"
+definition = "Lance l’application et affiche l’erreur éventuelle."
+
+[codes.APP-02]
+titre = "Fenêtre de module"
+definition = "Fenêtre d’un module, sa position et son verre déjà calculé."
+
+[codes.APP-03]
+titre = "Déplacement"
+definition = "Déplacement en cours à la souris."
+
+[codes.APP-04]
+titre = "État"
+definition = "État complet de l’application, sur le fil principal."
+
+[codes.APP-05]
+titre = "Accès à l’état"
+definition = "Accès protégé contre les appels imbriqués de Windows."
+
+[codes.APP-06]
+titre = "Boucle principale"
+definition = "Instance unique, densité par écran, fenêtre de contrôle et boucle de messages."
+
+[codes.APP-07]
+titre = "Icône de notification"
+definition = "Icône près de l’horloge, avec le même menu."
+
+[codes.APP-08]
+titre = "Création de l’état"
+definition = "Charge les réglages. Un fichier illisible est renommé et conservé, jamais écrasé."
+
+[codes.APP-09]
+titre = "Enregistrement"
+definition = "Enregistre les réglages et les transmet aux services."
+
+[codes.APP-10]
+titre = "Reconstruction"
+definition = "Relit les écrans et le fond d’écran, puis replace les modules."
+
+[codes.APP-11]
+titre = "Placement des fenêtres"
+definition = "Crée, place et affiche une fenêtre par module visible. Un écran absent renvoie le module sur l’écran principal sans modifier le réglage."
+
+[codes.APP-12]
+titre = "Écoute"
+definition = "N’ouvre le son et le micro que si un module visible en a besoin."
+
+[codes.APP-13]
+titre = "Calcul du verre"
+definition = "Prépare le verre d’un module à sa position."
+
+[codes.APP-14]
+titre = "Affichage"
+definition = "Dessine un module sur son verre et l’envoie à l’écran."
+
+[codes.APP-15]
+titre = "Cadence"
+definition = "Trente fois par seconde : ne redessine que ce qui a changé, et suspend les animations pendant un jeu ou une vidéo en plein écran."
+
+[codes.APP-16]
+titre = "Chaque seconde"
+definition = "Heure, volume, nombre de disques, fichier de réglages et fond d’écran."
+
+[codes.APP-17]
+titre = "Rechargement"
+definition = "Applique un fichier de réglages modifié à la main."
+
+[codes.APP-18]
+titre = "Profondeur"
+definition = "Garde les modules au niveau du bureau, y compris avec « Afficher le bureau »."
+
+[codes.APP-19]
+titre = "Suivi de la souris"
+definition = "Déplace un module, avec l’aimant."
+
+[codes.APP-20]
+titre = "Dépôt"
+definition = "Enregistre la nouvelle position."
+
+[codes.APP-21]
+titre = "Action du menu"
+definition = "Applique un choix du menu."
+
+[codes.APP-22]
+titre = "Clic"
+definition = "Coupe le son ou le micro, met en pause, ouvre un titre."
+
+[codes.APP-23]
+titre = "Titre visé"
+definition = "Titre du flux RSS sous la souris."
+
+[codes.APP-24]
+titre = "Création d’une fenêtre"
+definition = "Fenêtre transparente, sans bouton dans la barre des tâches et qui ne prend pas le focus."
+
+[codes.APP-25]
+titre = "Plein écran"
+definition = "Détecte un jeu, une présentation ou une vidéo en plein écran."
+
+[codes.APP-26]
+titre = "Bureau affiché"
+definition = "Détecte que Windows a placé le bureau devant les autres fenêtres."
+
+[codes.APP-27]
+titre = "Menu"
+definition = "Affiche le menu et traite les choix qui demandent une saisie."
+
+[codes.APP-28]
+titre = "Messages"
+definition = "Messages Windows reçus par les modules."
+
+[codes.APP-29]
+titre = "Suivi continu"
+definition = "Suit la souris même hors de la fenêtre pendant un déplacement."
+
+[codes.SYS-01]
+titre = "Alerte"
+definition = "Message d’erreur."
+
+[codes.SYS-02]
+titre = "Ouverture"
+definition = "Ouvre une adresse ou un fichier avec l’application par défaut."
+
+[codes.SYS-03]
+titre = "Chemin des réglages"
+definition = "`%APPDATA%\\SHADE\\reglages.json`, ou la variable `SHADE_REGLAGES`."
+
+[codes.SYS-04]
+titre = "Lecture du registre"
+definition = "Lit un texte du registre."
+
+[codes.SYS-05]
+titre = "Démarrage avec Windows"
+definition = "Clé `Run` de l’utilisateur, sans droit administrateur."
+
+[codes.SYS-06]
+titre = "Texte Windows"
+definition = "Convertit un texte UTF-16."
+
+[codes.SRF-01]
+titre = "Surface"
+definition = "Image partagée par toutes les fenêtres."
+
+[codes.SRF-02]
+titre = "Agrandissement"
+definition = "Agrandit l’image partagée si un module est plus grand."
+
+[codes.SRF-03]
+titre = "Envoi"
+definition = "Envoie l’image à une fenêtre avec sa transparence."
+
+[codes.SCR-01]
+titre = "Écran"
+definition = "Nom, zones et densité d’un écran."
+
+[codes.SCR-02]
+titre = "Liste des écrans"
+definition = "Écrans branchés, le principal en premier."
+
+[codes.SCR-03]
+titre = "Fond d’écran"
+definition = "Fichier, position et couleur."
+
+[codes.SCR-04]
+titre = "Fond d’un écran"
+definition = "Fond propre à chaque écran, avec repli sur le réglage général."
+
+[codes.SCR-05]
+titre = "Fond flouté d’un écran"
+definition = "Prépare le fond utilisé par le verre."
+
+[codes.SCR-06]
+titre = "Lecture de l’image"
+definition = "Décode l’image à la taille utile avec le composant de Windows, sans la charger en pleine résolution."
+
+[codes.AUD-01]
+titre = "Source"
+definition = "Son du PC ou micro."
+
+[codes.AUD-02]
+titre = "Mesure"
+definition = "Fil d’écoute d’une source, actif seulement si un module visible l’utilise."
+
+[codes.AUD-03]
+titre = "Niveaux d’une variante"
+definition = "Niveaux correspondant à la variante affichée."
+
+[codes.AUD-04]
+titre = "Périphérique"
+definition = "Périphérique par défaut."
+
+[codes.AUD-05]
+titre = "Format"
+definition = "Format du son fourni par Windows."
+
+[codes.AUD-06]
+titre = "Échantillon"
+definition = "Convertit un échantillon."
+
+[codes.AUD-07]
+titre = "Écoute"
+definition = "Boucle d’écoute, qui suit les changements de périphérique. Le son est analysé en mémoire, jamais enregistré ni transmis."
+
+[codes.AUD-08]
+titre = "Lecture du tampon"
+definition = "Vide le tampon de Windows."
+
+[codes.AUD-09]
+titre = "Volume"
+definition = "Lecture et réglage du volume et de la coupure."
+
+[codes.SEN-01]
+titre = "Démarrage des capteurs"
+definition = "Mesures sur des fils séparés, pour ne jamais bloquer l’affichage."
+
+[codes.SEN-02]
+titre = "Mesures"
+definition = "Relevé de chaque seconde ; disques et adresse toutes les quinze secondes."
+
+[codes.SEN-03]
+titre = "Processeur"
+definition = "Temps d’activité."
+
+[codes.SEN-04]
+titre = "Mémoire"
+definition = "Mémoire utilisée."
+
+[codes.SEN-05]
+titre = "Disques"
+definition = "Disques fixes, amovibles et réseau."
+
+[codes.SEN-06]
+titre = "Trafic"
+definition = "Octets reçus et émis par les cartes physiques."
+
+[codes.SEN-07]
+titre = "Carte graphique"
+definition = "Activité 3D."
+
+[codes.SEN-08]
+titre = "Noms du matériel"
+definition = "Noms raccourcis du processeur et de la carte graphique."
+
+[codes.SEN-09]
+titre = "Adresse locale"
+definition = "Adresse utilisée pour sortir, sans envoyer de paquet."
+
+[codes.SEN-10]
+titre = "Lecture en cours"
+definition = "Titre fourni par Windows, quel que soit le lecteur."
+
+[codes.SEN-11]
+titre = "Lecture et pause"
+definition = "Commande du lecteur en cours."
+
+[codes.SVC-01]
+titre = "Poignée"
+definition = "Poignée WinHTTP libérée automatiquement."
+
+[codes.SVC-02]
+titre = "Requête"
+definition = "Requête GET limitée en durée et en taille, sans cookie ni identifiant."
+
+[codes.SVC-03]
+titre = "Encodage"
+definition = "Encode un texte pour une adresse."
+
+[codes.SVC-04]
+titre = "Échéance"
+definition = "Prochaine requête d’un service ; nouvel essai après 90 secondes en cas d’échec."
+
+[codes.SVC-05]
+titre = "Boucle des services"
+definition = "N’interroge que les services configurés."
+
+[codes.SVC-06]
+titre = "Service météo"
+definition = "Open-Meteo, toutes les quinze minutes."
+
+[codes.SVC-07]
+titre = "Service RSS"
+definition = "Lit les flux et alterne leurs titres."
+
+[codes.SVC-08]
+titre = "Service bourse"
+definition = "Yahoo Finance, sans compte ni clé."
+
+[codes.SVC-09]
+titre = "Service adresse externe"
+definition = "ipify, désactivé par défaut."
+
+[codes.PRM-01]
+titre = "Fenêtre de saisie"
+definition = "Petite fenêtre de saisie, sur une ou plusieurs lignes."
+
+[codes.PRM-02]
+titre = "Messages de la saisie"
+definition = "Validation et annulation."
+
+[codes.MNU-01]
+titre = "Action"
+definition = "Choix possibles du menu."
+
+[codes.MNU-02]
+titre = "Construction"
+definition = "Construit les menus et associe chaque ligne à une action."
+
+[codes.MNU-03]
+titre = "Menu"
+definition = "Menu d’un module ou de l’icône de notification."
+
+[codes.MNU-04]
+titre = "Paliers"
+definition = "Liste de valeurs d’un réglage."

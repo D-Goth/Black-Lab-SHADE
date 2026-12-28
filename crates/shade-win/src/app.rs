@@ -1,0 +1,731 @@
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::{Instant, SystemTime};
+
+use shade_core::config::{Config, Kind, Placement, Style};
+use shade_core::feeds::Headline;
+use shade_core::glass::{Backdrop, render, text_is_dark};
+use shade_core::layout::{Area, Item, arrange, snap};
+use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, draw, shapes, size};
+use shade_core::paint::{Canvas, Color, Font};
+use shade_core::spectrum::Levels;
+use tiny_skia::{Pixmap, Transform};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, ReleaseCapture, SetCapture, VK_LBUTTON};
+use windows::Win32::UI::Shell::{
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+    SHQueryUserNotificationState, Shell_NotifyIconW,
+};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{BOOL, w};
+
+use crate::audio::{Meter, Source, Volume};
+use crate::menu::{self, Action};
+use crate::screen::{self, Monitor, Wallpaper};
+use crate::surface::Surface;
+use crate::{prompt, sensors, services, sys};
+
+const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
+const TRAY: u32 = WM_APP + 1;
+const FRAME: usize = 1;
+
+// [APP-02]
+struct Module {
+    hwnd: HWND,
+    index: usize,
+    screen: usize,
+    scale: f32,
+    at: (i32, i32),
+    glass: Pixmap,
+    shown: Levels,
+}
+
+// [APP-03]
+struct Drag {
+    hwnd: HWND,
+    from: POINT,
+    offset: (i32, i32),
+    moved: bool,
+}
+
+// [APP-04]
+struct App {
+    root: HWND,
+    path: PathBuf,
+    stamp: Option<SystemTime>,
+    cfg: Config,
+    shared: Arc<Mutex<Config>>,
+    snap: Arc<Mutex<Snapshot>>,
+    monitors: Vec<Monitor>,
+    walls: Vec<Wallpaper>,
+    backs: Vec<Option<Backdrop>>,
+    modules: Vec<Module>,
+    font: Font,
+    look: Look,
+    surface: Surface,
+    output: Meter,
+    input: Meter,
+    drag: Option<Drag>,
+    raised: bool,
+    drives: usize,
+    second: u32,
+    frame: u64,
+    born: Instant,
+}
+
+thread_local! {
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+// [APP-05]
+fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
+    APP.with(|a| a.try_borrow_mut().ok().and_then(|mut a| a.as_mut().map(f)))
+}
+
+// [APP-06]
+pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let _lock = CreateMutexW(None, false, w!("BlackLabShade"))?;
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            return Ok(());
+        }
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let inst = GetModuleHandleW(None)?;
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            hInstance: inst.into(),
+            lpszClassName: w!("ShadeModule"),
+            hCursor: LoadCursorW(None, IDC_ARROW)?,
+            ..Default::default()
+        };
+        RegisterClassW(&class);
+        let root = CreateWindowExW(WS_EX_TOOLWINDOW, w!("ShadeModule"), w!("SHADE"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst.into()), None)?;
+        let app = App::new(root)?;
+        APP.with(|a| *a.borrow_mut() = Some(app));
+        with(App::rebuild);
+        tray(root, true);
+        SetTimer(Some(root), FRAME, 33, None);
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        tray(root, false);
+    }
+    Ok(())
+}
+
+// [APP-07]
+fn tray(root: HWND, on: bool) {
+    let mut d = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: root,
+        uID: 1,
+        uFlags: NIF_MESSAGE | NIF_TIP | NIF_ICON,
+        uCallbackMessage: TRAY,
+        ..Default::default()
+    };
+    for (d, s) in d.szTip.iter_mut().zip("SHADE".encode_utf16()) {
+        *d = s;
+    }
+    unsafe {
+        if on {
+            d.hIcon = CreateIconFromResourceEx(FIOLE, true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR).unwrap_or_default();
+        }
+        let _ = Shell_NotifyIconW(if on { NIM_ADD } else { NIM_DELETE }, &d);
+    }
+}
+
+fn font_of(name: &str) -> Font {
+    let own = (!matches!(name, "doto" | "dmsans")).then(|| std::fs::read(name).ok().and_then(|b| Font::from_bytes(b, [400.0, 700.0]).ok())).flatten();
+    own.or_else(|| if name == "dmsans" { Font::sans().ok() } else { Font::doto().ok() })
+        .unwrap_or_else(|| unreachable!("polices intégrées vérifiées par les tests"))
+}
+
+fn moment() -> Moment {
+    let t = unsafe { GetLocalTime() };
+    Moment {
+        year: t.wYear as i32,
+        month: t.wMonth as u32,
+        day: t.wDay as u32,
+        weekday: t.wDayOfWeek as u32,
+        hour: t.wHour as u32,
+        minute: t.wMinute as u32,
+        second: t.wSecond as u32,
+    }
+}
+
+impl App {
+    // [APP-08]
+    fn new(root: HWND) -> Result<Self, Box<dyn std::error::Error>> {
+        let path = sys::config_path().ok_or("dossier des réglages introuvable")?;
+        let cfg = match Config::load(&path) {
+            Ok(c) => c,
+            Err(e) => {
+                let old = path.with_extension("json.illisible");
+                std::fs::rename(&path, &old)?;
+                sys::alert(&format!("{e}\n\nVos anciens réglages sont conservés dans :\n{}", old.display()));
+                Config::default()
+            }
+        };
+        if !path.exists() {
+            cfg.save(&path)?;
+        }
+        let snap = Arc::new(Mutex::new(Snapshot { now: moment(), ..Default::default() }));
+        let shared = Arc::new(Mutex::new(cfg.clone()));
+        sensors::start(snap.clone());
+        services::start(snap.clone(), shared.clone());
+        Ok(Self {
+            root,
+            stamp: stamp(&path),
+            path,
+            font: font_of(&cfg.police),
+            cfg,
+            shared,
+            snap,
+            monitors: Vec::new(),
+            walls: Vec::new(),
+            backs: Vec::new(),
+            modules: Vec::new(),
+            look: Look::new(FIOLE),
+            surface: Surface::new(),
+            output: Meter::start(Source::Output),
+            input: Meter::start(Source::Input),
+            drag: None,
+            raised: false,
+            drives: 0,
+            second: 99,
+            frame: 0,
+            born: Instant::now(),
+        })
+    }
+
+    // [APP-09]
+    fn save(&mut self) {
+        if let Err(e) = self.cfg.save(&self.path) {
+            sys::alert(&e.to_string());
+        }
+        self.stamp = stamp(&self.path);
+        self.share();
+    }
+
+    fn share(&self) {
+        if let Ok(mut s) = self.shared.lock() {
+            s.clone_from(&self.cfg);
+        }
+    }
+
+    // [APP-10]
+    fn rebuild(&mut self) {
+        let monitors = screen::monitors();
+        let walls: Vec<_> = monitors.iter().map(screen::wallpaper).collect();
+        self.backs =
+            monitors.iter().zip(&walls).map(|(m, w)| self.cfg.verre.actif.then(|| screen::backdrop(m, &monitors, w, self.cfg.verre.flou)).flatten()).collect();
+        self.monitors = monitors;
+        self.walls = walls;
+        self.layout();
+    }
+
+    fn home(&self, p: &Placement) -> usize {
+        let named = p.ecran.as_ref().and_then(|n| self.monitors.iter().position(|m| m.name == *n));
+        named.unwrap_or_else(|| if p.ecran.is_none() { self.monitors.len().saturating_sub(1) } else { 0 })
+    }
+
+    // [APP-11]
+    fn layout(&mut self) {
+        self.drives = self.snap.lock().map(|s| s.drives.len()).unwrap_or(0);
+        self.look.accent = Color::hex(&self.cfg.verre.accent).unwrap_or(Color::WHITE);
+        let on: Vec<usize> = (0..self.cfg.modules.len()).filter(|i| self.cfg.modules[*i].visible).collect();
+        while self.modules.len() > on.len() {
+            if let Some(m) = self.modules.pop() {
+                let _ = unsafe { DestroyWindow(m.hwnd) };
+            }
+        }
+        let mut spots = vec![(0, 1.0f32, (0, 0)); on.len()];
+        for (s, m) in self.monitors.iter().enumerate() {
+            let here: Vec<usize> = (0..on.len()).filter(|i| self.home(&self.cfg.modules[on[*i]]) == s).collect();
+            let k = m.dpi * self.cfg.taille / 100.0;
+            let items: Vec<Item> = here
+                .iter()
+                .map(|i| {
+                    let p = &self.cfg.modules[on[*i]];
+                    let style = self.cfg.style_of(p);
+                    let (w, h) = size(p.module, style, self.drives);
+                    Item { kind: p.module, style, w: w * k, h: h * k }
+                })
+                .collect();
+            let area = Area { w: (m.work.right - m.work.left) as f32, h: (m.work.bottom - m.work.top) as f32 };
+            for ((i, it), auto) in here.iter().zip(&items).zip(arrange(area, &items)) {
+                let (x, y) = match self.cfg.modules[on[*i]].position {
+                    Some((x, y)) => (m.rect.left as f32 + x * m.dpi, m.rect.top as f32 + y * m.dpi),
+                    None => (m.work.left as f32 + auto.0, m.work.top as f32 + auto.1),
+                };
+                let x = x.min(m.rect.right as f32 - it.w).max(m.rect.left as f32);
+                let y = y.min(m.rect.bottom as f32 - it.h).max(m.rect.top as f32);
+                spots[*i] = (s, k, (x.round() as i32, y.round() as i32));
+            }
+        }
+        for (n, (index, (screen, scale, at))) in on.iter().zip(spots).enumerate() {
+            if n >= self.modules.len() {
+                let Some(hwnd) = window() else { continue };
+                let Some(glass) = Pixmap::new(1, 1) else { continue };
+                self.modules.push(Module { hwnd, index: *index, screen, scale, at, glass, shown: Levels::default() });
+            }
+            let m = &mut self.modules[n];
+            (m.index, m.screen, m.scale, m.at) = (*index, screen, scale, at);
+            self.glaze(n);
+            self.paint(n);
+        }
+        for m in &self.modules {
+            let _ = unsafe { ShowWindow(m.hwnd, SW_SHOWNOACTIVATE) };
+        }
+        self.raised = false;
+        self.sink();
+        self.listen();
+    }
+
+    // [APP-12]
+    fn listen(&self) {
+        let on = |k: Kind| self.cfg.modules.iter().any(|p| p.visible && p.module == k);
+        self.output.active.store(on(Kind::Media), Ordering::Relaxed);
+        self.input.active.store(on(Kind::Mic), Ordering::Relaxed);
+    }
+
+    // [APP-13]
+    fn glaze(&mut self, n: usize) {
+        let m = &mut self.modules[n];
+        let p = &self.cfg.modules[m.index];
+        let style = self.cfg.style_of(p);
+        let (w, h) = size(p.module, style, self.drives);
+        let Some(mut pix) = Pixmap::new((w * m.scale).ceil() as u32, (h * m.scale).ceil() as u32) else { return };
+        let r = self.monitors.get(m.screen).map(|s| s.rect).unwrap_or_default();
+        let origin = ((m.at.0 - r.left) as f32, (m.at.1 - r.top) as f32);
+        let back = self.backs.get(m.screen).and_then(Option::as_ref);
+        render(&mut pix, back, origin, &shapes(p.module, style, self.drives, m.scale), &self.cfg.verre, m.scale);
+        m.glass = pix;
+    }
+
+    // [APP-14]
+    fn paint(&mut self, n: usize) {
+        let m = &mut self.modules[n];
+        let p = &self.cfg.modules[m.index];
+        let mut pix = m.glass.clone();
+        let back = self.backs.get(m.screen).and_then(Option::as_ref);
+        self.look.fg = if text_is_dark(&self.cfg.verre, back) { Color::INK } else { Color::WHITE };
+        let Ok(mut s) = self.snap.lock().map(|s| s.clone()) else { return };
+        s.drives.resize_with(self.drives, Default::default);
+        s.media = self.output.levels(Source::Output, p.variante);
+        s.mic = self.input.levels(Source::Input, p.variante);
+        m.shown = if p.module == Kind::Mic { s.mic } else { s.media };
+        let mut c = Canvas { pix: &mut pix, font: &mut self.font, t: Transform::from_scale(m.scale, m.scale) };
+        draw(&mut c, p.module, self.cfg.style_of(p), p.variante, &s, &self.look);
+        let _ = self.surface.present(m.hwnd, &pix, m.at);
+    }
+
+    // [APP-15]
+    fn tick(&mut self) {
+        self.frame += 1;
+        self.follow();
+        let now = moment();
+        let fresh = now.second != self.second;
+        if fresh {
+            self.second = now.second;
+            self.each_second(now);
+        }
+        if self.frame.is_multiple_of(5) {
+            self.sink();
+        }
+        let busy = busy();
+        if busy && !fresh {
+            return;
+        }
+        for n in 0..self.modules.len() {
+            let p = &self.cfg.modules[self.modules[n].index];
+            let live = animated(p.module) && {
+                let l = if p.module == Kind::Mic { self.input.levels(Source::Input, p.variante) } else { self.output.levels(Source::Output, p.variante) };
+                l != self.modules[n].shown
+            };
+            if fresh || live {
+                self.paint(n);
+            }
+        }
+    }
+
+    // [APP-16]
+    fn each_second(&mut self, now: Moment) {
+        let secs = self.born.elapsed().as_secs();
+        let out = Volume::read(Source::Output);
+        let mic = Volume::read(Source::Input);
+        let count = self.snap.lock().map(|mut s| {
+            s.now = now;
+            s.tick = secs;
+            s.news_at = (secs / 8) as usize;
+            if let Some((v, m)) = out {
+                (s.volume, s.muted) = (v, m);
+            }
+            s.mic_muted = mic.is_some_and(|m| m.1);
+            s.drives.len()
+        });
+        if count.is_ok_and(|c| c != self.drives) {
+            self.layout();
+        }
+        if secs.is_multiple_of(5) {
+            if stamp(&self.path) != self.stamp {
+                self.reload();
+            }
+            let walls: Vec<_> = self.monitors.iter().map(screen::wallpaper).collect();
+            if walls != self.walls {
+                self.rebuild();
+            }
+        }
+    }
+
+    // [APP-17]
+    fn reload(&mut self) {
+        let s = stamp(&self.path);
+        if let Ok(c) = Config::load(&self.path) {
+            self.font = font_of(&c.police);
+            self.cfg = c;
+            self.share();
+            self.rebuild();
+        }
+        self.stamp = s;
+    }
+
+    // [APP-18]
+    fn sink(&mut self) {
+        let raised = desktop_raised();
+        if self.raised == raised.is_some() && self.frame > 0 && raised.is_none() {
+            return;
+        }
+        self.raised = raised.is_some();
+        for m in &self.modules {
+            let after = match raised {
+                Some(d) => unsafe { GetWindow(d, GW_HWNDPREV) }.unwrap_or(HWND_TOP),
+                None => HWND_BOTTOM,
+            };
+            if after != m.hwnd {
+                let _ = unsafe { SetWindowPos(m.hwnd, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING) };
+            }
+        }
+    }
+
+    fn find(&self, h: HWND) -> Option<usize> {
+        self.modules.iter().position(|m| m.hwnd == h)
+    }
+
+    // [APP-19]
+    fn drag_to(&mut self, h: HWND, p: POINT) {
+        let Some(d) = self.drag.as_mut().filter(|d| d.hwnd == h) else { return };
+        if !d.moved && (p.x - d.from.x).abs() < 5 && (p.y - d.from.y).abs() < 5 {
+            return;
+        }
+        d.moved = true;
+        let off = d.offset;
+        let Some(n) = self.find(h) else { return };
+        let Some(s) = self.monitors.iter().position(|m| m.contains(p.x, p.y)) else { return };
+        let r = self.monitors[s].work;
+        let (w, t) = (self.modules[n].glass.width() as f32, self.modules[n].glass.height() as f32);
+        let near: Vec<RECT> = self
+            .modules
+            .iter()
+            .filter(|m| m.hwnd != h && m.screen == s)
+            .map(|m| RECT {
+                left: m.at.0 - r.left,
+                top: m.at.1 - r.top,
+                right: m.at.0 - r.left + m.glass.width() as i32,
+                bottom: m.at.1 - r.top + m.glass.height() as i32,
+            })
+            .collect();
+        let xs: Vec<_> = near.iter().map(|r| (r.left as f32, r.right as f32)).collect();
+        let ys: Vec<_> = near.iter().map(|r| (r.top as f32, r.bottom as f32)).collect();
+        let x = snap((p.x - off.0 - r.left) as f32, w, (r.right - r.left) as f32, &xs);
+        let y = snap((p.y - off.1 - r.top) as f32, t, (r.bottom - r.top) as f32, &ys);
+        let m = &mut self.modules[n];
+        m.at = (r.left + x.round() as i32, r.top + y.round() as i32);
+        m.screen = s;
+        let k = self.monitors[s].dpi * self.cfg.taille / 100.0;
+        m.scale = k;
+        self.glaze(n);
+        self.paint(n);
+    }
+
+    // [APP-29]
+    fn follow(&mut self) {
+        let Some(h) = self.drag.as_ref().map(|d| d.hwnd) else { return };
+        if unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } < 0 {
+            let mut p = POINT::default();
+            if unsafe { GetCursorPos(&mut p) }.is_ok() {
+                self.drag_to(h, p);
+            }
+        } else if self.drag.as_ref().is_some_and(|d| d.moved) {
+            self.drop_at(h);
+        }
+    }
+
+    // [APP-20]
+    fn drop_at(&mut self, h: HWND) -> Option<usize> {
+        let d = self.drag.take().filter(|d| d.hwnd == h)?;
+        let n = self.find(h)?;
+        if !d.moved {
+            return Some(self.modules[n].index);
+        }
+        let (m, s) = (&self.modules[n], &self.monitors[self.modules[n].screen]);
+        let p = &mut self.cfg.modules[m.index];
+        p.ecran = Some(s.name.clone());
+        p.position = Some(((m.at.0 - s.rect.left) as f32 / s.dpi, (m.at.1 - s.rect.top) as f32 / s.dpi));
+        self.save();
+        None
+    }
+
+    // [APP-21]
+    fn apply(&mut self, index: Option<usize>, a: Action) {
+        let c = &mut self.cfg;
+        let own = index.and_then(|i| c.modules.get_mut(i));
+        match a {
+            Action::Variant(v) => own.into_iter().for_each(|p| p.variante = v),
+            Action::ModuleStyle(s) => own.into_iter().for_each(|p| (p.style, p.position) = (s, None)),
+            Action::Hide => own.into_iter().for_each(|p| p.visible = false),
+            Action::Send(s) => own.into_iter().for_each(|p| (p.ecran, p.position) = (Some(s.clone()), None)),
+            Action::Style(s) => {
+                c.style = s;
+                c.modules.iter_mut().for_each(|p| (p.style, p.position) = (None, None));
+            }
+            Action::Toggle(k) => {
+                let on = c.modules.iter().any(|p| p.module == k && p.visible);
+                c.modules.iter_mut().filter(|p| p.module == k).for_each(|p| p.visible = !on);
+            }
+            Action::Accent(v) => c.verre.accent = v.into(),
+            Action::Tint(v) => c.verre.teinte = v.into(),
+            Action::Hardness(v) => c.verre.durete = v,
+            Action::Blur(v) => c.verre.flou = v,
+            Action::Radius(v) => c.verre.arrondi = v,
+            Action::Size(v) => c.taille = v,
+            Action::Font(v) => {
+                c.police = v.into();
+                self.font = font_of(v);
+            }
+            Action::Glass => c.verre.actif = !c.verre.actif,
+            Action::PublicIp => c.ip_externe = !c.ip_externe,
+            Action::Reset => c.modules.iter_mut().for_each(|p| p.position = None),
+            _ => return,
+        }
+        self.save();
+        self.rebuild();
+    }
+
+    // [APP-22]
+    fn click(&mut self, index: usize) {
+        match self.cfg.modules[index].module {
+            Kind::Volume => Volume::toggle(Source::Output),
+            Kind::Mic => Volume::toggle(Source::Input),
+            Kind::Media => sensors::toggle_play(),
+            Kind::Rss => {
+                let link = self.snap.lock().ok().and_then(|s| match &s.news {
+                    Remote::Ready(v) if !v.is_empty() => v[s.news_at % v.len()].link.clone(),
+                    _ => None,
+                });
+                link.iter().for_each(|l| sys::open(l));
+            }
+            _ => {}
+        }
+        self.second = 99;
+    }
+
+    // [APP-23]
+    fn headline(&self, index: usize, y: f32) -> Option<Headline> {
+        let p = self.cfg.modules.get(index)?;
+        if p.module != Kind::Rss || self.cfg.style_of(p) != Style::Monolith || !(52.0..245.0).contains(&y) {
+            return None;
+        }
+        let s = self.snap.lock().ok()?;
+        match &s.news {
+            Remote::Ready(v) if !v.is_empty() => v.get((s.news_at + ((y - 52.0) / 48.0) as usize) % v.len()).cloned(),
+            _ => None,
+        }
+    }
+}
+
+fn stamp(p: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(p).and_then(|m| m.modified()).ok()
+}
+
+// [APP-24]
+fn window() -> Option<HWND> {
+    unsafe {
+        let inst = GetModuleHandleW(None).ok()?;
+        let ex = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        CreateWindowExW(ex, w!("ShadeModule"), w!("SHADE"), WS_POPUP, 0, 0, 1, 1, None, None, Some(inst.into()), None).ok()
+    }
+}
+
+// [APP-25]
+fn busy() -> bool {
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| matches!(s, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE))
+}
+
+// [APP-26]
+fn desktop_raised() -> Option<HWND> {
+    struct Walk {
+        desk: Option<HWND>,
+        raised: bool,
+    }
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        let w = unsafe { &mut *(l.0 as *mut Walk) };
+        if !unsafe { IsWindowVisible(h) }.as_bool() {
+            return true.into();
+        }
+        let mut b = [0u16; 32];
+        let n = unsafe { GetClassNameW(h, &mut b) }.max(0) as usize;
+        let class = String::from_utf16_lossy(&b[..n]);
+        if matches!(class.as_str(), "WorkerW" | "Progman") {
+            w.desk = w.desk.or(Some(h));
+            return true.into();
+        }
+        let tool = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32 & WS_EX_TOOLWINDOW.0 != 0;
+        if w.desk.is_some() && !tool && !unsafe { IsIconic(h) }.as_bool() && class != "Shell_TrayWnd" {
+            w.raised = true;
+            return false.into();
+        }
+        true.into()
+    }
+    let mut w = Walk { desk: None, raised: false };
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut w as isize)) };
+    w.desk.filter(|_| w.raised)
+}
+
+// [APP-27]
+fn open_menu(h: HWND) {
+    let data = with(|a| {
+        let i = a.find(h);
+        (a.root, a.cfg.clone(), i.map(|i| a.modules[i].index), a.monitors.clone(), i.and_then(|i| a.monitors.get(a.modules[i].screen)).map(|m| m.name.clone()))
+    });
+    let Some((root, cfg, index, monitors, at)) = data else { return };
+    let Some(a) = menu::show(root, &cfg, index, &monitors, at.as_deref()) else { return };
+    let lines = |t: String| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect::<Vec<_>>();
+    let edit = |f: &dyn Fn(&mut Config)| {
+        with(|a| {
+            f(&mut a.cfg);
+            a.cfg = a.cfg.clone().sanitize();
+            a.save();
+            a.rebuild();
+        });
+    };
+    let reveal = |c: &mut Config, k: Kind| c.modules.iter_mut().filter(|p| p.module == k).for_each(|p| p.visible = true);
+    match a {
+        Action::Quit => {
+            let _ = unsafe { DestroyWindow(root) };
+        }
+        Action::OpenConfig => {
+            if let Some(p) = with(|a| a.path.display().to_string()) {
+                sys::open(&p);
+            }
+        }
+        Action::Autostart => {
+            let _ = sys::set_autostart(!sys::autostart());
+        }
+        Action::City => {
+            let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLaissez vide pour désactiver la météo.";
+            if let Some(t) = prompt::ask("Météo", help, &cfg.meteo.ville, false) {
+                edit(&|c| {
+                    c.meteo.ville = t.trim().chars().take(80).collect();
+                    reveal(c, Kind::Weather);
+                });
+            }
+        }
+        Action::Rss => {
+            let help = "Une adresse de flux par ligne (RSS ou Atom).\nLaissez vide pour désactiver le module.";
+            if let Some(t) = prompt::ask("Flux RSS", help, &cfg.rss.flux.join("\n"), true) {
+                let v = lines(t);
+                edit(&|c| {
+                    c.rss.flux.clone_from(&v);
+                    reveal(c, Kind::Rss);
+                });
+            }
+        }
+        Action::Stocks => {
+            let help = "Un code par ligne, au format Yahoo Finance.\nExemples : ^FCHI (CAC 40), AIR.PA (Airbus), BTC-EUR.";
+            if let Some(t) = prompt::ask("Bourse", help, &cfg.bourse.valeurs.join("\n"), true) {
+                let v = lines(t.to_uppercase());
+                edit(&|c| {
+                    c.bourse.valeurs.clone_from(&v);
+                    reveal(c, Kind::Stocks);
+                });
+            }
+        }
+        a => {
+            with(|app| app.apply(index, a));
+        }
+    }
+}
+
+// [APP-28]
+unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let cursor = || {
+        let mut p = POINT::default();
+        let _ = unsafe { GetCursorPos(&mut p) };
+        p
+    };
+    let root = with(|a| a.root == h).unwrap_or(false);
+    match m {
+        WM_TIMER if w.0 == FRAME => {
+            with(App::tick);
+        }
+        TRAY if matches!(l.0 as u32 & 0xFFFF, WM_RBUTTONUP | WM_LBUTTONUP) => open_menu(h),
+        WM_RBUTTONUP if !root => open_menu(h),
+        WM_LBUTTONDOWN if !root => {
+            let p = cursor();
+            with(|a| {
+                if let Some(n) = a.find(h) {
+                    let at = a.modules[n].at;
+                    a.drag = Some(Drag { hwnd: h, from: p, offset: (p.x - at.0, p.y - at.1), moved: false });
+                }
+            });
+            unsafe { SetCapture(h) };
+        }
+        WM_MOUSEMOVE if !root => {
+            with(|a| a.drag_to(h, cursor()));
+        }
+        WM_LBUTTONUP if !root => {
+            let _ = unsafe { ReleaseCapture() };
+            let y = (l.0 >> 16) as i16 as f32;
+            with(|a| {
+                if let Some(i) = a.drop_at(h) {
+                    let k = a.find(h).map(|n| a.modules[n].scale).unwrap_or(1.0);
+                    match a.headline(i, y / k) {
+                        Some(n) => n.link.iter().for_each(|l| sys::open(l)),
+                        None => a.click(i),
+                    }
+                }
+            });
+        }
+        WM_MOUSEWHEEL if !root => {
+            let up = (w.0 >> 16) as i16 > 0;
+            with(|a| {
+                let k = a.find(h).map(|n| a.cfg.modules[a.modules[n].index].module);
+                if k == Some(Kind::Volume) {
+                    Volume::step(Source::Output, if up { 0.04 } else { -0.04 });
+                    a.second = 99;
+                }
+            });
+        }
+        WM_DISPLAYCHANGE | WM_SETTINGCHANGE if root => {
+            unsafe { SetTimer(Some(h), 2, 400, None) };
+        }
+        WM_TIMER if w.0 == 2 => {
+            let _ = unsafe { KillTimer(Some(h), 2) };
+            with(App::rebuild);
+        }
+        WM_DESTROY if root => unsafe { PostQuitMessage(0) },
+        _ => return unsafe { DefWindowProcW(h, m, w, l) },
+    }
+    LRESULT(0)
+}

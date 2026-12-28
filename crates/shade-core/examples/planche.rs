@@ -1,0 +1,104 @@
+use std::error::Error;
+
+use shade_core::config::{Config, Kind, Style};
+use shade_core::feeds::{Forecast, Headline, Quote, Sky};
+use shade_core::glass::{Backdrop, render};
+use shade_core::layout::{Area, Item, arrange};
+use shade_core::modules::{Drive, Look, Moment, Remote, Snapshot, Track, draw, shapes, size};
+use shade_core::paint::{Canvas, Color, Font};
+use shade_core::spectrum::Levels;
+use tiny_skia::{Pixmap, PixmapPaint, Transform};
+
+fn sample() -> Snapshot {
+    let drive = |n: &str, used, free: &str| Drive { name: n.into(), used, free: free.into() };
+    let news = |s: &str, t: &str| Headline { source: s.into(), title: t.into(), link: None };
+    let quote = |s: &str, price, change, trend: &[f32]| Quote { symbol: s.into(), price, change, currency: "EUR".into(), trend: trend.to_vec() };
+    Snapshot {
+        now: Moment { year: 2027, month: 1, day: 15, weekday: 5, hour: 10, minute: 42, second: 18 },
+        tick: 3,
+        cpu: 12.0,
+        cpu_name: "8 cœurs".into(),
+        ram: 46.0,
+        ram_text: "14,7 / 32 Go".into(),
+        gpu: Some(9.0),
+        gpu_name: "Carte vidéo".into(),
+        drives: vec![
+            drive("C:", 68.0, "150 Go"),
+            drive("D:", 52.0, "2 To"),
+            drive("E:", 85.0, "575 Go"),
+            drive("F:", 3.0, "4 To"),
+            drive("G:", 28.0, "324 Go"),
+        ],
+        net_in: 1_240_000.0,
+        net_out: 86_000.0,
+        net_hist: (0..32).map(|i| (30.0 + 22.0 * (i as f32 / 2.3).sin(), 30.0 + 14.0 * (i as f32 * 1.7).sin())).collect(),
+        host: "MON-PC".into(),
+        ip_local: "192.168.1.10".into(),
+        ip_public: Remote::Ready("203.0.113.7".into()),
+        uptime: "9 j 23 h".into(),
+        track: Some(Track { title: "Titre en cours".into(), artist: "Artiste".into(), progress: 0.4, playing: true }),
+        volume: 0.64,
+        weather: Remote::Ready(Forecast {
+            now: 10.0,
+            sky: Sky::Cloud,
+            days: vec![
+                ("Sam.".into(), 13.0, 3.0, Sky::Partly),
+                ("Dim.".into(), 12.0, 6.0, Sky::Rain),
+                ("Lun.".into(), 9.0, 5.0, Sky::Clear),
+                ("Mar.".into(), 11.0, 6.0, Sky::Storm),
+            ],
+        }),
+        news: Remote::Ready(vec![
+            news("Black-Lab", "Un tableau de bord léger pour Raspberry Pi"),
+            news("Exemple Linux", "Le noyau améliore la gestion de l’énergie des portables"),
+            news("Exemple Sécurité", "Une mise à jour corrige trois failles"),
+            news("Exemple Rust", "La nouvelle version stable est disponible"),
+        ]),
+        quotes: Remote::Ready(vec![
+            quote("^FCHI", 8123.4, 0.8, &[1.0, 2.0, 1.5, 3.0, 2.8, 4.0]),
+            quote("BTC-EUR", 90412.0, -1.6, &[4.0, 3.6, 3.8, 2.0, 2.4, 1.0]),
+            quote("AIR.PA", 201.3, 1.2, &[1.0, 1.4, 1.2, 2.0, 2.4, 2.2]),
+            quote("EURUSD=X", 1.09, 0.1, &[2.0, 1.9, 2.1, 2.0, 2.2, 2.1]),
+        ]),
+        media: Levels([0.92, 0.7, 0.55, 0.6, 0.4, 0.25, 0.1]),
+        mic: Levels([0.5, 0.8, 0.35, 0.3, 0.2, 0.15, 0.0]),
+        ..Default::default()
+    }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut args = std::env::args().skip(1);
+    let (Some(wall), Some(out)) = (args.next(), args.next()) else {
+        return Err("usage : planche <fond.png> <sortie.png> [monolith|orbit] [variante] [police]".into());
+    };
+    let style = if args.next().as_deref() == Some("orbit") { Style::Orbit } else { Style::Monolith };
+    let variant: usize = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let mut font = if args.next().as_deref() == Some("sans") { Font::sans()? } else { Font::doto()? };
+    let (cfg, snap) = (Config::default(), sample());
+    let mut page = Pixmap::load_png(&wall)?;
+    let k = Backdrop::factor_for(cfg.verre.flou);
+    let mut small = Pixmap::new(page.width() / k, page.height() / k).ok_or("fond vide")?;
+    let q = PixmapPaint { quality: tiny_skia::FilterQuality::Bilinear, ..Default::default() };
+    small.draw_pixmap(0, 0, page.as_ref(), &q, Transform::from_scale(1.0 / k as f32, 1.0 / k as f32), None);
+    let back = Backdrop::new(small, k, cfg.verre.flou);
+    let look = Look { accent: Color::hex(&cfg.verre.accent).ok_or("accent")?, ..Look::new(include_bytes!("../../../assets/img/fiole.png")) };
+    let n = snap.drives.len();
+    let scale = if style == Style::Monolith { page.width() as f32 / 1920.0 } else { page.height() as f32 / 1200.0 };
+    let items: Vec<Item> = Kind::ALL
+        .iter()
+        .map(|k| {
+            let (w, h) = size(*k, style, n);
+            Item { kind: *k, style, w: w * scale, h: h * scale }
+        })
+        .collect();
+    let spots = arrange(Area { w: page.width() as f32, h: page.height() as f32 }, &items);
+    for (it, (x, y)) in items.iter().zip(spots) {
+        let mut p = Pixmap::new(it.w.ceil() as u32, it.h.ceil() as u32).ok_or("taille")?;
+        let v = if it.kind.variants().is_empty() || it.kind == Kind::Clock { variant.min(1) } else { variant };
+        render(&mut p, Some(&back), (x, y), &shapes(it.kind, style, n, scale), &cfg.verre, scale);
+        draw(&mut Canvas { pix: &mut p, font: &mut font, t: Transform::from_scale(scale, scale) }, it.kind, style, v, &snap, &look);
+        page.draw_pixmap(x.round() as i32, y.round() as i32, p.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+    }
+    page.save_png(out)?;
+    Ok(())
+}

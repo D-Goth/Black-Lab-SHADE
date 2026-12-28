@@ -1,0 +1,10 @@
+#![forbid(unsafe_code)]
+
+pub mod config;
+pub mod feeds;
+pub mod glass;
+pub mod icons;
+pub mod layout;
+pub mod modules;
+pub mod paint;
+pub mod spectrum;

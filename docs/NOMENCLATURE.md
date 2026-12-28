@@ -2467,7 +2467,7 @@ pub fn icon(big: bool) -> HICON {
     unsafe {
         let (x, y) = if big { (SM_CXICON, SM_CYICON) } else { (SM_CXSMICON, SM_CYSMICON) };
         let m = GetModuleHandleW(None).map(Into::into).ok();
-        let r = LoadImageW(m, PCWSTR(1 as *const u16), IMAGE_ICON, GetSystemMetrics(x), GetSystemMetrics(y), LR_SHARED);
+        let r = LoadImageW(m, PCWSTR(std::ptr::without_provenance(1)), IMAGE_ICON, GetSystemMetrics(x), GetSystemMetrics(y), LR_SHARED);
         HICON(r.map(|h| h.0).unwrap_or_default())
     }
 }

@@ -70,7 +70,7 @@ fn windir() -> PathBuf {
 }
 
 // [SES-03]
-fn holder() -> Option<(HWND, u32, String)> {
+pub fn holder() -> Option<(HWND, u32, String)> {
     unsafe {
         let h = GetShellWindow();
         if h.is_invalid() {
@@ -98,15 +98,37 @@ fn until(ms: u64, f: impl Fn() -> bool) -> bool {
     f()
 }
 
+// [SES-10]
+fn fold_menus() {
+    let f = unsafe { GetForegroundWindow() };
+    let n = tasks::program(f).rsplit('\\').next().unwrap_or("").to_lowercase();
+    if matches!(n.as_str(), "searchhost.exe" | "startmenuexperiencehost.exe" | "shellexperiencehost.exe" | "shellhost.exe") {
+        super::dock::app::tap(&[(0x1B, true), (0x1B, false)]);
+        std::thread::sleep(Duration::from_millis(700));
+    }
+}
+
 // [SES-04]
 fn close_explorer() -> bool {
+    if held_by("explorer.exe") && taskbar::bars().is_empty() {
+        until(8000, || !taskbar::bars().is_empty());
+        std::thread::sleep(Duration::from_millis(1500));
+    }
+    fold_menus();
     let Some((h, ..)) = taskbar::bars().into_iter().find(|b| taskbar::class(b.0) == "Shell_TrayWnd") else { return !held_by("explorer.exe") };
     unsafe {
         let mut pid = 0;
         GetWindowThreadProcessId(h, Some(&mut pid));
         let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return false };
-        let _ = PostMessageW(Some(h), WM_USER + 436, WPARAM(0), LPARAM(0));
-        let r = WaitForSingleObject(p, 20_000) == WAIT_OBJECT_0;
+        let mut r = false;
+        for ms in [8_000, 8_000, 12_000] {
+            fold_menus();
+            let _ = PostMessageW(Some(h), WM_USER + 436, WPARAM(0), LPARAM(0));
+            r = WaitForSingleObject(p, ms) == WAIT_OBJECT_0;
+            if r {
+                break;
+            }
+        }
         let _ = CloseHandle(p);
         r && until(3000, || !held_by("explorer.exe"))
     }
@@ -231,6 +253,7 @@ fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
     let h = [HANDLE(c.as_raw_handle())];
     let born = Instant::now();
     let mut up = false;
+    let mut left = false;
     loop {
         unsafe { MsgWaitForMultipleObjects(Some(&h), false, 1000, QS_ALLINPUT) };
         let mut m = MSG::default();
@@ -245,12 +268,33 @@ fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
             return Some(s.code().unwrap_or(1));
         }
         up |= unsafe { WaitForSingleObject(event, 0) } == WAIT_OBJECT_0;
+        if up && !left {
+            match holder() {
+                Some((_, _, n)) if n == "explorer.exe" => left = !again(born),
+                None if born.elapsed().as_secs() < 600 => start_runtime(),
+                _ => {}
+            }
+        }
         if !up && born.elapsed().as_secs() > 30 {
             let _ = c.kill();
             let _ = c.wait();
             return Some(1);
         }
     }
+}
+
+// [SES-11]
+fn again(born: Instant) -> bool {
+    if born.elapsed().as_secs() < 90 {
+        if close_explorer() {
+            start_runtime();
+        }
+        return true;
+    }
+    if let Ok(h) = unsafe { FindWindowW(w!("ShadeHote"), None) } {
+        let _ = unsafe { PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    }
+    false
 }
 
 // [SES-09]

@@ -50,6 +50,7 @@ TMP = "Cadence"
 OUT = "Outils du menu contextuel"
 IAA = "Usage des assistants (shade-core)"
 RIA = "Relevé de Claude Code"
+TRA = "Journal de l’essai sans l’Explorateur"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -1451,7 +1452,7 @@ definition = "Messages de la fenêtre."
 
 [codes.BAR-01]
 titre = "Barres présentes"
-definition = "Barres de tous les écrans."
+definition = "Barres de tous les écrans, cherchées par leur nom : quand un menu de Windows est ouvert, elles n’apparaissent plus dans la liste ordinaire des fenêtres."
 
 [codes.BAR-02]
 titre = "Masquer ou montrer"
@@ -2336,3 +2337,31 @@ definition = "Dossier de ce PC ou adresse réseau. La connexion d’un lecteur u
 [codes.FEN-49]
 titre = "Favoris partagés"
 definition = "Relus avant chaque changement et envoyés aux autres fenêtres."
+
+[codes.TRA-01]
+titre = "Journal"
+definition = "Écrit seulement pendant l’essai sans l’Explorateur, dans `essai-sans-explorateur.txt`, à côté des réglages. Rien n’est envoyé. Remis à zéro à chaque essai, 3000 lignes au plus."
+
+[codes.TRA-02]
+titre = "Fiche d’une fenêtre"
+definition = "Programme, type, place et état. Le titre n’est jamais noté."
+
+[codes.TRA-03]
+titre = "Suivi"
+definition = "Note la fenêtre de devant, celle qui se trouve sous la souris, et les fenêtres réduites ou rouvertes."
+
+[codes.TRA-04]
+titre = "Pile"
+definition = "Ordre des grandes fenêtres, juste après un changement."
+
+[codes.SES-10]
+titre = "Menus de Windows ouverts"
+definition = "Recherche ou menu Démarrer ouverts empêchent l’Explorateur de se fermer : ils sont refermés d’abord."
+
+[codes.PLA-13]
+titre = "Bureau au fond"
+definition = "Chaque fois que le bureau reçoit le clavier, tous ses écrans sont remis derrière les applications."
+
+[codes.SES-11]
+titre = "Retour de l’Explorateur"
+definition = "Windows relance parfois l’Explorateur juste après sa fermeture. Pendant les 90 premières secondes, le gardien le referme. Il relance aussi la brique `ShellAppRuntime` si elle s’arrête. Plus tard, c’est sans doute un choix de l’utilisateur : SHADE lui rend la place et continue à côté."

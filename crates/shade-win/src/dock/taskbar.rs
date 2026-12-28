@@ -2,15 +2,15 @@ use std::time::Duration;
 
 use shade_win::screen::{Monitor, monitors};
 use shade_win::sys::wide;
-use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::{ABM_GETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, IsZoomed, SPI_SETWORKAREA, SPIF_SENDCHANGE, SWP_ASYNCWINDOWPOS,
+    FindWindowExW, GetClassNameW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, IsZoomed, SPI_SETWORKAREA, SPIF_SENDCHANGE, SWP_ASYNCWINDOWPOS,
     SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos,
     SystemParametersInfoW,
 };
-use windows::core::BOOL;
+use windows::core::w;
 
 use crate::session;
 
@@ -22,20 +22,24 @@ pub fn class(h: HWND) -> String {
 
 // [BAR-01]
 pub fn bars() -> Vec<(HWND, RECT)> {
-    unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
-        let mut pid = 0;
-        if matches!(class(h).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
-            && unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) } != 0
-            && pid != std::process::id()
-        {
-            let mut r = RECT::default();
-            let _ = unsafe { GetWindowRect(h, &mut r) };
-            unsafe { &mut *(out.0 as *mut Vec<(HWND, RECT)>) }.push((h, r));
+    let mut v = Vec::new();
+    for c in [w!("Shell_TrayWnd"), w!("Shell_SecondaryTrayWnd")] {
+        let mut last = None;
+        while let Ok(h) = unsafe { FindWindowExW(None, last, c, None) } {
+            last = Some(h);
+            let (mut pid, mut r) = (0, RECT::default());
+            unsafe {
+                GetWindowThreadProcessId(h, Some(&mut pid));
+                let _ = GetWindowRect(h, &mut r);
+            }
+            if pid != 0 && pid != std::process::id() {
+                v.push((h, r));
+            }
+            if v.len() > 32 {
+                break;
+            }
         }
-        true.into()
     }
-    let mut v: Vec<(HWND, RECT)> = Vec::new();
-    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut v as isize)) };
     v
 }
 

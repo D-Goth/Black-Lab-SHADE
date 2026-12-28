@@ -12,6 +12,8 @@ mod host;
 mod plan;
 #[cfg(windows)]
 mod session;
+#[cfg(windows)]
+mod trace;
 
 // [HOT-01]
 #[cfg(windows)]

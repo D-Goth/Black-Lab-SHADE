@@ -31,6 +31,8 @@ use super::fichiers::{self, ops};
 use super::{host, session};
 
 pub const CLASS: PCWSTR = w!("ShadePlan");
+// [PLA-13]
+const SINK: u32 = WM_APP + 41;
 const PC: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 const BIN: &str = "::{645FF040-5081-101B-9F08-00AA002F954E}";
 
@@ -565,6 +567,15 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             let p = unsafe { &mut *(l.0 as *mut WINDOWPOS) };
             p.hwndInsertAfter = HWND_BOTTOM;
             p.flags &= !SWP_NOZORDER;
+        }
+        WM_ACTIVATE if w.0 & 0xFFFF != 0 => {
+            let _ = unsafe { PostMessageW(Some(h), SINK, WPARAM(0), LPARAM(0)) };
+        }
+        SINK => {
+            let all = with(|p| p.screens.iter().map(|s| s.hwnd).collect::<Vec<_>>()).unwrap_or_default();
+            for s in all {
+                let _ = unsafe { SetWindowPos(s, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+            }
         }
         WM_ERASEBKGND => return LRESULT(1),
         WM_PAINT => {

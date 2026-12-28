@@ -48,6 +48,8 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 - Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
 - Copie, déplacement et corbeille confiés à Windows, avec sa fenêtre de progression et ses questions en cas de conflit.
 - Glisser-déposer et presse-papiers compatibles avec les autres applications.
+- **Barre d’actions** en haut des dossiers : nouveau, couper, copier, coller, renommer, supprimer, trier, affichage. Elle peut être masquée.
+- **Favoris et réseau** dans le volet de gauche : glissez un dossier, ou saisissez une adresse `\\serveur\partage`. Les lecteurs réseau ont leur propre rubrique.
 - **Actions au clic droit** selon le fichier : fond d’écran (un écran ou tous), impression, administrateur, raccourci. Tout ce qu’ajoutent vos autres applications reste dans « Options des applications… ».
 - **Archives** au clic droit : compresser en ZIP, extraire ici ou dans un dossier (ZIP avec ou sans mot de passe, 7z, RAR, tar). Rien n’est écrasé, et l’aperçu montre le contenu d’un ZIP.
 - Même verre, même teinte et même accent que le reste de SHADE.
@@ -108,6 +110,7 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 - **Deux styles** : *Monolith* (dalles jointives) et *Orbit* (cercles). Chaque module peut avoir le sien.
 - **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye, Bullseye inversé, K.I.T.T. / K.A.R.R. ou Vox Box).
 - **Plusieurs écrans** : glissez un module où vous voulez. Si un écran est débranché, le module revient sur l’écran principal, puis reprend sa place.
+- **Usage IA** (facultatif, coupé au départ) : jauges de 5 heures et de 7 jours et état des sessions, transmis par Claude Code installé sur ce PC. SHADE ne lit ni cookie, ni mot de passe, ni conversation, et n’envoie rien. L’activer ajoute des lignes aux réglages de Claude Code, après une copie de sauvegarde ; le couper les retire. SHADE n’est pas un produit d’Anthropic.
 - **Verre réglable** : teinte, accent, dureté, flou, arrondi, taille et police. Le verre peut être désactivé.
 
 ![Modules en style Orbit](docs/images/orbit.jpg)

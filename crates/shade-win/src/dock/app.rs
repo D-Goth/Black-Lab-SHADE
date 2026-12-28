@@ -40,7 +40,7 @@ use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::Tasks;
 use super::tray::{self, Zone};
-use crate::{fichiers, host, session};
+use crate::{fichiers, host, session, trace};
 use shade_win::panel::Panel;
 
 pub const WAKE: u32 = WM_APP + 1;
@@ -87,6 +87,7 @@ pub enum Act {
     Unpin(usize),
     EditAi,
     Follow,
+    Journal,
     Module(Kind),
     Modules,
     Replace,
@@ -157,6 +158,7 @@ pub struct Dock {
     status_rx: Receiver<Status>,
     apps_rx: Option<Receiver<Vec<App>>>,
     pub watch: assist::Watch,
+    trace: Option<trace::Trace>,
     ticks: u32,
     tries: HashMap<String, (RECT, u32)>,
     closed: Instant,
@@ -285,7 +287,7 @@ fn watch_key(on: bool) {
 }
 
 // [DAP-09]
-fn tap(keys: &[(u16, bool)]) {
+pub fn tap(keys: &[(u16, bool)]) {
     let v: Vec<INPUT> = keys
         .iter()
         .map(|(k, press)| INPUT {
@@ -377,6 +379,7 @@ impl Dock {
             bar,
             apps_rx: None,
             watch: Default::default(),
+            trace: session::alone().then(trace::Trace::new),
             ticks: 0,
             tries: HashMap::new(),
             closed: Instant::now(),
@@ -519,6 +522,9 @@ impl Dock {
     // [DAP-16]
     fn tick(&mut self) {
         self.ticks = self.ticks.wrapping_add(1);
+        if let Some(t) = &mut self.trace {
+            t.tick(&self.windows);
+        }
         let f = unsafe { GetForegroundWindow() };
         let mine = unsafe { GetWindowThreadProcessId(f, None) == GetCurrentThreadId() } || taskbar::class(f) == "ShadeMenu";
         if !mine && f.0 as isize != self.front {
@@ -834,6 +840,9 @@ impl Dock {
             v.push(Row::new("Remplacer la barre de Windows", Act::Replace).check(self.cfg.remplacer_barre));
             v.push(Row::new("Essayer sans l’Explorateur de Windows…", Act::Trial).icon(icons::DESKTOP));
         }
+        if trace::path().is_some_and(|p| p.is_file()) {
+            v.push(Row::new("Journal de l’essai sans l’Explorateur", Act::Journal).icon(icons::FILE_TEXT));
+        }
         if self.replacing() {
             v.push(Row::new("Touche Windows : menu SHADE", Act::WinKey).check(self.cfg.touche_windows));
         }
@@ -1056,6 +1065,7 @@ fn perform(a: Act) {
             }
         }
         Act::Follow => assist::toggle(),
+        Act::Journal => trace::path().iter().for_each(|p| sys::open(&p.display().to_string())),
         Act::Modules => host::enable(host::Part::Modules, !host::running(host::Part::Modules)),
         Act::Module(k) => {
             let on = host::running(host::Part::Modules);

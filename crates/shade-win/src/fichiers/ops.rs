@@ -17,8 +17,9 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Interface, PCSTR, PSTR, PWSTR, Result, w};
 
-use super::copie;
-use shade_core::files::{count, place_name};
+use super::{annuler, copie};
+use shade_core::files::{count, fold, place_name};
+use shade_core::undo::Deed;
 use shade_win::clip::global;
 pub use shade_win::clip::{copy_text, read_text};
 
@@ -49,7 +50,7 @@ pub fn run(owner: HWND, job: Job) {
                     return;
                 }
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-                classic(HWND(h as *mut _), &job);
+                act(HWND(h as *mut _), &job);
                 bus::tell(bus::FILES);
             });
         }
@@ -65,9 +66,32 @@ fn sure(v: &[PathBuf]) -> bool {
     sys::confirm("Supprimer définitivement", &format!("Supprimer {what} sans passer par la corbeille ?\n\nCette action ne peut pas être annulée."), "Supprimer")
 }
 
+// [OPE-21]
+pub fn act(owner: HWND, job: &Job) {
+    let since = annuler::now().saturating_sub(10_000_000);
+    classic(owner, job);
+    let gone = |v: &[PathBuf]| v.iter().filter(|p| std::fs::symlink_metadata(p).is_err()).cloned().collect::<Vec<_>>();
+    match job {
+        Job::Rename(p, n) if p.with_file_name(n).exists() && (!p.exists() || fold(&p.file_name().unwrap_or_default().to_string_lossy()) == fold(n)) => {
+            annuler::renamed(p, n);
+        }
+        Job::Trash(v) => {
+            let v = gone(v);
+            if !v.is_empty() {
+                annuler::note(format!("Suppression de {}", annuler::what(&v)), Deed::Thrown(v, since));
+            }
+        }
+        Job::Erase(v) if !gone(v).is_empty() => {
+            annuler::note(format!("Suppression définitive de {}", annuler::what(v)), Deed::Fixed("Ces fichiers ne sont pas passés par la corbeille."));
+        }
+        _ => {}
+    }
+}
+
 // [OPE-19]
 pub fn classic(owner: HWND, job: &Job) {
-    if let Err(e) = perform(owner, job)
+    let r = perform(owner, job);
+    if let Err(e) = r
         && e.code().0 as u32 != 0x8027_0000
         && e.code().0 as u32 != 0x8000_4004
     {

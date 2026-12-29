@@ -51,6 +51,7 @@ pub struct Paired {
     pub name: String,
     pub on: bool,
     pub battery: Option<u8>,
+    pub sound: Option<u128>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -65,6 +66,8 @@ pub struct Links {
     pub joining: Option<String>,
     pub failed: Option<String>,
     pub paired: Vec<Paired>,
+    pub turning: Option<u128>,
+    pub mute: Option<u128>,
 }
 
 // [CTR-03]

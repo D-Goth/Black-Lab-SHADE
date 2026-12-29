@@ -10,6 +10,7 @@ use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, HANDLE};
 use windows::Win32::NetworkManagement::WiFi::*;
 use windows::core::{GUID, HSTRING, Interface, PCWSTR, Result, h};
 
+use crate::casque;
 use crate::sys::wide;
 
 // [LIE-01]
@@ -178,28 +179,48 @@ pub fn join(ssid: &str, key: Option<&str>) -> Option<Joining> {
     Some(Joining { ssid: ssid.into(), forget, until: Instant::now() + Duration::from_secs(20) })
 }
 
+// [LIE-06]
+pub struct Turning {
+    pub id: u128,
+    pub on: bool,
+    until: Instant,
+}
+
+pub fn turn(id: u128, on: bool) -> Option<Turning> {
+    let v = casque::all().ok()?;
+    let ok = v.iter().find(|h| h.container.to_u128() == id)?.turn(on);
+    ok.then(|| Turning { id, on, until: Instant::now() + Duration::from_secs(15) })
+}
+
 // [LIE-04]
 fn paired() -> Vec<Paired> {
     let on = h!("System.Devices.Aep.IsConnected");
+    let kin = h!("System.Devices.Aep.ContainerId");
     let ask = |s: Result<HSTRING>| -> Result<Vec<Paired>> {
-        let want: windows_collections::IIterable<HSTRING> = vec![on.clone()].into();
+        let want: windows_collections::IIterable<HSTRING> = vec![on.clone(), kin.clone()].into();
         let all = DeviceInformation::FindAllAsyncAqsFilterAndAdditionalProperties(&s?, &want)?.join()?;
         Ok(all
             .into_iter()
             .filter_map(|d| {
                 let v = d.Properties().ok()?.Lookup(on).ok().and_then(|v| v.cast::<IReference<bool>>().ok()?.Value().ok());
-                Some(Paired { name: d.Name().ok()?.to_string(), on: v.unwrap_or(false), battery: None })
+                let c = d.Properties().ok()?.Lookup(kin).ok().and_then(|v| v.cast::<IReference<GUID>>().ok()?.Value().ok());
+                Some(Paired { name: d.Name().ok()?.to_string(), on: v.unwrap_or(false), battery: None, sound: c.map(|c| c.to_u128()) })
             })
             .collect())
     };
     let mut v = ask(BluetoothDevice::GetDeviceSelectorFromPairingState(true)).unwrap_or_default();
     for d in ask(BluetoothLEDevice::GetDeviceSelectorFromPairingState(true)).unwrap_or_default() {
         match v.iter_mut().find(|o| o.name == d.name) {
-            Some(o) => o.on |= d.on,
+            Some(o) => {
+                o.on |= d.on;
+                o.sound = o.sound.or(d.sound);
+            }
             None => v.push(d),
         }
     }
     v.retain(|d| !d.name.is_empty());
+    let heard = casque::all().unwrap_or_default();
+    v.iter_mut().for_each(|d| d.sound = d.sound.filter(|c| heard.iter().any(|h| h.container.to_u128() == *c)));
     if v.iter().any(|d| d.on) {
         for (name, p) in charges().unwrap_or_default() {
             if let Some(d) = v.iter_mut().find(|d| d.on && name.starts_with(&d.name)) {
@@ -223,8 +244,8 @@ fn charges() -> Result<Vec<(String, u8)>> {
 }
 
 // [LIE-05]
-pub fn read(old: &Links, networks: bool, devices: bool, joining: &mut Option<Joining>) -> Links {
-    let mut n = Links { failed: old.failed.clone(), ..Default::default() };
+pub fn read(old: &Links, networks: bool, devices: bool, joining: &mut Option<Joining>, turning: &mut Option<Turning>) -> Links {
+    let mut n = Links { failed: old.failed.clone(), mute: old.mute, ..Default::default() };
     if let Ok(p) = NetworkInformation::GetInternetConnectionProfile() {
         n.name = p.ProfileName().map(|s| s.to_string()).unwrap_or_default();
         n.online = p.GetNetworkConnectivityLevel().is_ok_and(|l| l == NetworkConnectivityLevel::InternetAccess);
@@ -259,6 +280,16 @@ pub fn read(old: &Links, networks: bool, devices: bool, joining: &mut Option<Joi
         }
     }
     n.joining = joining.as_ref().map(|j| j.ssid.clone());
-    n.paired = if devices && n.blue == Some(true) { paired() } else { Vec::new() };
+    n.paired = if (devices || turning.is_some()) && n.blue == Some(true) { paired() } else { Vec::new() };
+    if let Some(t) = turning {
+        if n.paired.iter().any(|p| p.sound == Some(t.id) && p.on == t.on) {
+            n.mute = None;
+            *turning = None;
+        } else if Instant::now() > t.until {
+            n.mute = Some(t.id);
+            *turning = None;
+        }
+    }
+    n.turning = turning.as_ref().map(|t| t.id);
     n
 }

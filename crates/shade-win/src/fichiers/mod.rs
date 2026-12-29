@@ -1,3 +1,4 @@
+pub mod annuler;
 pub mod copie;
 pub mod corbeille;
 pub mod ops;

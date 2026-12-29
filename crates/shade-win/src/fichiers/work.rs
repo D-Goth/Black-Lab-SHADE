@@ -6,12 +6,15 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use shade_core::archive::{ArchiveError, Kind, Meter, free, kind, pack, stem, unpack};
+use shade_core::undo::Deed;
 use shade_win::prompt;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::Storage::FileSystem::{FileTimeToLocalFileTime, GetDiskFreeSpaceExW};
 use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows::core::HSTRING;
+
+use super::annuler;
 
 type Done = Result<Vec<PathBuf>, ArchiveError>;
 
@@ -42,7 +45,20 @@ pub fn archives(v: &[PathBuf]) -> bool {
 
 // [TRV-02]
 pub fn start(t: Task, meter: Arc<Meter>, done: impl FnOnce(Done) + Send + 'static) {
-    std::thread::spawn(move || done(run(&t, &meter)));
+    std::thread::spawn(move || {
+        let r = run(&t, &meter);
+        if let Ok(v) = &r
+            && !v.is_empty()
+        {
+            let name = t.label().replacen(" :", " de", 1);
+            if matches!(t, Task::Pack(_)) {
+                annuler::made(name, v);
+            } else {
+                annuler::note(name, Deed::Fixed("Supprimez vous-même les fichiers extraits."));
+            }
+        }
+        done(r);
+    });
 }
 
 fn offset() -> i64 {

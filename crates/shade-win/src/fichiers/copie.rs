@@ -16,8 +16,9 @@ use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::net;
 use shade_core::paint::{Align, Color};
-use shade_core::transfer::{Clash, Disk, Gauge, Pace, Refusal, plan, run};
+use shade_core::transfer::{Clash, Disk, Gauge, Pace, Plan, Refusal, plan, run};
 use shade_core::ui::{Box2, Brush};
+use shade_core::undo::{Deed, Trip};
 use shade_win::panel::{Panel, Skin};
 use shade_win::screen::{self, Monitor};
 use shade_win::{bus, look, police, sys};
@@ -35,6 +36,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, VK_ESCAPE};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
+use super::annuler;
 use super::ops::{self, Job};
 use super::scan::long;
 use crate::host;
@@ -257,14 +259,38 @@ fn denied(to: &Path) -> bool {
     r.is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied)
 }
 
+enum Load {
+    Items(Vec<PathBuf>, PathBuf, bool),
+    Back(Trip),
+}
+
 // [CPI-07]
-fn labour(items: &[PathBuf], to: &Path, moving: bool, owner: isize, g: &Gauge, out: &Line, back: &Receiver<Reply>) {
+fn labour(load: Load, name: &str, owner: isize, g: &Gauge, out: &Line, back: &Receiver<Reply>) -> bool {
+    match load {
+        Load::Items(items, to, moving) => {
+            let mut t = Trip::default();
+            forth(&items, &to, moving, (name, owner), g, out, back, &mut t);
+            if !t.empty() {
+                annuler::note(name.into(), if moving { Deed::Moved(t) } else { Deed::Made(t) });
+            }
+            true
+        }
+        Load::Back(t) => {
+            let mut p = Plan::back(t, g);
+            drive(&mut p, Clash::Both, 0, g, out, back, &mut Trip::default())
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn forth(items: &[PathBuf], to: &Path, moving: bool, (name, owner): (&str, isize), g: &Gauge, out: &Line, back: &Receiver<Reply>, log: &mut Trip) {
     let from: Vec<PathBuf> = items.iter().map(|p| PathBuf::from(long(p).to_os_string())).collect();
     let goal = PathBuf::from(long(to).to_os_string());
     if denied(&goal) {
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         let job = if moving { Job::Move(items.to_vec(), to.into()) } else { Job::Copy(items.to_vec(), to.into()) };
-        return ops::classic(HWND(owner as *mut _), &job);
+        ops::classic(HWND(owner as *mut _), &job);
+        return annuler::note(name.into(), Deed::Fixed("Windows s’en est chargé avec vos droits d’administrateur."));
     }
     let mut p = match plan(&from, &goal, moving, &System, g) {
         Ok(p) => p,
@@ -290,21 +316,28 @@ fn labour(items: &[PathBuf], to: &Path, moving: bool, owner: isize, g: &Gauge, o
         }
         out.say(Say::Going);
     }
+    drive(&mut p, clash, links, g, out, back, log);
+    log.dirs = std::mem::take(&mut p.dirs);
+}
+
+// [CPI-11]
+fn drive(p: &mut Plan, clash: Clash, links: usize, g: &Gauge, out: &Line, back: &Receiver<Reply>, log: &mut Trip) -> bool {
     loop {
-        let r = run(&mut p, clash, &System, g);
+        let mut r = run(p, clash, &System, g);
+        log.add(&mut r);
         if r.stopped || r.failed.is_empty() && links == 0 {
-            return;
+            return !r.stopped;
         }
         let failed = r.failed.iter().map(|(s, e)| (net::last(&s.from.to_string_lossy()).to_string(), e.clone())).collect();
         out.say(Say::End { failed, links });
         if !matches!(back.recv(), Ok(Reply::Retry)) {
-            return;
+            return r.failed.is_empty();
         }
         g.done.store(0, Relaxed);
         g.files.store(0, Relaxed);
         g.total.store(r.failed.iter().map(|f| f.0.size).sum(), Relaxed);
         g.count.store(r.failed.len() as u64, Relaxed);
-        p = p.again(&r.failed);
+        *p = std::mem::take(p).again(&r.failed);
         out.say(Say::Going);
     }
 }
@@ -348,14 +381,25 @@ pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
     let owner = owner.0 as isize;
     ACTIVE.fetch_add(1, Relaxed);
     thread::spawn(move || {
-        window(owner, items, to, moving);
+        let title = format!("{} de {}", if moving { "Déplacement" } else { "Copie" }, annuler::what(&items));
+        let place = place_name(&to.to_string_lossy());
+        window(owner, Load::Items(items, to, moving), title, place);
         bus::tell(bus::FILES);
         ACTIVE.fetch_sub(1, Relaxed);
         host::ended();
     });
 }
 
-fn window(owner: isize, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
+// [CPI-12]
+pub fn back(owner: isize, name: String, t: Trip) -> bool {
+    ACTIVE.fetch_add(1, Relaxed);
+    let place = t.steps.first().and_then(|s| s.from.parent()).map(|p| place_name(&p.to_string_lossy())).unwrap_or_default();
+    let ok = window(owner, Load::Back(t), format!("Annulation : {name}"), place);
+    ACTIVE.fetch_sub(1, Relaxed);
+    ok
+}
+
+fn window(owner: isize, load: Load, title: String, place: String) -> bool {
     let mut m = MSG::default();
     let _ = unsafe { PeekMessageW(&mut m, None, WM_USER, WM_USER, PM_NOREMOVE) };
     let gauge = Arc::new(Gauge::default());
@@ -363,18 +407,14 @@ fn window(owner: isize, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
         v.retain(|g| g.strong_count() > 0);
         v.push(Arc::downgrade(&gauge));
     }
-    let what = match items.as_slice() {
-        [p] => format!("« {} »", place_name(&p.to_string_lossy())),
-        v => count(v.len(), "élément", "éléments"),
-    };
-    let title = format!("{} de {what}", if moving { "Déplacement" } else { "Copie" });
-    let place = place_name(&to.to_string_lossy());
     let (tx, rx) = channel();
     let (answer, back) = channel();
     let (line, g) = (Line { tx, thread: unsafe { GetCurrentThreadId() } }, gauge.clone());
+    let name = title.clone();
     let hand = thread::spawn(move || {
-        labour(&items, &to, moving, owner, &g, &line, &back);
+        let ok = labour(load, &name, owner, &g, &line, &back);
         line.say(Say::Over);
+        ok
     });
     let card = Card::new(owner, title, place, gauge.clone());
     let slot = (0..8u32).find(|i| SLOTS.fetch_or(1 << i, Relaxed) & (1 << i) == 0);
@@ -428,13 +468,14 @@ fn window(owner: isize, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
         }
     }
     drop(answer);
-    let _ = hand.join();
+    let ok = hand.join().unwrap_or(false);
     if let Some(c) = CARD.take() {
         let _ = unsafe { DestroyWindow(c.panel.hwnd) };
     }
     if let Some(i) = slot {
         SLOTS.fetch_and(!(1 << i), Relaxed);
     }
+    ok
 }
 
 fn with<R>(f: impl FnOnce(&mut Card) -> R) -> Option<R> {

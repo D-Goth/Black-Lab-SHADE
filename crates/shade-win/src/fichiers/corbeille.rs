@@ -8,6 +8,7 @@ use shade_core::bin::{self, Gone};
 use shade_core::files::{count, weight};
 use shade_core::net;
 use shade_core::transfer::{self, Disk};
+use shade_core::undo::{self, Deed};
 use shade_win::{bus, sys};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
@@ -17,6 +18,7 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::Win32::UI::Shell::{SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND, SHEmptyRecycleBinW};
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
+use super::annuler;
 use super::copie::System;
 use super::scan::long;
 
@@ -123,7 +125,18 @@ pub fn restore(v: Vec<Item>, ask: bool) {
             return;
         }
         after(each(&v, back), "Impossible de restaurer");
+        annuler::note(format!("Restauration de {}", what(&v)), Deed::Fixed("Supprimez l’élément pour le remettre dans la corbeille."));
     });
+}
+
+// [COR-07]
+pub fn again(want: &[PathBuf], since: u64) -> (usize, Vec<String>) {
+    let all = list();
+    let (v, missing) = undo::lost(want, since, &all.iter().map(|i| i.gone.clone()).collect::<Vec<_>>());
+    let v: Vec<Item> = v.into_iter().map(|i| all[i].clone()).collect();
+    let failed = each(&v, back);
+    unsafe { SHUpdateRecycleBinIcon() };
+    (missing, failed)
 }
 
 // [COR-05]

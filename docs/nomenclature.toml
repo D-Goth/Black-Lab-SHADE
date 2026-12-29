@@ -1,4 +1,7 @@
 [prefixes]
+ANU = "Journal des opérations à annuler (shade-core)"
+ANN = "Annulation sous Windows"
+CSQ = "Casques et enceintes Bluetooth"
 CPT = "Zones et retouches de capture (shade-core)"
 CAP = "Capture d’écran"
 CAZ = "Choix de la zone à capturer"
@@ -3604,3 +3607,83 @@ definition = "Se ferme seule, sauf si la souris est dessus."
 [codes.CAN-05]
 titre = "Dessin de la note"
 definition = "Miniature, état et boutons."
+
+[codes.ANU-01]
+titre = "Fichier créé"
+definition = "Taille et date retenues, pour savoir s’il a changé depuis."
+
+[codes.ANU-02]
+titre = "Trajet"
+definition = "Dossiers créés, fichiers posés et fichiers remplacés par une opération."
+
+[codes.ANU-03]
+titre = "Pile"
+definition = "Quarante opérations et cent mille fichiers au plus ; les plus anciennes partent en premier."
+
+[codes.ANU-04]
+titre = "Tri avant la corbeille"
+definition = "Un dossier copié part en entier seulement s’il ne contient rien d’autre que la copie intacte."
+
+[codes.ANU-05]
+titre = "Recherche dans la corbeille"
+definition = "Retrouve la fiche la plus récente, postérieure à la suppression."
+
+[codes.TRF-13]
+titre = "Trajet inverse"
+definition = "Prépare le retour des fichiers, sans rien écraser ni retirer un dossier qui existait avant."
+
+[codes.ANN-01]
+titre = "Noter"
+definition = "Ajoute une opération au journal, en mémoire seulement."
+
+[codes.ANN-02]
+titre = "Texte du menu"
+definition = "Indique la prochaine opération annulée."
+
+[codes.ANN-03]
+titre = "Créations et renommages"
+definition = "Une création se défait par la corbeille, un renommage par le trajet inverse."
+
+[codes.ANN-04]
+titre = "Annuler"
+definition = "Une annulation à la fois. Ce qui ne peut pas l’être est expliqué, sans passer à l’opération d’avant."
+
+[codes.ANN-05]
+titre = "Chemin court"
+definition = "Retire le préfixe des chemins longs, refusé par la corbeille de Windows."
+
+[codes.CPI-11]
+titre = "Faire le travail"
+definition = "Boucle de transfert et nouvel essai des échecs ; note ce qui a réussi."
+
+[codes.CPI-12]
+titre = "Retour"
+definition = "Annule un déplacement avec la même fenêtre de progression."
+
+[codes.OPE-21]
+titre = "Opération notée"
+definition = "Lance l’opération puis note seulement ce qui a vraiment eu lieu."
+
+[codes.COR-07]
+titre = "Rendre une suppression"
+definition = "Restaure les éléments d’une suppression précise."
+
+[codes.LIE-06]
+titre = "Changement en cours"
+definition = "Attend que l’appareil réponde, quinze secondes au plus."
+
+[codes.CSQ-01]
+titre = "Casque"
+definition = "Appareil Bluetooth et ses commandes audio."
+
+[codes.CSQ-02]
+titre = "Commande audio"
+definition = "Remonte de la sortie son jusqu’au pilote Bluetooth de Windows."
+
+[codes.CSQ-03]
+titre = "Liste"
+definition = "Sorties et micros Bluetooth, connectés ou non."
+
+[codes.CSQ-04]
+titre = "Connecter"
+definition = "Ordre de connexion ou de déconnexion prévu par Windows."

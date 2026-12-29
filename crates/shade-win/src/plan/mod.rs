@@ -26,6 +26,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use super::bureau::forms;
 use super::dock::{app::WAKE, apps, bar::Icons};
+use super::fichiers::annuler;
 use super::fichiers::outils::{self, Tool};
 use super::fichiers::work::{self, Task};
 use super::fichiers::{self, ops};
@@ -400,6 +401,7 @@ fn picked() -> Vec<Item> {
 
 #[derive(Debug, Clone, Copy)]
 enum Act {
+    Undo,
     Open,
     With,
     Cut,
@@ -441,7 +443,7 @@ fn context(h: HWND) {
     let real = v.iter().all(|i| !virtual_(&i.path));
     let shown = !with(|p| p.hidden()).unwrap_or(false);
     let rows = if v.is_empty() {
-        vec![
+        let mut v = vec![
             Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
             Row::new("Afficher les icônes du Bureau", Act::Icons).check(shown),
             Row::new("Ranger les icônes", Act::Tidy).icon(icons::GRID).when(shown),
@@ -463,7 +465,9 @@ fn context(h: HWND) {
             .icon(icons::IMAGE),
             Row::Line,
             Row::new("Revenir à l’Explorateur de Windows", Act::Leave).icon(icons::LOGOUT),
-        ]
+        ];
+        v.splice(6..6, annuler::label().map(|t| Row::new(&t, Act::Undo).icon(icons::UNDO)));
+        v
     } else if real {
         let one = v.len() == 1;
         let mut r = vec![
@@ -515,6 +519,7 @@ fn act(h: HWND, a: Act) {
         Act::Cut | Act::Copy if !v.is_empty() => {
             let _ = ops::copy(h, &v, matches!(a, Act::Cut));
         }
+        Act::Undo => annuler::undo(h),
         Act::Paste => ops::paste(h, &folder()),
         Act::PasteIn => {
             let to = first.filter(|p| v.len() == 1 && p.is_dir()).unwrap_or_else(folder);
@@ -564,8 +569,11 @@ fn act(h: HWND, a: Act) {
         Act::Folder => {
             let d = folder();
             let p = (1..500).map(|i| d.join(if i == 1 { "Nouveau dossier".into() } else { format!("Nouveau dossier ({i})") })).find(|p| !p.exists());
-            if let Some(Err(e)) = p.map(std::fs::create_dir) {
-                sys::alert(&format!("Création impossible : {e}"));
+            if let Some(p) = p {
+                match std::fs::create_dir(&p) {
+                    Ok(()) => annuler::made(format!("Création de {}", annuler::what(std::slice::from_ref(&p))), &[p]),
+                    Err(e) => sys::alert(&format!("Création impossible : {e}")),
+                }
             }
             with(Plan::reload);
         }
@@ -609,6 +617,7 @@ fn key(h: HWND, k: VIRTUAL_KEY) {
         VK_C if ctrl => act(h, Act::Copy),
         VK_X if ctrl => act(h, Act::Cut),
         VK_V if ctrl => act(h, Act::Paste),
+        VK_Z if ctrl => act(h, Act::Undo),
         VK_A if ctrl => {
             with(|p| {
                 p.picked = p.items.iter().map(|i| i.path.clone()).collect();
@@ -786,6 +795,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             let _ = unsafe { ReleaseCapture() };
             context(h);
         }
+        WM_KEYDOWN if w.0 as u16 == VK_Z.0 && l.0 >> 30 & 1 == 1 => {}
         WM_KEYDOWN => key(h, VIRTUAL_KEY(w.0 as u16)),
         WM_DROPFILES => {
             let d = HDROP(w.0 as *mut _);

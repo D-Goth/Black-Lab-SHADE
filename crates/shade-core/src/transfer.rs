@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 use crate::files::{extension, fold};
+use crate::undo::{Made, Trip};
 
 pub const BIG: u64 = 16 << 20;
 
@@ -78,12 +79,34 @@ pub struct Plan {
     pub steps: Vec<Step>,
     pub links: usize,
     pub moving: bool,
+    keep: HashSet<PathBuf>,
     used: HashSet<String>,
 }
 
 impl Plan {
     pub fn again(self, failed: &[(Step, String)]) -> Self {
         Self { steps: failed.iter().map(|f| f.0.clone()).collect(), ..self }
+    }
+
+    // [TRF-13]
+    pub fn back(t: Trip, g: &Gauge) -> Self {
+        let turn = |s: Step| {
+            let taken = there(&s.from).is_some() && key(&s.from) != key(&s.to);
+            Step { from: s.to, to: s.from, taken, ..s }
+        };
+        let fresh: HashSet<PathBuf> = t.fresh.into_iter().collect();
+        let dirs: Vec<(PathBuf, PathBuf)> = t.dirs.into_iter().map(|(a, b)| (b, a)).collect();
+        let keep = dirs.iter().map(|d| &d.0).filter(|d| !fresh.contains(*d)).cloned().collect();
+        let steps: Vec<Step> = t.steps.into_iter().map(turn).collect();
+        let own: HashSet<&Path> = dirs.iter().map(|d| d.1.as_path()).collect();
+        let above: HashSet<&Path> =
+            own.iter().copied().chain(steps.iter().map(|s| s.to.as_path())).filter_map(Path::parent).filter(|p| !own.contains(p)).collect();
+        for d in above {
+            let _ = fs::create_dir_all(d);
+        }
+        g.total.store(steps.iter().map(|s| s.size).sum(), Relaxed);
+        g.count.store(steps.len() as u64, Relaxed);
+        Self { dirs, steps, moving: true, keep, ..Default::default() }
     }
 
     pub fn clashes(&self) -> usize {
@@ -211,6 +234,8 @@ pub struct Report {
     pub skipped: usize,
     pub done: usize,
     pub stopped: bool,
+    pub fresh: Vec<PathBuf>,
+    pub made: Vec<(Step, Option<Made>)>,
 }
 
 // [TRF-07]
@@ -227,6 +252,7 @@ struct Run<'a> {
     failed: Mutex<Vec<(Step, String)>>,
     skipped: AtomicUsize,
     done: AtomicUsize,
+    made: Mutex<Vec<(Step, Option<Made>)>>,
 }
 
 // [TRF-12]
@@ -267,10 +293,12 @@ pub fn run(p: &mut Plan, clash: Clash, d: &dyn Disk, g: &Gauge) -> Report {
         failed: Mutex::new(Vec::new()),
         skipped: AtomicUsize::new(0),
         done: AtomicUsize::new(0),
+        made: Mutex::new(Vec::new()),
     };
+    let mut fresh = Vec::new();
     for (from, to) in &p.dirs {
-        if g.wait() && !to.is_dir() {
-            let _ = d.folder(from, to);
+        if g.wait() && !to.is_dir() && d.folder(from, to).is_ok() {
+            fresh.push(to.clone());
         }
     }
     let lanes = p.dirs.first().map(|x| (&x.0, &x.1)).or(steps.first().map(|s| (&s.from, &s.to))).map_or(1, |(a, b)| d.lanes(a, b)).max(1);
@@ -295,11 +323,18 @@ pub fn run(p: &mut Plan, clash: Clash, d: &dyn Disk, g: &Gauge) -> Report {
         }
     });
     if p.moving && !g.stopped() {
-        for (from, _) in p.dirs.iter().rev() {
+        for (from, _) in p.dirs.iter().rev().filter(|d| !p.keep.contains(&d.0)) {
             let _ = fs::remove_dir(from);
         }
     }
-    Report { failed: r.failed.into_inner().unwrap_or_default(), skipped: r.skipped.into_inner(), done: r.done.into_inner(), stopped: g.stopped() }
+    Report {
+        failed: r.failed.into_inner().unwrap_or_default(),
+        skipped: r.skipped.into_inner(),
+        done: r.done.into_inner(),
+        stopped: g.stopped(),
+        fresh,
+        made: r.made.into_inner().unwrap_or_default(),
+    }
 }
 
 impl Run<'_> {
@@ -322,6 +357,10 @@ impl Run<'_> {
         }
         match self.carry(s) {
             Ok(()) => {
+                let m = (!self.moving && !s.taken).then(|| Made::read(&s.to)).flatten();
+                if let Ok(mut v) = self.made.lock() {
+                    v.push((s.clone(), m));
+                }
                 self.done.fetch_add(1, Relaxed);
                 self.gauge.files.fetch_add(1, Relaxed);
             }
@@ -497,6 +536,75 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    fn tree(d: &Path) -> Vec<String> {
+        let (mut v, mut todo) = (Vec::new(), vec![d.to_path_buf()]);
+        while let Some(p) = todo.pop() {
+            for e in fs::read_dir(p).unwrap().flatten() {
+                v.push(format!("{} {}", e.path().display(), fs::read_to_string(e.path()).unwrap_or_default()));
+                if e.path().is_dir() {
+                    todo.push(e.path());
+                }
+            }
+        }
+        v.sort();
+        v
+    }
+
+    fn forth(d: &Dir, joined: bool, clash: Clash) -> Trip {
+        let (k, g) = (Test { joined, ..OK }, Gauge::default());
+        let mut p = plan(&[d.at("a/films"), d.at("a/note.txt")], &d.at("b"), true, &k, &g).unwrap();
+        let mut t = Trip { dirs: p.dirs.clone(), ..Default::default() };
+        let mut r = run(&mut p, clash, &k, &g);
+        assert!(r.failed.is_empty());
+        t.add(&mut r);
+        t
+    }
+
+    fn undo(t: Trip) -> Report {
+        let g = Gauge::default();
+        run(&mut Plan::back(t, &g), Clash::Both, &OK, &g)
+    }
+
+    #[test]
+    fn deplacement_annule() {
+        for (joined, merge) in [(false, false), (true, false), (false, true), (true, true)] {
+            let d = Dir::new("annule");
+            if merge {
+                fs::create_dir_all(d.at("b/films/vide")).unwrap();
+                fs::write(d.at("b/films/1.txt"), "autre").unwrap();
+            }
+            let before = tree(&d.0);
+            let t = forth(&d, joined, Clash::Both);
+            assert!(!d.at("a/films").exists() && tree(&d.0) != before);
+            assert!(undo(t).failed.is_empty());
+            assert_eq!(tree(&d.0), before, "{joined} {merge}");
+        }
+    }
+
+    #[test]
+    fn annuler_n_ecrase_rien() {
+        let d = Dir::new("annule-place");
+        let t = forth(&d, true, Clash::Skip);
+        fs::write(d.at("a/note.txt"), "nouvelle").unwrap();
+        assert!(undo(t).failed.is_empty());
+        assert_eq!((d.read("a/note.txt"), d.read("a/note (2).txt"), d.read("a/films/serie/2.txt")), ("nouvelle".into(), "note".into(), "deux".into()));
+        let d = Dir::new("annule-remplace");
+        fs::write(d.at("b/note.txt"), "ancien").unwrap();
+        let t = forth(&d, false, Clash::Replace);
+        assert_eq!(t.replaced, 1);
+        undo(t);
+        assert_eq!((d.at("a/note.txt").exists(), d.read("b/note.txt")), (false, "note".into()));
+    }
+
+    #[test]
+    fn annuler_vers_un_dossier_disparu() {
+        let d = Dir::new("annule-parti");
+        let t = forth(&d, true, Clash::Skip);
+        fs::remove_dir_all(d.at("a")).unwrap();
+        assert!(undo(t).failed.is_empty());
+        assert_eq!((d.read("a/note.txt"), d.read("a/films/1.txt")), ("note".into(), "un".into()));
     }
 
     #[test]

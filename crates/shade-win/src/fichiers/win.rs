@@ -33,6 +33,7 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
+use super::annuler;
 use super::corbeille;
 use super::ops::{self, Job};
 use super::outils::{self, Tool};
@@ -819,6 +820,7 @@ impl App {
             let r = if dir { std::fs::create_dir(&p) } else { std::fs::File::create_new(&p).map(|_| ()) };
             match r {
                 Ok(()) => {
+                    annuler::made(format!("Création de « {n} »"), std::slice::from_ref(&p));
                     t.filter = Edit::default();
                     t.all.push(Entry::new(&n, 0, 0, dir, false, false));
                     t.wanted = Some(n);
@@ -1206,6 +1208,7 @@ impl App {
                     e.insert(&t);
                 }
             }
+            VK_Z if ctrl => {}
             VK_ESCAPE if focus == Focus::Filter => {
                 self.unfilter();
                 return true;
@@ -1302,6 +1305,7 @@ impl App {
                 VK_C => self.copy(false),
                 VK_X => self.copy(true),
                 VK_V => self.paste(),
+                VK_Z => annuler::undo(self.hwnd),
                 VK_T => self.open_tab(PathBuf::new()),
                 VK_W => return self.close_tab(self.tab),
                 VK_L => self.edit_path(),
@@ -1510,6 +1514,11 @@ enum Act {
     Deeds,
     Connect,
     AddFavourite,
+    Undo,
+}
+
+fn undo_row() -> Vec<Row<Act>> {
+    annuler::label().map(|t| Row::new(&t, Act::Undo).icon(icons::UNDO)).into_iter().collect()
 }
 
 fn views(a: &App) -> Vec<Row<Act>> {
@@ -1617,7 +1626,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
             return v;
         }
         let ok = !home && t.search.is_none();
-        vec![
+        let mut v = vec![
             Row::sub("Affichage", views(a)).icon(icons::EYE).when(t.search.is_none()),
             sorts(a).icon(icons::ROWS).when(!pc),
             Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
@@ -1628,7 +1637,9 @@ fn context(hwnd: HWND, row: Option<usize>) {
             Row::Line,
             Row::new("Invite de commandes ici", Act::Console).icon(icons::RUN).when(!home),
             Row::new("Propriétés", Act::Properties).icon(icons::INFO).when(!home),
-        ]
+        ];
+        v.splice(7..7, undo_row());
+        v
     });
     let _ = unsafe { UpdateWindow(hwnd) };
     ask(hwnd, rows, Place::Cursor);
@@ -1653,6 +1664,7 @@ fn under(hwnd: HWND, h: Hit) -> Place {
 fn act(hwnd: HWND, x: Act) {
     match x {
         Act::Look(l) => return look::apply(l),
+        Act::Undo => return annuler::undo(hwnd),
         Act::Connect => return connect(hwnd, None),
         Act::Plug => return connect(hwnd, with(|a| a.tabs[a.tab].chosen().first().cloned()).flatten()),
         Act::AddFavourite => return add(hwnd),
@@ -1766,7 +1778,7 @@ fn act(hwnd: HWND, x: Act) {
         }
         Act::Restore => corbeille::restore(a.thrown(), false),
         Act::Empty => corbeille::empty(),
-        Act::Connect | Act::Plug | Act::AddFavourite | Act::Look(_) | Act::Tool(_) | Act::More | Act::Default => {}
+        Act::Undo | Act::Connect | Act::Plug | Act::AddFavourite | Act::Look(_) | Act::Tool(_) | Act::More | Act::Default => {}
     });
 }
 
@@ -1816,7 +1828,7 @@ fn more(a: &mut App) -> Vec<Row<Act>> {
     let home = t.flat();
     let v = if home || t.picked.len() > 200 { Vec::new() } else { t.chosen() };
     let (some, arch) = (!home && !t.picked.is_empty(), work::archives(&v));
-    vec![
+    let mut v = vec![
         Row::new("Tout sélectionner\tCtrl+A", Act::All).icon(icons::CHECK),
         Row::new("Inverser la sélection", Act::Invert),
         Row::Line,
@@ -1832,7 +1844,9 @@ fn more(a: &mut App) -> Vec<Row<Act>> {
         Row::new("Connecter un lecteur réseau…", Act::Connect).icon(icons::SERVER),
         Row::new("Invite de commandes ici", Act::Console).icon(icons::RUN).when(!home),
         Row::new("Propriétés\tAlt+Entrée", Act::Properties).icon(icons::INFO).when(!home),
-    ]
+    ];
+    v.splice(2..2, undo_row());
+    v
 }
 
 // [FEN-47]
@@ -2154,6 +2168,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 }
             });
         }
+        WM_KEYDOWN if w.0 as u16 == VK_Z.0 && l.0 >> 30 & 1 == 1 && down(VK_CONTROL) => {}
         WM_KEYDOWN => then(h, with(|a| a.key(VIRTUAL_KEY(w.0 as u16), false))),
         WM_SYSKEYDOWN if matches!(VIRTUAL_KEY(w.0 as u16), VK_LEFT | VK_RIGHT | VK_UP | VK_RETURN) => then(h, with(|a| a.key(VIRTUAL_KEY(w.0 as u16), true))),
         WM_CHAR => {

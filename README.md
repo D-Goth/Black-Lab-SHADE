@@ -96,6 +96,7 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 | Ctrl+Maj+N | Nouveau dossier |
 | Ctrl+Maj+1 à 5 | Changer de vue |
 | Ctrl+N | Nouvelle fenêtre |
+| Ctrl+Z | Annuler |
 | Ctrl+H | Fichiers cachés |
 | Ctrl+molette | Taille des lignes ou des icônes |
 | Maj+clic droit | Options ajoutées par les autres applications |
@@ -104,7 +105,14 @@ Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+
 
 ![Vue en icônes](docs/images/vues.jpg)
 
-Limites actuelles : pas d’annulation (Ctrl+Z), et certaines applications ouvrent encore l’Explorateur de Windows pour « Afficher dans le dossier ».
+**Annuler (Ctrl+Z)** : création, renommage, copie, déplacement et mise à la corbeille, jusqu’à 40 opérations depuis le lancement de SHADE. Le menu du dossier indique la prochaine.
+
+- Rien n’est écrasé : si la place est prise, le fichier revient sous un autre nom.
+- Les copies annulées vont à la corbeille. Sur un lecteur réseau, sans corbeille, Windows demande confirmation avant de supprimer.
+- Un fichier modifié depuis la copie, ou ajouté dans le dossier copié, reste en place.
+- Ne s’annulent pas : la suppression définitive, les fichiers remplacés, l’extraction d’archives, et les copies faites avec les droits d’administrateur.
+
+Limite actuelle : certaines applications ouvrent encore l’Explorateur de Windows pour « Afficher dans le dossier ».
 
 ## Visionneuse d’images
 
@@ -169,6 +177,7 @@ SHADE affiche une barre flottante sur l’écran principal : menu avec recherche
 | Glisser une icône épinglée | Changer l’ordre |
 | Clic droit | Menu de l’application, ou réglages de la barre |
 | Clic sur le volume, le réseau, le Bluetooth ou l’horloge | Panneau de SHADE : son et appareils, Wi-Fi, Bluetooth, notifications et calendrier |
+| Clic sur un casque ou une enceinte dans le panneau Bluetooth | Connecter ou déconnecter un appareil déjà associé |
 | Molette ou clic du milieu sur le volume | Régler ou couper le son |
 | Touche Windows | Menu SHADE, quand la barre de Windows est remplacée (désactivable) |
 

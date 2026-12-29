@@ -3,6 +3,7 @@
 pub mod assist;
 pub mod audio;
 pub mod bus;
+pub mod casque;
 pub mod clip;
 pub mod fond;
 pub mod image;

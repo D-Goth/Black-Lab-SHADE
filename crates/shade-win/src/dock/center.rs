@@ -6,7 +6,7 @@ use shade_core::center::{Links, Note, Sound, month, turn};
 use shade_core::icons;
 use shade_core::paint::{Align, Color};
 use shade_core::ui::Box2;
-use shade_win::links::{self, Joining};
+use shade_win::links::{self, Joining, Turning};
 use shade_win::notes::{Notes, Reading};
 use shade_win::panel::{Panel, Skin};
 use shade_win::{assist, mixer};
@@ -44,6 +44,7 @@ pub enum Press {
     Device(String),
     Wifi,
     Blue,
+    Turn(u128, bool),
     Join(String, bool),
     Leave,
     Settings(&'static str),
@@ -61,6 +62,7 @@ enum Order {
     Mute(Slide),
     Device(String),
     Power(bool),
+    Turn(u128, bool),
     Join(String, Option<String>),
     Leave,
     Drop(Option<u32>),
@@ -124,10 +126,11 @@ fn worker(h: isize, rx: Receiver<Order>, tx: Sender<News>) {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let mut page: Option<Page> = None;
     let mut joining: Option<Joining> = None;
+    let mut turning: Option<Turning> = None;
     let (mut sound, mut link) = (Sound::default(), Links::default());
     let mut n = 0u32;
     loop {
-        let wait = if page.is_some_and(|p| p != Page::Notes) || joining.is_some() { 1200 } else { 20_000 };
+        let wait = if page.is_some_and(|p| p != Page::Notes) || joining.is_some() || turning.is_some() { 1200 } else { 20_000 };
         let mut all = Vec::new();
         match rx.recv_timeout(Duration::from_millis(wait)) {
             Ok(o) => all.push(o),
@@ -150,6 +153,10 @@ fn worker(h: isize, rx: Receiver<Order>, tx: Sender<News>) {
                 Order::Mute(_) | Order::Drop(_) => {}
                 Order::Device(id) => mixer::choose(&id),
                 Order::Power(blue) => links::power(blue),
+                Order::Turn(id, on) => {
+                    turning = links::turn(id, on);
+                    link.mute = turning.is_none().then_some(id);
+                }
                 Order::Join(s, key) => {
                     joining = links::join(&s, key.as_deref());
                     link.failed = joining.is_none().then_some(s);
@@ -174,7 +181,7 @@ fn worker(h: isize, rx: Receiver<Order>, tx: Sender<News>) {
             if page == Some(Page::Net) && n.is_multiple_of(8) {
                 links::scan();
             }
-            let l = links::read(&link, page == Some(Page::Net) || joining.is_some(), page == Some(Page::Blue), &mut joining);
+            let l = links::read(&link, page == Some(Page::Net) || joining.is_some(), page == Some(Page::Blue), &mut joining, &mut turning);
             if l != link {
                 link = l.clone();
                 if !post(News::Links(l)) {
@@ -384,12 +391,25 @@ impl Center {
                     None => v.push(Line::Text("Ce PC n’a pas de Bluetooth".into())),
                 }
                 for d in &self.links.paired {
+                    let l = &self.links;
                     let hint = match (d.on, d.battery) {
+                        _ if d.sound.is_some() && l.turning == d.sound => if d.on { "Déconnexion…" } else { "Connexion…" }.into(),
+                        (true, Some(b)) if d.sound.is_some() => format!("{b} %  ·  Déconnecter"),
+                        (true, None) if d.sound.is_some() => "Déconnecter".into(),
                         (true, Some(b)) => format!("Connecté  ·  {b} %"),
                         (true, None) => "Connecté".into(),
+                        _ if d.sound.is_some() && l.mute == d.sound => "Pas de réponse".into(),
+                        _ if d.sound.is_some() => "Connecter".into(),
                         _ => "Associé".into(),
                     };
-                    v.push(Line::Choice { icon: icons::BLUETOOTH, name: d.name.clone(), hint, on: d.on, press: None });
+                    let press = d.sound.filter(|_| l.turning.is_none()).map(|id| Press::Turn(id, !d.on));
+                    v.push(Line::Choice {
+                        icon: if d.sound.is_some() { icons::HEADPHONES } else { icons::BLUETOOTH },
+                        name: d.name.clone(),
+                        hint,
+                        on: d.on,
+                        press,
+                    });
                 }
                 v.push(Line::Title("", Some(("Associer un appareil", Press::Settings("ms-settings:bluetooth")))));
             }
@@ -714,6 +734,10 @@ impl Dock {
             Press::Device(id) => c.send(Order::Device(id)),
             Press::Wifi => c.send(Order::Power(false)),
             Press::Blue => c.send(Order::Power(true)),
+            Press::Turn(id, on) => {
+                c.links.turning = Some(id);
+                c.send(Order::Turn(id, on));
+            }
             Press::Join(s, true) => return Then::Key(s),
             Press::Join(s, false) => self.join(s, None),
             Press::Leave => c.send(Order::Leave),

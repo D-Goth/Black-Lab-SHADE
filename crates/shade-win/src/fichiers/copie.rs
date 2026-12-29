@@ -20,7 +20,7 @@ use shade_core::transfer::{Clash, Disk, Gauge, Pace, Refusal, plan, run};
 use shade_core::ui::{Box2, Brush};
 use shade_win::panel::{Panel, Skin};
 use shade_win::screen::{self, Monitor};
-use shade_win::{look, shell, sys};
+use shade_win::{bus, look, shell, sys};
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -349,6 +349,7 @@ pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
     ACTIVE.fetch_add(1, Relaxed);
     thread::spawn(move || {
         window(owner, items, to, moving);
+        bus::tell(bus::FILES);
         ACTIVE.fetch_sub(1, Relaxed);
         host::ended();
     });

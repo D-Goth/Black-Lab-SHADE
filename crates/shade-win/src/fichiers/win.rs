@@ -2112,6 +2112,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         bus::LOOK => {
             with(App::relook);
         }
+        bus::FILES => {
+            with(|a| {
+                if a.focus != Focus::Rename && !a.tabs[a.tab].flat() {
+                    a.reload();
+                }
+            });
+        }
         WM_CLOSE => {
             with(App::closing);
             let _ = unsafe { DestroyWindow(h) };

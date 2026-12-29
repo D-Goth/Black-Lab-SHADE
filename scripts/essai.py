@@ -806,6 +806,8 @@ check("session : copier", until(lambda: os.path.exists(os.path.join(test, "Cible
 time.sleep(1.5)
 press(ord("A"))
 press(0x2E)
+time.sleep(1)
+shot("11-corbeille")
 check("session : corbeille", until(lambda: not os.path.exists(os.path.join(test, "Cible", "anote.txt")), 20))
 shot("11-session-fichiers")
 f = find("ShadeFichiers")

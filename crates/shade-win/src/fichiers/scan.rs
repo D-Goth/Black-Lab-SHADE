@@ -276,6 +276,7 @@ pub fn watch(post: Post) -> Sender<PathBuf> {
             let h = if flat(&path) { None } else { unsafe { FindFirstChangeNotificationW(&long(&path), false, what) }.ok() };
             let next = loop {
                 match rx.recv_timeout(Duration::from_millis(if h.is_some() { 1 } else { 400 })) {
+                    Ok(p) if p == path && h.is_some() => {}
                     Ok(p) => break p,
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
                     Err(_) => {}

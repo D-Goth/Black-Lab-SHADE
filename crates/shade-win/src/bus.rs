@@ -6,6 +6,7 @@ use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 pub const LOOK: u32 = WM_APP + 40;
 pub const VISIT: u32 = WM_APP + 41;
 pub const PART: u32 = WM_APP + 42;
+pub const FILES: u32 = WM_APP + 43;
 
 static MEMBERS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 

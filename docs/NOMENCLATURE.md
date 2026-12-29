@@ -4721,6 +4721,7 @@ pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
     ACTIVE.fetch_add(1, Relaxed);
     thread::spawn(move || {
         window(owner, items, to, moving);
+        bus::tell(bus::FILES);
         ACTIVE.fetch_sub(1, Relaxed);
         host::ended();
     });
@@ -4731,7 +4732,7 @@ pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
 
 Travail, question, refus ou bilan.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 513
+`crates/shade-win/src/fichiers/copie.rs` ligne 514
 
 ```rust
 fn hear(&mut self, s: Say) {
@@ -4752,7 +4753,7 @@ fn hear(&mut self, s: Say) {
 
 Avancement, débit, temps restant et boutons.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 568
+`crates/shade-win/src/fichiers/copie.rs` ligne 569
 
 ```rust
 fn draw(&mut self) {
@@ -5141,7 +5142,7 @@ pub fn watch(post: Post) -> Sender<PathBuf> {
 
 Relève les disques toutes les quatre secondes.
 
-`crates/shade-win/src/fichiers/scan.rs` ligne 299
+`crates/shade-win/src/fichiers/scan.rs` ligne 300
 
 ```rust
 pub fn volumes(post: Post) {
@@ -5163,7 +5164,7 @@ pub fn volumes(post: Post) {
 
 Date locale lisible.
 
-`crates/shade-win/src/fichiers/scan.rs` ligne 351
+`crates/shade-win/src/fichiers/scan.rs` ligne 352
 
 ```rust
 pub fn date(t: u64) -> String {
@@ -5180,7 +5181,7 @@ pub fn date(t: u64) -> String {
 
 Prépare l’aperçu du dernier élément choisi.
 
-`crates/shade-win/src/fichiers/scan.rs` ligne 363
+`crates/shade-win/src/fichiers/scan.rs` ligne 364
 
 ```rust
 pub fn preview(post: Post) -> (Sender<Ask>, Arc<AtomicU64>) {
@@ -5202,7 +5203,7 @@ pub fn preview(post: Post) -> (Sender<Ask>, Arc<AtomicU64>) {
 
 Lit les premières lignes, sauf pour un fichier binaire.
 
-`crates/shade-win/src/fichiers/scan.rs` ligne 414
+`crates/shade-win/src/fichiers/scan.rs` ligne 415
 
 ```rust
 fn lines(p: &Path) -> Vec<String> {
@@ -5224,7 +5225,7 @@ fn lines(p: &Path) -> Vec<String> {
 
 Mesure un dossier, annulée si le choix change.
 
-`crates/shade-win/src/fichiers/scan.rs` ligne 430
+`crates/shade-win/src/fichiers/scan.rs` ligne 431
 
 ```rust
 fn measure(post: &Post, id: u64, live: &AtomicU64, root: &Path) {
@@ -5246,7 +5247,7 @@ fn measure(post: &Post, id: u64, live: &AtomicU64, root: &Path) {
 
 Prépare le verre sur un fil séparé.
 
-`crates/shade-win/src/fichiers/scan.rs` ligne 467
+`crates/shade-win/src/fichiers/scan.rs` ligne 468
 
 ```rust
 pub fn glass(post: Post, blur: f32, at: (i32, i32), busy: Arc<AtomicBool>) -> bool {
@@ -5268,7 +5269,7 @@ pub fn glass(post: Post, blur: f32, at: (i32, i32), busy: Arc<AtomicBool>) -> bo
 
 Nom du dossier partagé et du serveur. Un serveur lent ne bloque pas l’affichage des autres disques.
 
-`crates/shade-win/src/fichiers/scan.rs` ligne 330
+`crates/shade-win/src/fichiers/scan.rs` ligne 331
 
 ```rust
 fn share(root: &str) -> String {
@@ -9720,7 +9721,7 @@ fn journal() {
 
 Fenêtres à prévenir.
 
-`crates/shade-win/src/bus.rs` ligne 12
+`crates/shade-win/src/bus.rs` ligne 13
 
 ```rust
 pub fn join(h: HWND) {
@@ -9734,7 +9735,7 @@ pub fn join(h: HWND) {
 
 Prévient une fenêtre, ou toutes.
 
-`crates/shade-win/src/bus.rs` ligne 25
+`crates/shade-win/src/bus.rs` ligne 26
 
 ```rust
 pub fn post(h: isize, m: u32, w: usize, l: isize) -> bool {

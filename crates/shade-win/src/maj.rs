@@ -4,14 +4,18 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use shade_core::icons;
 use shade_core::update::{self, KEY, Version};
-use shade_win::{bus, look, sys};
-use windows::Win32::Foundation::CloseHandle;
+use shade_win::prompt::{self, Answer, Form};
+use shade_win::{bus, look, screen, sys};
+use windows::Win32::Foundation::{CloseHandle, RECT};
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect};
 
 use crate::bureau::services;
 use crate::dock::app::Act;
-use crate::{dock, host, session};
+use crate::{dock, fichiers, host, session};
 
 pub const AFTER: &str = "--apres";
 const MOST: usize = 60 << 20;
@@ -51,6 +55,12 @@ pub fn phrase() -> String {
     }
 }
 
+// [MJW-10]
+pub fn invitation() -> Option<String> {
+    let State::Ready(v) = state() else { return None };
+    Some(format!("Relancer pour passer à la version {v}"))
+}
+
 fn beside(exe: &Path, end: &str) -> PathBuf {
     let mut n = exe.file_name().unwrap_or_default().to_os_string();
     n.push(end);
@@ -58,12 +68,14 @@ fn beside(exe: &Path, end: &str) -> PathBuf {
 }
 
 // [MJW-02]
+fn olds(exe: &Path) -> impl Iterator<Item = PathBuf> {
+    [".ancien", ".ancien2", ".ancien3", ".ancien4"].into_iter().map(|e| beside(exe, e))
+}
+
 fn swap(exe: &Path, new: &[u8]) -> std::io::Result<()> {
-    let (fresh, old) = (beside(exe, ".nouveau"), beside(exe, ".ancien"));
+    let fresh = beside(exe, ".nouveau");
     fs::write(&fresh, new)?;
-    if old.exists() {
-        fs::remove_file(&old)?;
-    }
+    let old = olds(exe).find(|p| !p.exists() || fs::remove_file(p).is_ok()).ok_or(std::io::ErrorKind::ResourceBusy)?;
     fs::rename(exe, &old)?;
     fs::rename(&fresh, exe).inspect_err(|_| {
         let _ = fs::rename(&old, exe);
@@ -91,22 +103,81 @@ fn fetch() -> Result<Option<Version>, String> {
 }
 
 // [MJW-04]
-pub fn search() {
+pub fn search(asked: bool) {
     if matches!(state(), State::Ready(_)) || BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         set(State::Busy);
+        let mut new = None;
         set(match fetch() {
             Ok(Some(v)) => {
-                dock::app::send(Act::Say("Mise à jour installée".into(), format!("SHADE {v} sera actif au prochain lancement.")));
+                mark(&v.to_string());
+                new = Some(v);
                 State::Ready(v)
             }
             Ok(None) => State::Current,
             Err(e) => State::Failed(e),
         });
         BUSY.store(false, Ordering::SeqCst);
+        if let Some(v) = new {
+            invite(v, asked);
+        }
     });
+}
+
+// [MJW-07]
+fn invite(v: Version, asked: bool) {
+    if !asked && playing() {
+        dock::app::send(Act::Say("Mise à jour installée".into(), format!("SHADE {v} vous attend. Rien ne presse.")));
+    }
+    while !asked && playing() {
+        std::thread::sleep(Duration::from_secs(5));
+    }
+    let mut help = String::from("La mise à jour est installée. SHADE disparaît quelques secondes, le temps de se relancer. Vos applications restent ouvertes.");
+    if fichiers::win::count() > 0 {
+        help += "\n\nVos fenêtres de dossiers se fermeront.";
+    }
+    let title = format!("SHADE {v} est prêt");
+    let f = Form { title: &title, help: &help, icon: icons::DOWNLOAD, fields: Vec::new(), yes: "Relancer maintenant", no: Some("Plus tard"), careful: !asked };
+    if matches!(prompt::form(f), Answer::Yes(_)) {
+        restart();
+    }
+}
+
+// [MJW-08]
+fn playing() -> bool {
+    unsafe {
+        let h = GetForegroundWindow();
+        let mut r = RECT::default();
+        !h.is_invalid()
+            && GetWindowRect(h, &mut r).is_ok()
+            && !matches!(dock::taskbar::class(h).as_str(), "Progman" | "WorkerW" | "ShadePlan")
+            && screen::monitors().iter().any(|m| screen::covers(m, &r, false))
+    }
+}
+
+// [MJW-09]
+fn note() -> Option<PathBuf> {
+    sys::config_path().map(|p| p.with_file_name("maj.txt"))
+}
+
+fn mark(v: &str) {
+    if let Some(p) = note() {
+        let _ = fs::write(p, v);
+    }
+}
+
+fn greet() {
+    let Some(p) = note() else { return };
+    let Ok(t) = fs::read_to_string(&p) else { return };
+    let v = Version::own();
+    if Version::read(&t).is_none_or(|n| n <= v) {
+        let _ = fs::remove_file(p);
+        if Version::read(&t) == Some(v) {
+            dock::app::send(Act::Say("SHADE est à jour".into(), format!("Version {v}")));
+        }
+    }
 }
 
 // [MJW-05]
@@ -114,14 +185,17 @@ pub fn watch() {
     std::thread::spawn(|| {
         if let Ok(exe) = std::env::current_exe() {
             std::thread::sleep(Duration::from_secs(10));
-            let _ = fs::remove_file(beside(&exe, ".ancien"));
+            olds(&exe).for_each(|p| {
+                let _ = fs::remove_file(p);
+            });
         }
+        greet();
         let mut last: Option<Instant> = None;
         loop {
             std::thread::sleep(Duration::from_secs(50));
             if last.is_none_or(|t| t.elapsed() >= DAY) && look::config().maj_auto {
                 last = Some(Instant::now());
-                search();
+                search(false);
             }
         }
     });
@@ -129,12 +203,18 @@ pub fn watch() {
 
 // [MJW-06]
 pub fn restart() {
+    if !host::free() {
+        return;
+    }
     if session::alone() {
-        return sys::alert("SHADE tient lieu de bureau pour cette session. La nouvelle version sera active au prochain lancement.");
+        if session::renew() {
+            return host::close();
+        }
+        return sys::alert("Le gardien de la session ne répond pas. La nouvelle version sera active au prochain lancement.");
     }
     let run = std::env::current_exe().and_then(|e| std::process::Command::new(e).args([AFTER, &std::process::id().to_string()]).spawn());
     match run {
-        Ok(_) => host::quit(),
+        Ok(_) => host::close(),
         Err(e) => sys::alert(&e.to_string()),
     }
 }
@@ -151,6 +231,8 @@ pub fn wait(pid: Option<u32>) {
 
 #[cfg(test)]
 mod tests {
+    use std::os::windows::fs::OpenOptionsExt;
+
     use super::*;
 
     #[test]
@@ -163,6 +245,10 @@ mod tests {
         swap(&exe, b"trois").unwrap();
         assert_eq!((fs::read(&exe).unwrap(), fs::read(d.join("Mon SHADE.exe.ancien")).unwrap()), (b"trois".to_vec(), b"deux".to_vec()));
         assert!(swap(&d.join("absent.exe"), b"x").is_err());
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(d.join("Mon SHADE.exe.ancien")).unwrap();
+        swap(&exe, b"quatre").unwrap();
+        drop(held);
+        assert_eq!((fs::read(&exe).unwrap(), fs::read(d.join("Mon SHADE.exe.ancien2")).unwrap()), (b"quatre".to_vec(), b"trois".to_vec()));
         fs::remove_dir_all(&d).unwrap();
     }
 

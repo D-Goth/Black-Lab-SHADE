@@ -99,17 +99,28 @@ pub fn enable(p: Part, on: bool) {
     if on { start(p) } else { stop(p) }
 }
 
-pub fn quit() {
+// [HOT-14]
+pub fn free() -> bool {
     if fichiers::copie::busy() {
         if !sys::confirm(
             "Un transfert est en cours",
             "Quitter SHADE l’arrête : les fichiers déjà copiés restent, les autres gardent leur original. ",
             "Quitter quand même",
         ) {
-            return;
+            return false;
         }
         fichiers::copie::halt();
     }
+    true
+}
+
+pub fn quit() {
+    if free() {
+        close();
+    }
+}
+
+pub fn close() {
     bus::post(HOST.load(Ordering::Relaxed), WM_CLOSE, 0, 0);
 }
 
@@ -281,6 +292,7 @@ enum Act {
     Part(Part),
     Look(look::Look),
     Autostart,
+    Update,
     Quit,
 }
 
@@ -291,7 +303,7 @@ pub fn quit_name() -> &'static str {
 // [HOT-10]
 fn open_menu() {
     let c = look::config();
-    let rows = vec![
+    let mut rows = vec![
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
         Row::new("Capturer l’écran\tImpr. écran", Act::Snip).icon(icons::CAMERA),
         Row::new("Centre de commande…", Act::Center).icon(icons::SETTINGS),
@@ -303,7 +315,12 @@ fn open_menu() {
         Row::Line,
         Row::new(quit_name(), Act::Quit).icon(icons::POWER),
     ];
+    if let Some(t) = maj::invitation() {
+        rows.insert(0, Row::Line);
+        rows.insert(0, Row::new(&t, Act::Update).icon(icons::DOWNLOAD));
+    }
     match menu::show(rows, Place::Cursor) {
+        Some(Act::Update) => maj::restart(),
         Some(Act::Files) => fichiers::win::open(PathBuf::new(), true),
         Some(Act::Snip) => capture::start(capture::Mode::Choose),
         Some(Act::Center) => reglages::open(),

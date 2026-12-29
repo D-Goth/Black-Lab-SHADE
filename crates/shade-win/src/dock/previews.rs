@@ -1,6 +1,7 @@
 use shade_core::icons;
 use shade_core::paint::Align;
 use shade_core::ui::Box2;
+use shade_win::menu;
 use shade_win::panel::Skin;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Dwm::{
@@ -50,7 +51,10 @@ impl Dock {
         let z = self.hits.iter().find(|h| h.1 == super::bar::Spot::App(i)).map(|h| h.0.x + h.0.w / 2.0).unwrap_or(0.0);
         let edge = (8.0 * k) as i32;
         let x = (self.bar.at[0] + z as i32 - w / 2).clamp(m.rect.left + edge, (m.rect.right - w - edge).max(m.rect.left + edge));
-        let y = self.bar.at[1] - h - edge;
+        let y = menu::roof().unwrap_or(self.bar.at[1]) - h - edge;
+        if y < m.rect.top {
+            return self.close_previews();
+        }
         let (ink, accent, r) = (self.ink(), self.accent(), self.radius().min(18.0 * k));
         let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         let fresh = self.previews.item != Some(i) || self.previews.shown != windows;

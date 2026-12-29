@@ -285,7 +285,7 @@ fn flip(f: Flag) {
         Flag::Updates => {
             look::change(|c| c.maj_auto = !c.maj_auto);
             if look::config().maj_auto {
-                maj::search();
+                maj::search(true);
             }
         }
         Flag::Reel => {
@@ -428,7 +428,7 @@ fn go(g: Go) {
                 crate::fichiers::win::open(d, false);
             }
         }
-        Go::Search => maj::search(),
+        Go::Search => maj::search(true),
         Go::Restart => maj::restart(),
         Go::Trial => session::propose(),
         Go::Journal => trace::path().iter().for_each(|p| sys::open(&p.display().to_string())),

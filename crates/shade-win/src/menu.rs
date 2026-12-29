@@ -180,6 +180,15 @@ pub fn show<A>(rows: Vec<Row<A>>, place: Place) -> Option<A> {
     acts.into_iter().nth(i)
 }
 
+thread_local! {
+    static ROOF: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+}
+
+// [MEN-14]
+pub fn roof() -> Option<i32> {
+    ROOF.get()
+}
+
 fn run(cells: Vec<Cell>, place: Place) -> Option<usize> {
     unsafe {
         let class = WNDCLASSW {
@@ -218,7 +227,9 @@ fn run(cells: Vec<Cell>, place: Place) -> Option<usize> {
         Place::Above(x, y) => (x - w / 2, y - h - (6.0 * k) as i32, 0),
         Place::Below(x, y) => (x - w, y, 0),
     });
+    ROOF.set(c.levels.first().map(|l| l.panel.at[1]));
     let r = c.pump();
+    ROOF.set(None);
     let own = c.front();
     for l in c.levels.drain(..) {
         let _ = unsafe { DestroyWindow(l.panel.hwnd) };

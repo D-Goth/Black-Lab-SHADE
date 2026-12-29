@@ -229,7 +229,9 @@ Pour créer un module : [docs/MODULES.md](docs/MODULES.md).
 
 Centre de commande, Système. La recherche automatique est coupée au départ ; « Chercher maintenant » fait une seule recherche.
 
-Chaque version est signée. SHADE refuse un fichier dont la signature ne correspond pas à sa clé, ou plus ancien que la version en place. La nouvelle version sert au lancement suivant et vos réglages ne changent pas.
+Chaque version est signée. SHADE refuse un fichier dont la signature ne correspond pas à sa clé, ou plus ancien que la version en place. Vos réglages ne changent pas.
+
+Une fois la mise à jour installée, SHADE propose de se relancer, y compris sans l’Explorateur de Windows. La fenêtre attend la fin d’un jeu ou d’une vidéo en plein écran. Avec « Plus tard », l’option reste dans le menu de la barre et dans le centre de commande.
 
 ## Vie privée
 

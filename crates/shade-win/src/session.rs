@@ -17,10 +17,12 @@ use super::dock::{taskbar, tasks};
 pub const RUN: &str = "--session";
 pub const DESK: &str = "--bureau";
 const LEAVE: i32 = 78;
+const RENEW: i32 = 79;
 const READY: &str = "SHADE_PRET";
 const KEEPER: &str = "SHADE_GARDIEN";
 
 static ALONE: AtomicBool = AtomicBool::new(false);
+static FRESH: AtomicBool = AtomicBool::new(false);
 
 // [SES-01]
 pub fn alone() -> bool {
@@ -50,11 +52,22 @@ pub fn ready() {
 }
 
 pub fn leave() -> ! {
-    let kept = std::env::var(KEEPER).ok().and_then(|p| p.parse().ok()).is_some_and(alive);
+    let kept = kept();
     if !kept {
         back();
     }
-    std::process::exit(LEAVE)
+    std::process::exit(if kept && FRESH.load(Ordering::Relaxed) { RENEW } else { LEAVE })
+}
+
+fn kept() -> bool {
+    std::env::var(KEEPER).ok().and_then(|p| p.parse().ok()).is_some_and(alive)
+}
+
+// [SES-15]
+pub fn renew() -> bool {
+    let ok = kept();
+    FRESH.store(ok, Ordering::Relaxed);
+    ok
 }
 
 fn alive(pid: u32) -> bool {
@@ -276,6 +289,7 @@ pub fn run() {
         start_runtime();
         match watch(&exe) {
             Some(LEAVE | 0) => break End::Left,
+            Some(RENEW) if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } == 0 => {}
             None => break End::Left,
             Some(_) if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 => return,
             Some(_) if !falls.again(born.elapsed().as_secs()) => break End::Fell,

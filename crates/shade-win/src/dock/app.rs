@@ -41,7 +41,7 @@ use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::Tasks;
 use super::tray::{self, Zone};
-use crate::{fichiers, host, reglages, session, trace};
+use crate::{fichiers, host, maj, reglages, session, trace};
 use shade_win::panel::Panel;
 
 pub const WAKE: u32 = WM_APP + 1;
@@ -106,6 +106,7 @@ pub enum Act {
     Autostart,
     Look(Look),
     Power(Power),
+    Update,
     Quit,
 }
 
@@ -667,7 +668,7 @@ impl Dock {
                 }
             }
             (_, Some(i)) => {
-                let on = self.over == Some(Spot::App(i)) || within(self.view.at, (10.0 * self.k) as i32);
+                let on = self.over == Some(Spot::App(i)) || within(self.view.at, (10.0 * self.k) as i32) || menu::roof().is_some();
                 self.previews.away = if on { 0 } else { self.previews.away + 1 };
                 if self.previews.away > 3 {
                     self.close_previews();
@@ -908,6 +909,9 @@ impl Dock {
             Row::Line,
             Row::new(host::quit_name(), Act::Quit).icon(icons::POWER),
         ]);
+        if let Some(t) = maj::invitation() {
+            v.insert(v.len() - 1, Row::new(&t, Act::Update).icon(icons::DOWNLOAD));
+        }
         v
     }
 
@@ -1045,7 +1049,13 @@ fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
         d.tip.show(false);
         d.bar.at[1]
     })?;
-    menu::show(rows, at.map(|x| Place::Above(x, top)).unwrap_or(Place::Cursor))
+    with(Dock::close_previews);
+    let r = menu::show(rows, at.map(|x| Place::Above(x, top)).unwrap_or(Place::Cursor));
+    with(|d| {
+        d.close_previews();
+        d.since = Instant::now();
+    });
+    r
 }
 
 // [DAP-31]
@@ -1167,6 +1177,7 @@ fn perform(a: Act) {
         Act::Trial => {
             std::thread::spawn(session::propose);
         }
+        Act::Update => maj::restart(),
         Act::Quit => host::quit(),
         Act::Empty => fichiers::corbeille::empty(),
         a @ (Act::Fav(..) | Act::FavMove(..)) => {

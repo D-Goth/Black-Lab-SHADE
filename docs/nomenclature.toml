@@ -3687,3 +3687,31 @@ definition = "Sorties et micros Bluetooth, connectés ou non."
 [codes.CSQ-04]
 titre = "Connecter"
 definition = "Ordre de connexion ou de déconnexion prévu par Windows."
+
+[codes.MJW-07]
+titre = "Inviter à relancer"
+definition = "Attend la fin d’un plein écran. Si la recherche était automatique, « Plus tard » est le choix par défaut."
+
+[codes.MJW-08]
+titre = "Plein écran"
+definition = "Une application couvre tout un écran."
+
+[codes.MJW-09]
+titre = "Version attendue"
+definition = "Retient la version installée, pour confirmer la mise à jour après la relance."
+
+[codes.MJW-10]
+titre = "Ligne du menu"
+definition = "Affichée tant que la relance n’a pas eu lieu."
+
+[codes.SES-15]
+titre = "Relance pour mise à jour"
+definition = "Demande au gardien de relancer SHADE sans rendre la place à l’Explorateur."
+
+[codes.HOT-14]
+titre = "Prêt à fermer"
+definition = "Demande quoi faire si un transfert est en cours."
+
+[codes.MEN-14]
+titre = "Haut du menu ouvert"
+definition = "Permet à l’aperçu des fenêtres de se placer au-dessus."

@@ -8,6 +8,16 @@
 
 > **État : en développement.** Une seule application, `shade.exe`, gère la barre des tâches, les fenêtres de dossiers, les menus et les modules de bureau. SHADE peut aussi remplacer `explorer.exe` le temps d’une session, à l’essai.
 
+## Téléchargement
+
+Prenez `shade.exe` dans la [dernière version](https://github.com/D-Goth/Black-Lab-SHADE/releases/latest). Windows 10 ou 11, 64 bits. Le programme n’est pas signé pour Windows : SmartScreen peut afficher un avertissement au premier lancement.
+
+Pour contrôler le fichier avec [minisign](https://jedisct1.github.io/minisign/), placez `shade.exe.minisig` à côté :
+
+```
+minisign -Vm shade.exe -P RWT5Mny28NxmxCbsM6rg0rI7uZU4xsez9QaBrlON2hJhVtfs3kDJLBND
+```
+
 ## Une seule application
 
 Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affiche ; tout le reste s’active depuis ses menus ou depuis l’icône près de l’horloge de Windows.

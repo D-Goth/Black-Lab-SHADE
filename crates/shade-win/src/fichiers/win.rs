@@ -2188,6 +2188,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 let _ = SetForegroundWindow(h);
             }
         }
+        bus::WALL => {
+            with(|a| a.reglass());
+        }
         bus::LOOK => {
             with(App::relook);
         }

@@ -43,9 +43,22 @@ fn card(h: HWND) -> String {
     format!("{name} [{}] {},{} {}x{}{more}", taskbar::class(h), r.left, r.top, r.right - r.left, r.bottom - r.top)
 }
 
+// [TRA-05]
+pub fn note(s: &str) {
+    if session::alone()
+        && let Some(p) = path()
+        && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p)
+    {
+        let _ = writeln!(f, "         {s}");
+    }
+}
+
 impl Trace {
     pub fn new() -> Self {
-        let file = path().and_then(|p| std::fs::File::create(p).ok());
+        let file = path().and_then(|p| {
+            let _ = std::fs::remove_file(&p);
+            std::fs::OpenOptions::new().create(true).append(true).open(p).ok()
+        });
         let mut t = Self { file, born: Instant::now(), lines: 0, front: 0, under: 0, shell: String::new(), small: HashMap::new(), look: None };
         let v = sys::reg_text(windows::Win32::System::Registry::HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "CurrentBuildNumber");
         t.say(&format!("SHADE {}, Windows {}", env!("CARGO_PKG_VERSION"), v.unwrap_or_default()));

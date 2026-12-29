@@ -3,13 +3,15 @@ use shade_core::dock::DockConfig;
 use shade_core::files::FilesConfig;
 use shade_core::icons;
 use shade_core::views::View;
-use shade_win::{assist, look, police, sys};
+use shade_core::wall::{Reel, Wallpaper};
+use shade_win::{assist, fond, look, police, screen, sys};
 
 use crate::fichiers::ops;
 use crate::{host, maj, session, trace};
 
-pub const PAGES: [(&str, &str); 7] = [
+pub const PAGES: [(&str, &str); 8] = [
     ("Apparence", icons::PALETTE),
+    ("Fond d’écran", icons::IMAGE),
     ("Modules", icons::BLOCKS),
     ("Barre", icons::PANEL),
     ("Explorateur", icons::FOLDER),
@@ -35,6 +37,9 @@ pub enum Flag {
     Preview,
     Viewer,
     Updates,
+    Reel,
+    Mixed,
+    Each,
     Actions,
     Default,
 }
@@ -78,6 +83,8 @@ pub enum List {
     Variant(Kind),
     View,
     Every,
+    Place,
+    Pace,
 }
 
 // [CCO-04]
@@ -98,6 +105,10 @@ pub enum Go {
     Page,
     Search,
     Restart,
+    Wall(Option<usize>),
+    WallColor,
+    Reel,
+    NextWall,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -158,6 +169,8 @@ pub struct State {
     pub default: bool,
     pub bar: bool,
     pub modules: bool,
+    pub screens: Vec<(bool, Wallpaper)>,
+    pub reel: Reel,
 }
 
 impl State {
@@ -172,6 +185,8 @@ impl State {
             default: ops::is_default(),
             bar: host::running(host::Part::Bar),
             modules: host::running(host::Part::Modules),
+            screens: screen::monitors().iter().map(|m| (m.primary, fond::kept(m))).collect(),
+            reel: fond::reel(),
         }
     }
 
@@ -204,11 +219,12 @@ impl State {
     pub fn page(&self, n: usize) -> Vec<Section> {
         match n {
             0 => self.looks(),
-            1 => self.pieces(),
-            2 => self.bar(),
-            3 => self.explorer(),
-            4 => self.services(),
-            5 => self.system(),
+            1 => self.walls(),
+            2 => self.pieces(),
+            3 => self.bar(),
+            4 => self.explorer(),
+            5 => self.services(),
+            6 => self.system(),
             _ => about(),
         }
     }
@@ -245,6 +261,56 @@ impl State {
                     line("Barre, menus et explorateur", "", vec![Ctl::Pick(police::title(&self.cfg.interface), Cmd::Choose(List::Face))]),
                 ],
             },
+        ]
+    }
+
+    // [CCO-24]
+    fn walls(&self) -> Vec<Section> {
+        let name = |p: &str| match p.rsplit(['\\', '/']).next() {
+            None | Some("") => "Aucune image, couleur seule.".to_string(),
+            Some("TranscodedWallpaper") => "Image choisie dans Windows.".into(),
+            Some(n) => n.into(),
+        };
+        let many = self.screens.len() > 1;
+        let mut images: Vec<Line> = self
+            .screens
+            .iter()
+            .enumerate()
+            .map(|(i, (first, w))| {
+                let label = if many { format!("Écran {}{}", i + 1, if *first { " (principal)" } else { "" }) } else { "Image".into() };
+                line(&label, &name(&w.path), vec![push("Choisir…", Go::Wall(many.then_some(i)))])
+            })
+            .collect();
+        if many {
+            images.push(line("Même image partout", "", vec![push("Choisir…", Go::Wall(None))]));
+        }
+        let (place, color) = self.screens.first().map_or((4, 0), |s| (s.1.position, s.1.color));
+        let k = color.to_le_bytes();
+        let r = &self.reel;
+        let folder = if r.dossier.is_empty() { "Aucun dossier choisi." } else { &r.dossier };
+        let mut reel = vec![
+            line("Dossier", folder, vec![push("Choisir…", Go::Reel)]),
+            line("Changer d’image", "", vec![push("Suivante", Go::NextWall), Ctl::Pick(pace(r.minutes), Cmd::Choose(List::Pace))]),
+            line("Ordre au hasard", "", vec![switch(r.melange, Flag::Mixed)]),
+        ];
+        if many {
+            reel.push(line("Une image différente par écran", "", vec![switch(r.par_ecran, Flag::Each)]));
+        }
+        reel.insert(0, line("Diaporama", "", vec![switch(r.actif, Flag::Reel)]));
+        vec![
+            Section { title: "Images", lines: images },
+            Section {
+                title: "Présentation",
+                lines: vec![
+                    line("Position", "", vec![Ctl::Pick(places().iter().find(|p| p.1 == place).map_or("Remplir", |p| p.0).into(), Cmd::Choose(List::Place))]),
+                    line(
+                        "Couleur de fond",
+                        "Visible autour de l’image, ou sans image.",
+                        vec![push(&format!("#{:02x}{:02x}{:02x}", k[0], k[1], k[2]), Go::WallColor)],
+                    ),
+                ],
+            },
+            Section { title: "Diaporama", lines: reel },
         ]
     }
 
@@ -376,6 +442,20 @@ impl State {
             line(concat!("Version ", env!("CARGO_PKG_VERSION")), &maj::phrase(), vec![act]),
         ];
         vec![Section { title: "Démarrage", lines: first }, Section { title: "Mises à jour", lines: fresh }, Section { title: "Outils", lines: tools }]
+    }
+}
+
+pub fn places() -> [(&'static str, i32); 5] {
+    [("Remplir", 4), ("Ajuster", 3), ("Étirer", 2), ("Centrer", 0), ("Étendre sur tous les écrans", 5)]
+}
+
+pub fn pace(n: u32) -> String {
+    match n {
+        1 => "Chaque minute".into(),
+        60 => "Chaque heure".into(),
+        1440 => "Chaque jour".into(),
+        n if n % 60 == 0 => format!("Toutes les {} heures", n / 60),
+        n => format!("Toutes les {n} min"),
     }
 }
 

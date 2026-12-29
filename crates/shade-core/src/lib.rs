@@ -23,4 +23,5 @@ pub mod ui;
 pub mod update;
 pub mod viewer;
 pub mod views;
+pub mod wall;
 pub mod watch;

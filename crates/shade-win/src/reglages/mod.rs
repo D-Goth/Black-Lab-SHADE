@@ -2,7 +2,7 @@ mod pages;
 
 use std::cell::RefCell;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use shade_core::config::{Glass, Kind, Style};
@@ -14,7 +14,7 @@ use shade_core::ui::{Box2, Brush};
 use shade_win::menu::{self, Place, Row};
 use shade_win::panel::{Panel, Skin};
 use shade_win::screen::{self, Monitor};
-use shade_win::{assist, bus, look, police, prompt, sys};
+use shade_win::{assist, bus, fond, look, police, prompt, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -38,8 +38,15 @@ const ALONE: isize = 1;
 
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 
+static START: AtomicUsize = AtomicUsize::new(0);
+
 // [CCO-08]
 pub fn open() {
+    open_at(usize::MAX);
+}
+
+pub fn open_at(page: usize) {
+    START.store(page, Ordering::SeqCst);
     match WINDOW.compare_exchange(0, ALONE, Ordering::SeqCst, Ordering::SeqCst) {
         Ok(_) => {
             std::thread::spawn(|| {
@@ -139,6 +146,7 @@ fn run() -> Option<()> {
         for (n, big) in [(ICON_BIG, true), (ICON_SMALL, false)] {
             SendMessageW(h, WM_SETICON, Some(WPARAM(n as usize)), Some(LPARAM(sys::icon(big).0 as isize)));
         }
+        c.asked();
         c.draw();
         CENTER.with(|v| *v.borrow_mut() = Some(c));
         WINDOW.store(h.0 as isize, Ordering::SeqCst);
@@ -186,11 +194,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             with(Center::reread);
             None
         }
-        bus::LOOK | bus::PREFS => {
+        bus::LOOK | bus::PREFS | bus::WALL => {
             with(Center::reread);
             None
         }
         SHOW => {
+            with(Center::asked);
             front(h);
             None
         }
@@ -279,6 +288,16 @@ fn flip(f: Flag) {
                 maj::search();
             }
         }
+        Flag::Reel => {
+            let r = fond::reel();
+            if r.dossier.is_empty() {
+                forms::reel_folder();
+            } else {
+                fond::set_reel(|r| r.actif = !r.actif);
+            }
+        }
+        Flag::Mixed => fond::set_reel(|r| r.melange = !r.melange),
+        Flag::Each => fond::set_reel(|r| r.par_ecran = !r.par_ecran),
         Flag::Preview => prefs(|c| c.apercu = !c.apercu),
         Flag::Actions => prefs(|c| c.actions = !c.actions),
         Flag::Default => {
@@ -345,6 +364,19 @@ fn choose(l: List, cmd: Cmd) {
                 prefs(|c| c.vue = v);
             }
         }
+        List::Place => {
+            let now = with(|c| c.state.screens.first().map(|s| s.1.position)).flatten().unwrap_or(4);
+            if let Some(p) = pick(pages::places().map(|(n, p)| (n.to_string(), p)).into(), |p| *p == now, at) {
+                forms::change(None, fond::Change { position: Some(p), ..Default::default() });
+            }
+        }
+        List::Pace => {
+            let now = fond::reel().minutes;
+            let all = [1u32, 5, 10, 15, 30, 60, 180, 720, 1440].map(|n| (pages::pace(n), n));
+            if let Some(n) = pick(all.into(), |n| *n == now, at) {
+                fond::set_reel(|r| r.minutes = n);
+            }
+        }
         List::Every => {
             let all = [1u32, 2, 5, 10, 15, 30, 60].map(|n| (if n == 1 { "Chaque minute".into() } else { format!("Toutes les {n} min") }, n));
             if let Some(n) = pick(all.into(), |n| *n == c.sites.minutes, at) {
@@ -363,6 +395,21 @@ fn go(g: Go) {
         Go::Disks => forms::disks(),
         Go::Ai => dock::app::send(Act::EditAi),
         Go::Reset => look::change(|c| c.modules.iter_mut().for_each(|p| p.position = None)),
+        Go::Wall(on) => forms::wallpaper(on),
+        Go::Reel => forms::reel_folder(),
+        Go::NextWall if fond::reel().dossier.is_empty() => forms::reel_folder(),
+        Go::NextWall => {
+            std::thread::spawn(fond::advance);
+        }
+        Go::WallColor => {
+            let k = with(|c| c.state.screens.first().map(|s| s.1.color)).flatten().unwrap_or(0).to_le_bytes();
+            let now = format!("#{:02x}{:02x}{:02x}", k[0], k[1], k[2]);
+            let Some(t) = prompt::ask("Couleur de fond", "Couleur au format web, par exemple #17b8a6.", &now, false) else { return };
+            match Color::hex(&format!("#{}", t.trim().trim_start_matches('#').to_lowercase())) {
+                Some(c) => forms::change(None, fond::Change { color: Some(u32::from_le_bytes([c.r, c.g, c.b, 0])), ..Default::default() }),
+                None => sys::alert("Cette couleur n’a pas été comprise : six chiffres ou lettres de 0 à f, par exemple #17b8a6."),
+            }
+        }
         Go::Search => maj::search(),
         Go::Restart => maj::restart(),
         Go::Trial => session::propose(),
@@ -469,6 +516,13 @@ impl Center {
         }
         self.sections = self.state.page(self.page);
         self.draw();
+    }
+
+    fn asked(&mut self) {
+        let n = START.swap(usize::MAX, Ordering::SeqCst);
+        if n < PAGES.len() {
+            self.turn_to(n);
+        }
     }
 
     fn turn_to(&mut self, n: usize) {

@@ -13,7 +13,7 @@ use shade_core::ui::{Box2, Brush, Frame};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor, Wallpaper};
-use shade_win::{bus, police, prompt, shell, sys};
+use shade_win::{bus, fond, police, prompt, shell, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -24,15 +24,17 @@ use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryPoint, FOL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
+use super::bureau::forms;
 use super::dock::{app::WAKE, apps, bar::Icons};
 use super::fichiers::outils::{self, Tool};
 use super::fichiers::work::{self, Task};
 use super::fichiers::{self, ops};
-use super::{host, images, session};
+use super::{host, images, reglages, session, trace};
 
 pub const CLASS: PCWSTR = w!("ShadePlan");
 // [PLA-13]
-const SINK: u32 = WM_APP + 41;
+const SINK: u32 = WM_APP + 28;
+const AGAIN: u32 = WM_APP + 29;
 const PC: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 use shade_core::net::BIN;
 
@@ -48,12 +50,12 @@ struct Screen {
     hwnd: HWND,
     monitor: Monitor,
     base: Option<Vec<u32>>,
+    wall: Wallpaper,
 }
 
 // [PLA-02]
 struct Plan {
     screens: Vec<Screen>,
-    wall: Wallpaper,
     items: Vec<Item>,
     spots: Vec<(u16, u16)>,
     cfg: DeskConfig,
@@ -132,9 +134,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let screens = open_screens()?;
         let root = screens.first().ok_or("aucun écran")?.hwnd;
         let path = sys::config_path().map(|p| p.with_file_name("bureau.json"));
-        let wall = screen::wallpaper(&screens[0].monitor);
         let mut p = Plan {
-            wall,
             items: Vec::new(),
             spots: Vec::new(),
             cfg: path.as_deref().map(DeskConfig::load).unwrap_or_default(),
@@ -183,7 +183,7 @@ fn open_screens() -> windows::core::Result<Vec<Screen>> {
             let (w, h) = m.size();
             let (ex, r) = (WS_EX_TOOLWINDOW, m.rect);
             let hwnd = unsafe { CreateWindowExW(ex, CLASS, w!("Bureau SHADE"), WS_POPUP, r.left, r.top, w, h, None, None, Some(inst.into()), None)? };
-            Ok(Screen { hwnd, monitor: m, base: None })
+            Ok(Screen { hwnd, monitor: m, base: None, wall: Wallpaper::default() })
         })
         .collect()
 }
@@ -242,13 +242,23 @@ impl Plan {
         let _ = unsafe { InvalidateRect(Some(self.screens[0].hwnd), None, false) };
     }
 
+    // [PLA-16]
+    fn picture(&self, n: usize, all: &[Monitor]) -> Vec<u32> {
+        let from = Instant::now();
+        let (v, ok) = screen::picture_of(&all[n], all);
+        let s = &self.screens[n];
+        let state = if ok { "dessiné" } else { "illisible" };
+        trace::note(&format!("fond de l’écran {} {state} en {} ms : {} (position {})", n + 1, from.elapsed().as_millis(), s.wall.path, s.wall.position));
+        v
+    }
+
     // [PLA-06]
     fn paint(&mut self, h: HWND) {
         let all: Vec<Monitor> = self.screens.iter().map(|s| s.monitor.clone()).collect();
         let Some(n) = self.screens.iter().position(|s| s.hwnd == h) else { return };
         let (w, hh) = all[n].size();
         self.used = Instant::now();
-        let base = self.screens[n].base.take().unwrap_or_else(|| screen::picture_of(&all[n], &all));
+        let base = self.screens[n].base.take().unwrap_or_else(|| self.picture(n, &all));
         let mut f = Frame::new(w, hh);
         if base.len() == f.px.len() {
             f.px.copy_from_slice(&base);
@@ -333,15 +343,19 @@ impl Plan {
 
     fn tick(&mut self) {
         self.reload();
-        session::hide_runtime();
-        if self.used.elapsed().as_secs() >= 5 {
+        session::uncover();
+        if self.used.elapsed().as_secs() >= 20 {
             self.screens.iter_mut().for_each(|s| s.base = None);
         }
-        let w = screen::wallpaper(&self.screens[0].monitor);
-        if w != self.wall {
-            self.wall = w;
-            for s in &mut self.screens {
-                s.base = None;
+        self.walls();
+    }
+
+    // [PLA-15]
+    fn walls(&mut self) {
+        for s in &mut self.screens {
+            let w = screen::wallpaper(&s.monitor);
+            if w != s.wall {
+                (s.wall, s.base) = (w, None);
                 let _ = unsafe { InvalidateRect(Some(s.hwnd), None, false) };
             }
         }
@@ -404,10 +418,20 @@ enum Act {
     Folder,
     Tidy,
     Icons,
+    Wall,
+    NextWall,
+    Walls,
     Page(&'static str),
     Look(Look),
     Tool(Tool),
     Leave,
+}
+
+// [PLA-17]
+fn under(h: HWND) -> Option<usize> {
+    let all = screen::monitors();
+    let i = with(|p| p.screens.iter().position(|s| s.hwnd == h)).flatten()?;
+    (all.len() > 1).then_some(i)
 }
 
 // [PLA-10]
@@ -427,7 +451,16 @@ fn context(h: HWND) {
             Row::Line,
             look::rows(&look::config().verre, Act::Look),
             Row::new("Écrans", Act::Page("ms-settings:display")).icon(icons::MONITOR),
-            Row::new("Fond d’écran", Act::Page("ms-settings:personalization-background")).icon(icons::IMAGE),
+            Row::sub(
+                "Fond d’écran",
+                vec![
+                    Row::new("Choisir une image…", Act::Wall).icon(icons::IMAGE),
+                    Row::new("Image suivante du diaporama", Act::NextWall).icon(icons::RIGHT).when(!fond::reel().dossier.is_empty()),
+                    Row::Line,
+                    Row::new("Tous les réglages…", Act::Walls).icon(icons::SETTINGS),
+                ],
+            )
+            .icon(icons::IMAGE),
             Row::Line,
             Row::new("Revenir à l’Explorateur de Windows", Act::Leave).icon(icons::LOGOUT),
         ]
@@ -554,6 +587,11 @@ fn act(h: HWND, a: Act) {
             });
         }
         Act::Page(u) => sys::open(u),
+        Act::Wall => forms::wallpaper(under(h)),
+        Act::NextWall => {
+            std::thread::spawn(fond::advance);
+        }
+        Act::Walls => reglages::open_at(1),
         Act::Look(l) => look::apply(l),
         Act::Tool(t) => outils::run(h, &v, t),
         Act::Leave => host::quit(),
@@ -609,8 +647,21 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         WM_ERASEBKGND => return LRESULT(1),
         WM_PAINT => {
             if with(|p| p.paint(h)).is_none() {
-                let _ = unsafe { ValidateRect(Some(h), None) };
+                unsafe {
+                    let _ = ValidateRect(Some(h), None);
+                    let _ = PostMessageW(Some(h), AGAIN, WPARAM(0), LPARAM(0));
+                }
             }
+        }
+        AGAIN => unsafe {
+            SetTimer(Some(h), 3, 60, None);
+        },
+        WM_TIMER if w.0 == 3 => unsafe {
+            let _ = KillTimer(Some(h), 3);
+            let _ = InvalidateRect(Some(h), None, false);
+        },
+        bus::WALL => {
+            with(Plan::walls);
         }
         WM_TIMER if w.0 == 1 => {
             with(Plan::tick);

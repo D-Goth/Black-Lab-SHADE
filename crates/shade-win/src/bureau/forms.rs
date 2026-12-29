@@ -1,7 +1,15 @@
 use shade_core::config::{Config, Kind};
 use shade_core::watch;
 use shade_win::prompt::{self, Answer, Field, Form};
-use shade_win::{look, sys};
+use shade_win::{fond, look, screen, sys};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx};
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::core::{HSTRING, w};
 
 use super::sensors;
 
@@ -74,6 +82,62 @@ pub fn disks() {
         look::change(|c| {
             c.disques_masques.retain(|d| !all.contains(d));
             c.disques_masques.extend(all.iter().zip(&v).filter(|(_, f)| !f.on()).map(|(d, _)| d.clone()));
+        });
+    }
+}
+
+// [FRM-07]
+fn choose(folder: bool, from: &std::path::Path) -> Option<String> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let more = if folder { FOS_PICKFOLDERS } else { Default::default() };
+        d.SetOptions(d.GetOptions().ok()? | FOS_FORCEFILESYSTEM | more).ok()?;
+        if !folder {
+            let kinds = [COMDLG_FILTERSPEC { pszName: w!("Images"), pszSpec: w!("*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.tif;*.tiff;*.heic;*.avif;*.jxr") }];
+            let _ = d.SetFileTypes(&kinds);
+        }
+        if from.is_dir()
+            && let Ok(i) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(from.as_os_str()), None)
+        {
+            let _ = d.SetFolder(&i);
+        }
+        let owner: HWND = GetForegroundWindow();
+        d.Show(Some(owner)).ok()?;
+        Some(fond::take(d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?))
+    }
+}
+
+// [FRM-08]
+pub fn wallpaper(on: Option<usize>) {
+    let all = screen::monitors();
+    let Some(m) = on.and_then(|i| all.get(i)).or(all.first()) else { return };
+    let now = fond::kept(m).path;
+    let Some(p) = choose(false, std::path::Path::new(&now).parent().unwrap_or(std::path::Path::new(""))) else { return };
+    fond::set_reel(|r| r.actif = false);
+    change(on, fond::Change { path: Some(p), ..Default::default() });
+}
+
+pub fn change(on: Option<usize>, c: fond::Change) {
+    std::thread::spawn(move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let all = screen::monitors();
+        if let Err(e) = fond::set(on.and_then(|i| all.get(i)), c) {
+            sys::alert(&e.message());
+        }
+    });
+}
+
+// [FRM-09]
+pub fn reel_folder() {
+    let r = fond::reel();
+    if let Some(d) = choose(true, std::path::Path::new(&r.dossier)) {
+        fond::set_reel(|r| (r.dossier, r.derniere, r.actif) = (d, String::new(), true));
+        std::thread::spawn(|| {
+            if !fond::advance() {
+                sys::alert("Ce dossier ne contient aucune image utilisable en fond d’écran.");
+                fond::set_reel(|r| r.actif = false);
+            }
         });
     }
 }

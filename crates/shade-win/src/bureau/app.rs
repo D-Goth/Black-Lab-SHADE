@@ -758,6 +758,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         WM_TIMER if w.0 == CLOCK => {
             with(App::tick);
         }
+        bus::WALL if root => {
+            with(App::rebuild);
+        }
         bus::LOOK if root => {
             with(App::reload);
         }

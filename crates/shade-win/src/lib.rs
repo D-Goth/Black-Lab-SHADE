@@ -4,6 +4,7 @@ pub mod assist;
 pub mod audio;
 pub mod bus;
 pub mod clip;
+pub mod fond;
 pub mod image;
 pub mod links;
 pub mod look;

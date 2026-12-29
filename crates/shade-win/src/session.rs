@@ -4,13 +4,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use shade_core::desk::Falls;
-use shade_win::sys;
+use shade_win::{fond, sys};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, w};
+use windows::core::{BOOL, HSTRING, w};
 
 use super::dock::{taskbar, tasks};
 
@@ -29,6 +29,7 @@ pub fn alone() -> bool {
 
 pub fn enter() {
     ALONE.store(true, Ordering::Relaxed);
+    fond::solo();
     let mut m = MINIMIZEDMETRICS { cbSize: size_of::<MINIMIZEDMETRICS>() as u32, ..Default::default() };
     unsafe {
         if SystemParametersInfoW(SPI_GETMINIMIZEDMETRICS, m.cbSize, Some((&raw mut m).cast()), Default::default()).is_ok() {
@@ -153,6 +154,64 @@ pub fn hide_runtime() {
     }
 }
 
+// [SES-12]
+fn intruder() -> Vec<HWND> {
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        let v = unsafe { &mut *(l.0 as *mut Vec<(HWND, u32, String)>) };
+        let c = taskbar::class(h);
+        if matches!(c.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "Button") {
+            let mut pid = 0;
+            unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+            v.push((h, pid, c));
+        }
+        true.into()
+    }
+    let mut v: Vec<(HWND, u32, String)> = Vec::new();
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut v as isize)) };
+    let named = |h: HWND| tasks::program(h).to_lowercase().ends_with("\\explorer.exe");
+    let Some(pid) = v.iter().find(|w| w.2 == "Progman" && named(w.0)).map(|w| w.1) else { return Vec::new() };
+    v.into_iter().filter(|w| w.1 == pid).map(|w| w.0).collect()
+}
+
+// [SES-13]
+pub fn uncover() {
+    hide_runtime();
+    if held_by("explorer.exe") {
+        return;
+    }
+    for h in intruder() {
+        if unsafe { IsWindowVisible(h) }.as_bool() {
+            super::trace::note(&format!("l’Explorateur de Windows est revenu : {} caché", taskbar::class(h)));
+            let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
+        }
+    }
+}
+
+// [SES-14]
+fn expel(tries: &mut u32) {
+    if *tries < 4 && !intruder().is_empty() {
+        *tries += 1;
+        close_explorer();
+    }
+}
+
+fn end_intruder() {
+    let Some(h) = intruder().first().copied().filter(|_| !held_by("explorer.exe")) else { return };
+    if close_explorer() && intruder().is_empty() {
+        return;
+    }
+    let mut pid = 0;
+    unsafe {
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        if let Ok(p) = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) {
+            if TerminateProcess(p, 0).is_ok() {
+                WaitForSingleObject(p, 2000);
+            }
+            let _ = CloseHandle(p);
+        }
+    }
+}
+
 fn end_runtime() {
     let Some((_, pid, n)) = holder() else { return };
     if n != "shellappruntime.exe" {
@@ -170,6 +229,7 @@ fn end_runtime() {
 
 // [SES-06]
 pub fn back() -> bool {
+    end_intruder();
     for _ in 0..3 {
         if held_by("explorer.exe") {
             return true;
@@ -254,6 +314,7 @@ fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
     let born = Instant::now();
     let mut up = false;
     let mut left = false;
+    let mut tries = 0;
     loop {
         unsafe { MsgWaitForMultipleObjects(Some(&h), false, 1000, QS_ALLINPUT) };
         let mut m = MSG::default();
@@ -272,6 +333,7 @@ fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
             match holder() {
                 Some((_, _, n)) if n == "explorer.exe" => left = !again(born),
                 None if born.elapsed().as_secs() < 600 => start_runtime(),
+                Some(_) => expel(&mut tries),
                 _ => {}
             }
         }

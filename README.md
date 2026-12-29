@@ -33,6 +33,7 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 Tous les réglages dans une seule fenêtre : apparence, modules, barre, explorateur, services et système. Les changements s’appliquent en direct.
 
 - **Où** : première ligne du clic droit sur la barre, menu de l’icône près de l’horloge, ou menu d’un module.
+- **Fond d’écran** : une image par écran ou la même partout, position, couleur et diaporama, avec ou sans l’Explorateur.
 - **Couleurs** : celles proposées, ou la vôtre au format `#17b8a6`.
 - **Polices** : celles de SHADE ou toute police installée dans Windows, une pour les modules et une pour le reste.
 
@@ -42,6 +43,7 @@ Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». 
 
 - **Rien n’est modifié dans Windows** : au redémarrage suivant, l’Explorateur revient.
 - **Trois façons de revenir** : le menu de la barre, **Ctrl+Alt+Maj+E** en cas de blocage, ou un redémarrage.
+- **Fonds d’écran** : SHADE les dessine et les gère lui-même. Vos choix sont rendus à Windows quand l’Explorateur revient.
 - **Icônes du Bureau** : masquées ou affichées d’un clic droit sur le bureau. SHADE reprend d’abord votre choix de Windows.
 - **Un gardien séparé** relance SHADE après un plantage. Après trois plantages en une minute, il rend la place à l’Explorateur.
 

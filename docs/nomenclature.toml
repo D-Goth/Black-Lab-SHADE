@@ -71,6 +71,8 @@ VIS = "Visionneuse d’images (shade-core)"
 VIF = "Visionneuse d’images"
 MAJ = "Mises à jour (shade-core)"
 MJW = "Mises à jour sous Windows"
+FND = "Fonds d’écran (shade-core)"
+FDW = "Fonds d’écran"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -573,6 +575,7 @@ definition = "Écrans branchés, le principal en premier."
 [codes.SCR-03]
 titre = "Fond d’écran"
 definition = "Fichier, position et couleur."
+retire = true
 
 [codes.SCR-04]
 titre = "Fond d’un écran"
@@ -3285,3 +3288,115 @@ definition = "Une image va à la visionneuse, le reste à l’explorateur."
 [codes.PLA-14]
 titre = "Icônes masquées"
 definition = "Choix de SHADE, sinon celui déjà fait dans Windows."
+
+[codes.FND-01]
+titre = "Fond d’un écran"
+definition = "Image, position et couleur."
+
+[codes.FND-02]
+titre = "Diaporama"
+definition = "Dossier, rythme, ordre et dernière image montrée."
+
+[codes.FND-03]
+titre = "Fonds retenus"
+definition = "Dernier fond connu de chaque écran, avec l’empreinte des réglages de Windows à ce moment."
+
+[codes.FND-04]
+titre = "Souvenir valable"
+definition = "Un fond retenu ne sert que si Windows n’a pas changé depuis, ou si le choix vient de SHADE."
+
+[codes.FND-05]
+titre = "Images utilisables"
+definition = "Images proposées au diaporama, sans GIF ni icônes."
+
+[codes.FND-06]
+titre = "Image suivante"
+definition = "Dans l’ordre ou au hasard, sans répéter la précédente ni celles des autres écrans."
+
+[codes.FND-07]
+titre = "Empreinte"
+definition = "Résumé court des réglages de Windows, pour voir un changement."
+
+[codes.FDW-01]
+titre = "Sans l’Explorateur"
+definition = "SHADE gère seul les fonds et ne s’adresse plus au service de l’Explorateur."
+
+[codes.FDW-02]
+titre = "État de Windows"
+definition = "Empreinte des réglages de fond d’écran dans le registre."
+
+[codes.FDW-03]
+titre = "Fond du registre"
+definition = "Dernier recours : une image pour tous les écrans."
+
+[codes.FDW-04]
+titre = "Fond actuel"
+definition = "Demande à Windows, ou au souvenir quand l’Explorateur est absent."
+
+[codes.FDW-05]
+titre = "Changement"
+definition = "Image, position ou couleur à modifier."
+
+[codes.FDW-06]
+titre = "Application"
+definition = "Par le service de Windows, sinon par SHADE et le registre."
+
+[codes.FDW-07]
+titre = "Transmission"
+definition = "Rend à Windows les choix faits sans l’Explorateur."
+
+[codes.FDW-08]
+titre = "Avance du diaporama"
+definition = "Choisit et applique la ou les images suivantes."
+
+[codes.FDW-09]
+titre = "Diaporama"
+definition = "Change d’image au rythme choisi, avec ou sans l’Explorateur."
+
+[codes.FRM-07]
+titre = "Choix d’un fichier"
+definition = "Fenêtre de Windows pour une image ou un dossier."
+
+[codes.FRM-08]
+titre = "Choix du fond"
+definition = "Image d’un écran ou de tous. Arrête le diaporama."
+
+[codes.FRM-09]
+titre = "Dossier du diaporama"
+definition = "Choisit le dossier et montre une première image."
+
+[codes.CCO-24]
+titre = "Page des fonds"
+definition = "Image de chaque écran, présentation et diaporama."
+
+[codes.PLA-15]
+titre = "Fonds à jour"
+definition = "Redessine un écran dont le fond a changé."
+
+[codes.PLA-16]
+titre = "Image du bureau"
+definition = "Prépare le fond d’un écran et le note au journal."
+
+[codes.PLA-17]
+titre = "Écran sous le menu"
+definition = "Écran visé par le menu du bureau."
+
+[codes.SCR-12]
+titre = "Image de secours"
+definition = "Reprend la copie gardée par Windows si l’image est introuvable."
+
+[codes.SES-12]
+titre = "Explorateur revenu"
+definition = "Repère un bureau de l’Explorateur, même s’il n’est pas le bureau officiel."
+
+[codes.SES-13]
+titre = "Bureau dégagé"
+definition = "Cache ce qui recouvre le bureau de SHADE."
+
+[codes.SES-14]
+titre = "Explorateur écarté"
+definition = "Demande sa fermeture, quatre fois au plus."
+
+[codes.TRA-05]
+titre = "Note au journal"
+definition = "Ajoute une ligne depuis une autre partie du programme."

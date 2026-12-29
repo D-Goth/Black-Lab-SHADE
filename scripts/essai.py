@@ -614,8 +614,8 @@ click(x + 420, y + 260, True)
 for _ in range(2):
     press(0x26)
 press(0x0D)
-time.sleep(3)
-check("options des applications en verre", bool(find("ShadeMenu")))
+check("options des applications en verre", until(lambda: find("ShadeMenu"), 12))
+time.sleep(0.5)
 shot("5-options")
 press(0x1B)
 press(0x11, ord("N"))
@@ -917,7 +917,7 @@ time.sleep(6)
 shot("A-centre-police")
 c["interface"], c["police"] = "dmsans", "doto"
 write("reglages.json", c)
-centre(1)
+centre(2)
 seen = lambda k: next(m2["visible"] for m2 in read("reglages.json")["modules"] if m2["module"] == k)
 time.sleep(5)
 shot("A-centre-1")
@@ -925,19 +925,21 @@ click(gx + 875, gy + 467)
 check("centre : module masqué", until(lambda: seen("system") is False, 3))
 click(gx + 875, gy + 467)
 check("centre : module affiché", until(lambda: seen("system") is True, 3))
-centre(2)
+centre(3)
 shot("A-centre-2")
 click(gx + 875, gy + 375)
 check("centre : corbeille de la barre", until(lambda: read("dock.json")["corbeille"] is False, 3))
 click(gx + 875, gy + 375)
 check("centre : corbeille rendue", until(lambda: read("dock.json")["corbeille"] is True, 3))
-centre(3)
+centre(4)
 shot("A-centre-3")
 click(gx + 875, gy + 361)
 check("centre : fichiers cachés", until(lambda: read("fichiers.json")["caches"] is True, 3))
 click(gx + 875, gy + 361)
 check("centre : fichiers cachés, retour", until(lambda: read("fichiers.json")["caches"] is False, 3))
-for n2 in (4, 5, 6):
+centre(1)
+shot("A-centre-fond")
+for n2 in (5, 6, 7):
     centre(n2)
     shot(f"A-centre-{n2}")
 press(0x5B, ord("M"))
@@ -1094,6 +1096,64 @@ press(ord("A"))
 press(0x0D)
 check("session : icônes de retour", until(lambda: read("bureau.json").get("masquees") is False, 3))
 time.sleep(1)
+
+
+def pixel(x9, y9):
+    return ImageGrab.grab().getpixel((x9, y9))
+
+
+clear = pixel(700, 200)
+fake = os.path.join(out, "faux")
+os.makedirs(fake)
+code = os.path.join(fake, "bureau.py")
+with open(code, "w", encoding="utf-8") as f9:
+    f9.write("""import ctypes, ctypes.wintypes as t
+u, g = ctypes.windll.user32, ctypes.windll.gdi32
+u.DefWindowProcW.argtypes = [t.HWND, t.UINT, t.WPARAM, t.LPARAM]
+P = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, t.HWND, t.UINT, t.WPARAM, t.LPARAM)
+proc = P(lambda h, m, w, l: u.DefWindowProcW(h, m, w, l))
+class C(ctypes.Structure):
+    _fields_ = [("style", t.UINT), ("proc", P), ("a", ctypes.c_int), ("b", ctypes.c_int), ("inst", t.HINSTANCE), ("icon", t.HANDLE), ("cur", t.HANDLE), ("bg", t.HANDLE), ("menu", t.LPCWSTR), ("name", t.LPCWSTR)]
+g.GetStockObject.restype = t.HANDLE
+u.RegisterClassW(ctypes.byref(C(0, proc, 0, 0, None, None, None, g.GetStockObject(4), None, "Progman")))
+u.CreateWindowExW.restype = t.HWND
+h = u.CreateWindowExW(0x80, "Progman", "Program Manager", 0x80000000, 0, 0, 4000, 3000, None, None, None, None)
+u.SetWindowPos(t.HWND(h), t.HWND(0), 0, 0, 0, 0, 0x53)
+m = t.MSG()
+while u.GetMessageW(ctypes.byref(m), None, 0, 0) > 0:
+    u.DispatchMessageW(ctypes.byref(m))
+""")
+base9 = sys.base_prefix
+shutil.copy(os.path.join(base9, "python.exe"), os.path.join(fake, "explorer.exe"))
+for n9 in os.listdir(base9):
+    if n9.lower().endswith(".dll"):
+        shutil.copy(os.path.join(base9, n9), fake)
+intrus = subprocess.Popen([os.path.join(fake, "explorer.exe"), code], env={**os.environ, "PYTHONHOME": base9})
+seen9 = until(lambda: pixel(700, 200) == (0, 0, 0), 8)
+shot("10c-intrus")
+check("session : un autre bureau passe devant", seen9)
+check("session : l’Explorateur revenu est écarté", until(lambda: pixel(700, 200) == clear, 6), pixel(700, 200))
+intrus.kill()
+
+plain = Image.new("RGB", (800, 600), (20, 160, 90))
+folder9 = os.path.join(out, "fonds")
+os.makedirs(folder9)
+plain.save(os.path.join(folder9, "vert.png"))
+Image.new("RGB", (800, 600), (200, 60, 160)).save(os.path.join(folder9, "rose.png"))
+w9 = read("fonds.json")
+check("session : fonds retenus", bool(w9["ecrans"]), w9)
+subprocess.run([exe, os.path.join(folder9, "vert.png")], env=env, check=True)
+until(lambda: find("ShadeImages"), 4)
+time.sleep(1)
+press(0x5D)
+time.sleep(0.4)
+press(ord("D"))
+press(ord("D"))
+press(0x0D)
+time.sleep(1)
+press(0x1B)
+check("session : fond d’écran changé", until(lambda: like(pixel(700, 200), (20, 160, 90)), 5), pixel(700, 200))
+shot("10d-fond")
 test = os.path.join(out, "session")
 os.makedirs(os.path.join(test, "Cible"), exist_ok=True)
 with open(os.path.join(test, "note.txt"), "w") as f:

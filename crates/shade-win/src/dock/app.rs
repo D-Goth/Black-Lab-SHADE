@@ -1611,6 +1611,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             perform(*unsafe { Box::from_raw(l.0 as *mut Act) });
             bus::tell(bus::PREFS);
         }
+        bus::WALL => {
+            with(Dock::place);
+        }
         bus::LOOK => {
             with(|d| {
                 d.stamp = None;

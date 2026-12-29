@@ -3,11 +3,10 @@ use std::path::{Path, PathBuf};
 use shade_core::files::extension;
 use shade_core::icons;
 use shade_win::menu::Row;
-use shade_win::{screen, sys};
+use shade_win::{fond, screen, sys};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{CLSCTX_ALL, CLSCTX_LOCAL_SERVER, CoCreateInstance, IPersistFile};
-use windows::Win32::UI::Shell::{DesktopWallpaper, FOLDERID_Desktop, IDesktopWallpaper, IShellLinkW, ShellLink};
-use windows::Win32::UI::WindowsAndMessaging::{SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW};
+use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, IPersistFile};
+use windows::Win32::UI::Shell::{FOLDERID_Desktop, IShellLinkW, ShellLink};
 use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
 
 use super::ops;
@@ -104,20 +103,8 @@ pub fn run(owner: HWND, v: &[PathBuf], t: Tool) {
 
 // [OUT-05]
 fn wall(p: &Path, on: Option<usize>) -> Result<()> {
-    let f = HSTRING::from(p.as_os_str());
-    let set = || unsafe {
-        let d: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_LOCAL_SERVER)?;
-        let Some(m) = on.and_then(|i| screen::monitors().into_iter().nth(i)) else { return d.SetWallpaper(PCWSTR::null(), &f) };
-        for i in 0..d.GetMonitorDevicePathCount()? {
-            let id = screen::take(d.GetMonitorDevicePathAt(i)?);
-            let h = HSTRING::from(&id);
-            if !id.is_empty() && d.GetMonitorRECT(&h).is_ok_and(|r| r == m.rect) {
-                return d.SetWallpaper(&h, &f);
-            }
-        }
-        d.SetWallpaper(PCWSTR::null(), &f)
-    };
-    set().or_else(|_| unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, Some(f.as_ptr() as *mut _), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) })
+    let all = screen::monitors();
+    fond::set(on.and_then(|i| all.get(i)), fond::Change { path: Some(p.to_string_lossy().into_owned()), ..Default::default() })
 }
 
 // [OUT-06]

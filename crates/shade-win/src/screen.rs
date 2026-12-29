@@ -10,14 +10,14 @@ use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPRGBA, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant,
     WICBitmapPaletteTypeCustom, WICDecodeMetadataCacheOnDemand,
 };
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, CoCreateInstance, CoTaskMemFree};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
-use windows::Win32::UI::Shell::{
-    DESKTOP_WALLPAPER_POSITION, DWPOS_CENTER, DWPOS_FILL, DWPOS_FIT, DWPOS_SPAN, DWPOS_STRETCH, DesktopWallpaper, IDesktopWallpaper,
-};
-use windows::Win32::UI::WindowsAndMessaging::{SPI_GETDESKWALLPAPER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
-use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, Result};
+use windows::Win32::UI::Shell::{DESKTOP_WALLPAPER_POSITION, DWPOS_CENTER, DWPOS_FIT, DWPOS_SPAN, DWPOS_STRETCH};
+use windows::core::{BOOL, HSTRING, Result};
 
+pub use shade_core::wall::Wallpaper;
+
+use crate::fond;
 use crate::sys::wide;
 
 // [SCR-01]
@@ -78,45 +78,9 @@ pub fn covers(m: &Monitor, r: &RECT, zoomed: bool) -> bool {
     full || zoomed && m.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2)
 }
 
-// [SCR-03]
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Wallpaper {
-    pub path: String,
-    pub position: i32,
-    pub color: u32,
-}
-
 // [SCR-04]
 pub fn wallpaper(m: &Monitor) -> Wallpaper {
-    from_desktop(m).unwrap_or_else(|_| {
-        let mut b = [0u16; 1024];
-        let _ = unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, b.len() as u32, Some(b.as_mut_ptr().cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
-        Wallpaper { path: wide(&b), position: DWPOS_FILL.0, color: 0 }
-    })
-}
-
-pub fn take(p: PWSTR) -> String {
-    let s = unsafe { p.to_string() }.unwrap_or_default();
-    unsafe { CoTaskMemFree(Some(p.0 as *const _)) };
-    s
-}
-
-fn from_desktop(m: &Monitor) -> Result<Wallpaper> {
-    unsafe {
-        let d: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_LOCAL_SERVER)?;
-        let mut path = String::new();
-        for i in 0..d.GetMonitorDevicePathCount()? {
-            let id = take(d.GetMonitorDevicePathAt(i)?);
-            let h = HSTRING::from(&id);
-            if !id.is_empty() && d.GetMonitorRECT(&h).is_ok_and(|r| r == m.rect) {
-                path = take(d.GetWallpaper(&h)?);
-            }
-        }
-        if path.is_empty() {
-            path = take(d.GetWallpaper(PCWSTR::null())?);
-        }
-        Ok(Wallpaper { path, position: d.GetPosition()?.0, color: d.GetBackgroundColor()?.0 })
-    }
+    fond::of(m)
 }
 
 // [SCR-05]
@@ -127,7 +91,7 @@ pub fn backdrop(m: &Monitor, all: &[Monitor], wp: &Wallpaper, blur: f32) -> Opti
     let c = wp.color.to_le_bytes();
     pix.fill(Color::from_rgba8(c[0], c[1], c[2], 255));
     if !wp.path.is_empty() {
-        let _ = paint(&mut pix, m, all, wp, k as f32);
+        draw(&mut pix, m, all, wp, k as f32);
     }
     Some(Backdrop::new(pix, k, blur))
 }
@@ -149,16 +113,27 @@ pub fn shared(m: &Monitor, all: &[Monitor], blur: f32) -> Option<(Arc<Backdrop>,
 }
 
 // [SCR-09]
-pub fn picture_of(m: &Monitor, all: &[Monitor]) -> Vec<u32> {
+pub fn picture_of(m: &Monitor, all: &[Monitor]) -> (Vec<u32>, bool) {
     let wp = wallpaper(m);
     let (w, h) = m.size();
-    let Some(mut pix) = Pixmap::new(w.max(1) as u32, h.max(1) as u32) else { return Vec::new() };
+    let Some(mut pix) = Pixmap::new(w.max(1) as u32, h.max(1) as u32) else { return (Vec::new(), false) };
     let c = wp.color.to_le_bytes();
     pix.fill(Color::from_rgba8(c[0], c[1], c[2], 255));
-    if !wp.path.is_empty() {
-        let _ = paint(&mut pix, m, all, &wp, 1.0);
+    let ok = wp.path.is_empty() || draw(&mut pix, m, all, &wp, 1.0);
+    let v = pix.data().as_chunks::<4>().0.iter().map(|p| 0xFF00_0000 | (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32).collect();
+    (v, ok)
+}
+
+// [SCR-12]
+fn draw(pix: &mut Pixmap, m: &Monitor, all: &[Monitor], wp: &Wallpaper, k: f32) -> bool {
+    if paint(pix, m, all, wp, k).is_ok() {
+        return true;
     }
-    pix.data().as_chunks::<4>().0.iter().map(|p| 0xFF00_0000 | (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32).collect()
+    if let Some(d) = std::env::var_os("APPDATA") {
+        let copy = std::path::Path::new(&d).join("Microsoft\\Windows\\Themes\\TranscodedWallpaper");
+        return paint(pix, m, all, &Wallpaper { path: copy.to_string_lossy().into_owned(), ..wp.clone() }, k).is_ok();
+    }
+    false
 }
 
 // [SCR-06]

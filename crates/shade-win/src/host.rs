@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use shade_core::config::Config;
 use shade_core::icons;
 use shade_win::menu::{self, Place, Row};
-use shade_win::{assist, bus, look, sys, tempo};
+use shade_win::{assist, bus, fond, look, sys, tempo};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -180,6 +180,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     }
     adopt();
     maj::watch();
+    fond::watch();
     if desk {
         std::thread::spawn(|| {
             let real = |p: Part| ROOTS[p as usize].load(Ordering::Relaxed) > 0;

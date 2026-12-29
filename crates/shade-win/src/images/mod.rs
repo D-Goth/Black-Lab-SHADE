@@ -353,6 +353,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             None
         }
+        bus::WALL => {
+            with(App::reglass);
+            None
+        }
         bus::LOOK => {
             with(|a| {
                 police::refresh(&mut a.brush);

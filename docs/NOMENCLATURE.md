@@ -4581,7 +4581,7 @@ Copie sous Windows et sa fenêtre
 
 Copie, déplacement et attributs par les fonctions de Windows.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 40
+`crates/shade-win/src/fichiers/copie.rs` ligne 41
 
 ```rust
 pub struct System;
@@ -4591,7 +4591,7 @@ pub struct System;
 
 Compte les octets, attend pendant la pause, annule à l’arrêt.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 57
+`crates/shade-win/src/fichiers/copie.rs` ligne 58
 
 ```rust
 unsafe extern "system" fn step(
@@ -4613,7 +4613,7 @@ unsafe extern "system" fn step(
 
 Demande au disque s’il a des plateaux, pour ne lire qu’un fichier à la fois.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 94
+`crates/shade-win/src/fichiers/copie.rs` ligne 95
 
 ```rust
 fn spins(p: &Path) -> bool {
@@ -4635,7 +4635,7 @@ fn spins(p: &Path) -> bool {
 
 Copie du noyau de Windows : dates, attributs et flux gardés, copie faite par le NAS lui-même quand il le peut.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 119
+`crates/shade-win/src/fichiers/copie.rs` ligne 120
 
 ```rust
 fn copy(&self, from: &Path, to: &Path, g: &Gauge) -> io::Result<()> {
@@ -4654,7 +4654,7 @@ fn copy(&self, from: &Path, to: &Path, g: &Gauge) -> io::Result<()> {
 
 Arrête les transferts et attend leur fin avant de quitter.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 198
+`crates/shade-win/src/fichiers/copie.rs` ligne 199
 
 ```rust
 pub fn halt() {
@@ -4670,12 +4670,16 @@ pub fn halt() {
 
 ### [CPI-06] Droits manquants
 
-Essaie d’écrire dans le dossier. Sinon Windows prend le relais et demande les droits.
+Essaie d’écrire dans un dossier de ce PC. Sinon Windows prend le relais et demande les droits. Jamais sur le réseau.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 246
+`crates/shade-win/src/fichiers/copie.rs` ligne 247
 
 ```rust
 fn denied(to: &Path) -> bool {
+    let far = root(to).is_none_or(|r| r.contains("unc\\") || unsafe { GetDriveTypeW(&HSTRING::from(r.trim_start_matches("\\\\?\\"))) } == DRIVE_REMOTE);
+    if far {
+        return false;
+    }
     static N: AtomicUsize = AtomicUsize::new(0);
     let p = to.join(format!(".shade-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
     let r = fs::OpenOptions::new().write(true).create_new(true).custom_flags(FILE_FLAG_DELETE_ON_CLOSE.0).open(&p);
@@ -4687,7 +4691,7 @@ fn denied(to: &Path) -> bool {
 
 Prépare, pose les questions, transfère, puis propose de réessayer.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 254
+`crates/shade-win/src/fichiers/copie.rs` ligne 259
 
 ```rust
 fn labour(items: &[PathBuf], to: &Path, moving: bool, owner: isize, g: &Gauge, out: &Line, back: &Receiver<Reply>) {
@@ -4709,7 +4713,7 @@ fn labour(items: &[PathBuf], to: &Path, moving: bool, owner: isize, g: &Gauge, o
 
 Chaque transfert a son fil et sa fenêtre, montrée après 0,4 seconde.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 340
+`crates/shade-win/src/fichiers/copie.rs` ligne 345
 
 ```rust
 pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
@@ -4727,7 +4731,7 @@ pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
 
 Travail, question, refus ou bilan.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 507
+`crates/shade-win/src/fichiers/copie.rs` ligne 512
 
 ```rust
 fn hear(&mut self, s: Say) {
@@ -4748,7 +4752,7 @@ fn hear(&mut self, s: Say) {
 
 Avancement, débit, temps restant et boutons.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 562
+`crates/shade-win/src/fichiers/copie.rs` ligne 567
 
 ```rust
 fn draw(&mut self) {
@@ -5480,12 +5484,12 @@ pub fn shell_menu(owner: HWND, v: &[PathBuf]) -> Result<()> {
         let h = CreatePopupMenu()?;
         m.QueryContextMenu(h, 0, 1, 0x7FFF, CMF_NORMAL | CMF_EXPLORE).ok()?;
         let id = menu::show(rows_of(h, m.cast::<IContextMenu2>().ok().as_ref(), 0), Place::Cursor);
+        let verb = id.map(|id| {
+            let mut b = [0u16; 64];
+            let _ = m.GetCommandString(id as usize - 1, GCS_VERBW, None, PSTR(b.as_mut_ptr().cast()), b.len() as u32);
+            sys::wide(&b).to_lowercase()
+        });
         let r = match id {
-            Some(id) => m.InvokeCommand(&CMINVOKECOMMANDINFO {
-                cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
-                hwnd: owner,
-                lpVerb: PCSTR((id as usize - 1) as *const u8),
-                nShow: SW_SHOWNORMAL.0,
 …
 ```
 
@@ -5534,7 +5538,7 @@ pub fn target(lnk: &Path) -> Option<PathBuf> {
 
 Bureau, Documents, etc.
 
-`crates/shade-win/src/fichiers/ops.rs` ligne 304
+`crates/shade-win/src/fichiers/ops.rs` ligne 313
 
 ```rust
 pub fn known(id: &windows::core::GUID) -> Option<PathBuf> {
@@ -5551,7 +5555,7 @@ pub fn known(id: &windows::core::GUID) -> Option<PathBuf> {
 
 Indique si SHADE ouvre les dossiers.
 
-`crates/shade-win/src/fichiers/ops.rs` ligne 317
+`crates/shade-win/src/fichiers/ops.rs` ligne 326
 
 ```rust
 pub fn is_default() -> bool {
@@ -5563,7 +5567,7 @@ pub fn is_default() -> bool {
 
 Associe les dossiers, les disques et Win+E à SHADE, pour l’utilisateur seulement. Le réglage précédent est gardé et rendu.
 
-`crates/shade-win/src/fichiers/ops.rs` ligne 329
+`crates/shade-win/src/fichiers/ops.rs` ligne 338
 
 ```rust
 pub fn set_default(on: bool) -> Result<()> {
@@ -5604,7 +5608,7 @@ pub fn fallback(c: char) -> Option<Vec<u8>> {
 
 Reconnaît une association qui vise un ancien exécutable.
 
-`crates/shade-win/src/fichiers/ops.rs` ligne 322
+`crates/shade-win/src/fichiers/ops.rs` ligne 331
 
 ```rust
 pub fn is_stale() -> bool {
@@ -5618,7 +5622,7 @@ pub fn is_stale() -> bool {
 
 Lit le menu ajouté par les autres applications pour l’afficher en verre.
 
-`crates/shade-win/src/fichiers/ops.rs` ligne 265
+`crates/shade-win/src/fichiers/ops.rs` ligne 274
 
 ```rust
 fn rows_of(h: HMENU, m: Option<&IContextMenu2>, depth: u32) -> Vec<Row<u32>> {
@@ -6035,7 +6039,8 @@ Colonnes affichées selon la largeur.
 
 ```rust
 pub fn columns(&self, w: f32) -> [f32; 3] {
-    [if w > 420.0 { 146.0 } else { 0.0 }, if w > 640.0 { 150.0 } else { 0.0 }, if w > 300.0 { 92.0 } else { 0.0 }]
+    let k = (self.cfg.texte / 14.0).max(1.0);
+    [(420.0, 146.0), (640.0, 150.0), (300.0, 92.0)].map(|(room, c)| if w > room * k { c * k } else { 0.0 })
 }
 ```
 
@@ -6043,7 +6048,7 @@ pub fn columns(&self, w: f32) -> [f32; 3] {
 
 Ne dessine que les lignes visibles.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 430
+`crates/shade-win/src/fichiers/view.rs` ligne 431
 
 ```rust
 fn draw_list(&mut self, ink: &Ink, l: Box2) {
@@ -6065,7 +6070,7 @@ fn draw_list(&mut self, ink: &Ink, l: Box2) {
 
 Dossier vide, erreur ou recherche.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 776
+`crates/shade-win/src/fichiers/view.rs` ligne 777
 
 ```rust
 fn notice(&mut self, ink: &Ink, l: Box2, total: usize) {
@@ -6087,7 +6092,7 @@ fn notice(&mut self, ink: &Ink, l: Box2, total: usize) {
 
 Volet d’aperçu.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 806
+`crates/shade-win/src/fichiers/view.rs` ligne 807
 
 ```rust
 fn draw_panel(&mut self, ink: &Ink, r: Box2) {
@@ -6109,7 +6114,7 @@ fn draw_panel(&mut self, ink: &Ink, r: Box2) {
 
 Nombre, sélection et espace libre.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 870
+`crates/shade-win/src/fichiers/view.rs` ligne 871
 
 ```rust
 fn draw_foot(&mut self, ink: &Ink) {
@@ -6145,7 +6150,7 @@ pub fn plan(&self) -> Plan {
 
 Ligne de la vue Détails.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 496
+`crates/shade-win/src/fichiers/view.rs` ligne 497
 
 ```rust
 fn draw_row(&mut self, ink: &Ink, l: Box2, r: Box2, i: usize, e: &Entry, hot: bool, first: f32, cols: [f32; 3]) {
@@ -6167,7 +6172,7 @@ fn draw_row(&mut self, ink: &Ink, l: Box2, r: Box2, i: usize, e: &Entry, hot: bo
 
 Vraie icône des programmes et des raccourcis.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 568
+`crates/shade-win/src/fichiers/view.rs` ligne 569
 
 ```rust
 fn own_icon(&mut self, e: &Entry, x: f32, y: f32, s: f32) -> bool {
@@ -6183,7 +6188,7 @@ fn own_icon(&mut self, e: &Entry, x: f32, y: f32, s: f32) -> bool {
 
 Case des vues Liste, Icônes, Tuiles et Galerie.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 577
+`crates/shade-win/src/fichiers/view.rs` ligne 578
 
 ```rust
 fn draw_cell(&mut self, ink: &Ink, l: Box2, r: Box2, i: usize, e: &Entry, hot: bool, v: View) {
@@ -6266,7 +6271,7 @@ fn draw_deeds(&mut self, ink: &Ink) {
 
 Disque qui correspond à une ligne de « Ce PC ».
 
-`crates/shade-win/src/fichiers/view.rs` ligne 671
+`crates/shade-win/src/fichiers/view.rs` ligne 672
 
 ```rust
 fn drive(&self, e: &Entry) -> Option<Volume> {
@@ -6279,7 +6284,7 @@ fn drive(&self, e: &Entry) -> Option<Volume> {
 
 Barre ou anneau de l’espace utilisé.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 677
+`crates/shade-win/src/fichiers/view.rs` ligne 678
 
 ```rust
 fn gauge(&mut self, ink: &Ink, r: Box2, used: f32) {
@@ -6292,7 +6297,7 @@ fn gauge(&mut self, ink: &Ink, r: Box2, used: f32) {
 
 Disque dans les vues Liste, Icônes, Tuiles et Galerie.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 692
+`crates/shade-win/src/fichiers/view.rs` ligne 693
 
 ```rust
 #[allow(clippy::too_many_arguments)]
@@ -6314,7 +6319,7 @@ fn draw_drive(&mut self, ink: &Ink, r: Box2, i: usize, e: &Entry, d: &Volume, ho
 
 Anneau, type, espace utilisé, libre et capacité.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 758
+`crates/shade-win/src/fichiers/view.rs` ligne 759
 
 ```rust
 fn drive_panel(&mut self, ink: &Ink, r: Box2, d: &Volume) {
@@ -6336,7 +6341,7 @@ fn drive_panel(&mut self, ink: &Ink, r: Box2, d: &Volume) {
 
 Machines et partages ont leur propre nom de type.
 
-`crates/shade-win/src/fichiers/view.rs` ligne 655
+`crates/shade-win/src/fichiers/view.rs` ligne 656
 
 ```rust
 fn face(&self, e: &Entry) -> (&'static str, Option<[u8; 3]>) {
@@ -6953,7 +6958,7 @@ fn dropped(&mut self, v: Vec<PathBuf>) {
 
 Affiche un menu.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1562
+`crates/shade-win/src/fichiers/win.rs` ligne 1570
 
 ```rust
 fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
@@ -6980,8 +6985,8 @@ enum Act {
     Copy,
     CopyPath,
     Paste,
+    PasteIn,
     Rename,
-    Trash,
 …
 ```
 
@@ -6989,7 +6994,7 @@ enum Act {
 
 Affichage, favoris, couleurs et remplacement de l’Explorateur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1846
+`crates/shade-win/src/fichiers/win.rs` ligne 1864
 
 ```rust
 fn settings(a: &App) -> Vec<Row<Act>> {
@@ -7011,7 +7016,7 @@ fn settings(a: &App) -> Vec<Row<Act>> {
 
 Glisser, menus et fermeture, hors de l’état.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1864
+`crates/shade-win/src/fichiers/win.rs` ligne 1882
 
 ```rust
 fn then(hwnd: HWND, t: Option<Then>) {
@@ -7033,7 +7038,7 @@ fn then(hwnd: HWND, t: Option<Then>) {
 
 Redimensionnement et déplacement sans barre de titre Windows.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1893
+`crates/shade-win/src/fichiers/win.rs` ligne 1911
 
 ```rust
 fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
@@ -7055,7 +7060,7 @@ fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1926
+`crates/shade-win/src/fichiers/win.rs` ligne 1944
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -7119,7 +7124,7 @@ pub fn set_view(&mut self, v: View) {
 
 Exécute l’action choisie.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1577
+`crates/shade-win/src/fichiers/win.rs` ligne 1585
 
 ```rust
 fn act(hwnd: HWND, x: Act) {
@@ -7236,7 +7241,7 @@ fn keep(&mut self, v: Vec<PathBuf>) {
 
 Même effet que le raccourci clavier correspondant.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1699
+`crates/shade-win/src/fichiers/win.rs` ligne 1712
 
 ```rust
 fn deed(hwnd: HWND, d: Deed) {
@@ -7258,12 +7263,13 @@ fn deed(hwnd: HWND, d: Deed) {
 
 Clic droit sur un favori, un dossier ou un lecteur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1753
+`crates/shade-win/src/fichiers/win.rs` ligne 1766
 
 ```rust
 #[derive(Clone, Copy)]
 enum Side {
     Forget,
+    Paste,
     Open,
     Tab,
     Window,
@@ -7272,7 +7278,6 @@ enum Side {
     Down,
     Drop,
     Unplug,
-    Properties,
 …
 ```
 
@@ -7280,7 +7285,7 @@ enum Side {
 
 Dossier de ce PC ou adresse réseau. La connexion d’un lecteur utilise la fenêtre de Windows.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1828
+`crates/shade-win/src/fichiers/win.rs` ligne 1846
 
 ```rust
 fn add(hwnd: HWND) {
@@ -11180,7 +11185,7 @@ fn open(h: HWND, v: Vec<Item>) {
 
 Menu d’une icône ou du bureau.
 
-`crates/shade-win/src/plan/mod.rs` ligne 401
+`crates/shade-win/src/plan/mod.rs` ligne 402
 
 ```rust
 fn context(h: HWND) {
@@ -11202,7 +11207,7 @@ fn context(h: HWND) {
 
 Exécute l’action choisie.
 
-`crates/shade-win/src/plan/mod.rs` ligne 460
+`crates/shade-win/src/plan/mod.rs` ligne 462
 
 ```rust
 fn act(h: HWND, a: Act) {
@@ -11215,8 +11220,8 @@ fn act(h: HWND, a: Act) {
             let _ = ops::copy(h, &v, matches!(a, Act::Cut));
         }
         Act::Paste => ops::paste(h, &folder()),
-        Act::Rename => {
-            if let Some(p) = first
+        Act::PasteIn => {
+            let to = first.filter(|p| v.len() == 1 && p.is_dir()).unwrap_or_else(folder);
 …
 ```
 
@@ -11224,7 +11229,7 @@ fn act(h: HWND, a: Act) {
 
 Souris, clavier, écrans et fichiers déposés.
 
-`crates/shade-win/src/plan/mod.rs` ligne 561
+`crates/shade-win/src/plan/mod.rs` ligne 567
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {

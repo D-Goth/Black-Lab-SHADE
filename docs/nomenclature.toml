@@ -2729,7 +2729,7 @@ definition = "Arrête les transferts et attend leur fin avant de quitter."
 
 [codes.CPI-06]
 titre = "Droits manquants"
-definition = "Essaie d’écrire dans le dossier. Sinon Windows prend le relais et demande les droits."
+definition = "Essaie d’écrire dans un dossier de ce PC. Sinon Windows prend le relais et demande les droits. Jamais sur le réseau."
 
 [codes.CPI-07]
 titre = "Travail"

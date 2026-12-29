@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use shade_core::files::{count, place_name, weight};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
+use shade_core::net;
 use shade_core::paint::{Align, Color, Font};
 use shade_core::transfer::{Clash, Disk, Gauge, Pace, Refusal, plan, run};
 use shade_core::ui::{Box2, Brush};
@@ -29,6 +30,7 @@ use windows::Win32::System::Ioctl::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::WindowsProgramming::DRIVE_REMOTE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, VK_ESCAPE};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
@@ -245,6 +247,10 @@ impl Line {
 
 // [CPI-06]
 fn denied(to: &Path) -> bool {
+    let far = root(to).is_none_or(|r| r.contains("unc\\") || unsafe { GetDriveTypeW(&HSTRING::from(r.trim_start_matches("\\\\?\\"))) } == DRIVE_REMOTE);
+    if far {
+        return false;
+    }
     static N: AtomicUsize = AtomicUsize::new(0);
     let p = to.join(format!(".shade-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
     let r = fs::OpenOptions::new().write(true).create_new(true).custom_flags(FILE_FLAG_DELETE_ON_CLOSE.0).open(&p);
@@ -289,7 +295,7 @@ fn labour(items: &[PathBuf], to: &Path, moving: bool, owner: isize, g: &Gauge, o
         if r.stopped || r.failed.is_empty() && links == 0 {
             return;
         }
-        let failed = r.failed.iter().map(|(s, e)| (place_name(&s.from.to_string_lossy()), e.clone())).collect();
+        let failed = r.failed.iter().map(|(s, e)| (net::last(&s.from.to_string_lossy()).to_string(), e.clone())).collect();
         out.say(Say::End { failed, links });
         if !matches!(back.recv(), Ok(Reply::Retry)) {
             return;
@@ -712,6 +718,34 @@ mod tests {
         assert_eq!(fs::read_to_string(d.join("b/été/sous/1.txt")).unwrap(), "un");
         assert_eq!(fs::read_to_string(d.join("b/note.txt:Zone.Identifier")).unwrap(), "zone");
         fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn copie_sur_place_dans_un_partage() {
+        let d = scene("partage");
+        let far = d.to_string_lossy().replacen("C:\\", "\\\\localhost\\C$\\", 1);
+        let far = long_dir(Path::new(&far)).join("a");
+        if !far.is_dir() {
+            return;
+        }
+        for base in [far.clone(), PathBuf::from(format!("{}\\", far.display()))] {
+            let g = Gauge::default();
+            let mut p = plan(&[far.join("note.txt")], &base, false, &System, &g).unwrap();
+            assert_eq!(p.clashes(), 0);
+            assert!(run(&mut p, Clash::Skip, &System, &g).failed.is_empty());
+        }
+        assert!(d.join("a\\note - Copie (2).txt").exists());
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn jamais_windows_sur_le_reseau() {
+        assert!(!denied(Path::new("\\\\?\\UNC\\localhost\\C$\\Windows")));
+        assert!(!denied(&long_dir(&std::env::temp_dir())));
+    }
+
+    fn long_dir(p: &Path) -> PathBuf {
+        PathBuf::from(long(p).to_os_string())
     }
 
     #[test]

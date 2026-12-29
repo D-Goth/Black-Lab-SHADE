@@ -424,7 +424,8 @@ impl App {
 
     // [VUE-10]
     pub fn columns(&self, w: f32) -> [f32; 3] {
-        [if w > 420.0 { 146.0 } else { 0.0 }, if w > 640.0 { 150.0 } else { 0.0 }, if w > 300.0 { 92.0 } else { 0.0 }]
+        let k = (self.cfg.texte / 14.0).max(1.0);
+        [(420.0, 146.0), (640.0, 150.0), (300.0, 92.0)].map(|(room, c)| if w > room * k { c * k } else { 0.0 })
     }
 
     // [VUE-11]

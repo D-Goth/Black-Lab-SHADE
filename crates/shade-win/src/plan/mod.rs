@@ -381,6 +381,7 @@ enum Act {
     Cut,
     Copy,
     Paste,
+    PasteIn,
     Rename,
     Trash,
     Here,
@@ -425,6 +426,7 @@ fn context(h: HWND) {
             Row::Line,
             Row::new("Couper\tCtrl+X", Act::Cut).icon(icons::CUT),
             Row::new("Copier\tCtrl+C", Act::Copy).icon(icons::COPY),
+            Row::new(if one && v[0].dir { "Coller dans ce dossier" } else { "Coller\tCtrl+V" }, Act::PasteIn).icon(icons::PASTE).when(ops::can_paste()),
             Row::Line,
             Row::new("Extraire ici", Act::Here).icon(icons::ARCHIVE).when(arch),
             Row::new("Extraire dans un dossier", Act::Unpack).icon(icons::FOLDER_NEW).when(arch),
@@ -468,6 +470,10 @@ fn act(h: HWND, a: Act) {
             let _ = ops::copy(h, &v, matches!(a, Act::Cut));
         }
         Act::Paste => ops::paste(h, &folder()),
+        Act::PasteIn => {
+            let to = first.filter(|p| v.len() == 1 && p.is_dir()).unwrap_or_else(folder);
+            ops::paste(h, &to);
+        }
         Act::Rename => {
             if let Some(p) = first
                 && let Some(old) = p.file_name().map(|n| n.to_string_lossy().into_owned())

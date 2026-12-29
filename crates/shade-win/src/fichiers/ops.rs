@@ -15,7 +15,7 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyVa
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, Interface, PCSTR, PWSTR, Result, w};
+use windows::core::{HSTRING, Interface, PCSTR, PSTR, PWSTR, Result, w};
 
 use super::copie;
 
@@ -247,7 +247,16 @@ pub fn shell_menu(owner: HWND, v: &[PathBuf]) -> Result<()> {
         let h = CreatePopupMenu()?;
         m.QueryContextMenu(h, 0, 1, 0x7FFF, CMF_NORMAL | CMF_EXPLORE).ok()?;
         let id = menu::show(rows_of(h, m.cast::<IContextMenu2>().ok().as_ref(), 0), Place::Cursor);
+        let verb = id.map(|id| {
+            let mut b = [0u16; 64];
+            let _ = m.GetCommandString(id as usize - 1, GCS_VERBW, None, PSTR(b.as_mut_ptr().cast()), b.len() as u32);
+            sys::wide(&b).to_lowercase()
+        });
         let r = match id {
+            Some(_) if verb.as_deref() == Some("paste") && v.len() == 1 => {
+                paste(owner, &v[0]);
+                Ok(())
+            }
             Some(id) => m.InvokeCommand(&CMINVOKECOMMANDINFO {
                 cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
                 hwnd: owner,

@@ -1433,6 +1433,7 @@ enum Act {
     Copy,
     CopyPath,
     Paste,
+    PasteIn,
     Rename,
     Trash,
     Here,
@@ -1500,6 +1501,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
         let t = &a.tabs[a.tab];
         let (n, dir) = (t.picked.len(), t.current().is_some_and(|e| e.dir));
         let (home, one, pc) = (t.flat(), n == 1, t.path.as_os_str().is_empty());
+        let spot = net::spot(&t.path.to_string_lossy());
         let v = if home || n > 200 { Vec::new() } else { t.chosen() };
         let arch = work::archives(&v);
         let chosen = v.clone();
@@ -1508,6 +1510,11 @@ fn context(hwnd: HWND, row: Option<usize>) {
             _ => "Extraire chacune dans son dossier".into(),
         };
         if row.is_some() && n > 0 {
+            let paste = match dir && one && spot != Spot::Net {
+                true => Row::new("Coller dans ce dossier", Act::PasteIn).when(ops::can_paste()),
+                false => Row::new("Coller\tCtrl+V", Act::Paste).when(!home && t.search.is_none() && ops::can_paste()),
+            };
+            let paste = paste.icon(icons::PASTE);
             let mut v = vec![Row::new("Ouvrir\tEntrée", Act::Open).icon(icons::EXTERNAL)];
             if dir {
                 v.push(Row::new("Ouvrir dans un nouvel onglet\tCtrl+Entrée", Act::Tab).icon(icons::PLUS));
@@ -1520,6 +1527,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
                 Row::Line,
                 Row::new("Couper\tCtrl+X", Act::Cut).icon(icons::CUT).when(!home),
                 Row::new("Copier\tCtrl+C", Act::Copy).icon(icons::COPY).when(!home),
+                paste,
                 Row::new("Copier le chemin", Act::CopyPath).icon(icons::LINK),
                 Row::Line,
                 Row::new("Extraire ici", Act::Here).icon(icons::ARCHIVE).when(arch && !home),
@@ -1612,6 +1620,11 @@ fn act(hwnd: HWND, x: Act) {
             let _ = ops::copy_text(hwnd, &t);
         }
         Act::Paste => a.paste(),
+        Act::PasteIn => {
+            if let Some(p) = a.tabs[a.tab].chosen().first() {
+                ops::paste(hwnd, p);
+            }
+        }
         Act::Rename => a.rename(),
         Act::Trash => a.remove(false),
         Act::Here => a.work(Task::Here(a.tabs[a.tab].chosen())),
@@ -1754,6 +1767,7 @@ fn more(a: &mut App) -> Vec<Row<Act>> {
 #[derive(Clone, Copy)]
 enum Side {
     Forget,
+    Paste,
     Open,
     Tab,
     Window,
@@ -1777,6 +1791,9 @@ fn side(hwnd: HWND, p: PathBuf) {
             Row::new("Ouvrir dans une nouvelle fenêtre", Side::Window).icon(icons::LOCAL),
             Row::Line,
         ];
+        if !scan::flat(&p) {
+            v.extend([Row::new("Coller dans ce dossier", Side::Paste).icon(icons::PASTE).when(ops::can_paste()), Row::Line]);
+        }
         match fav {
             Some(i) => v.extend([
                 Row::new("Monter", Side::Up).icon(icons::UP).when(i > 0),
@@ -1800,6 +1817,7 @@ fn side(hwnd: HWND, p: PathBuf) {
     let Some(x) = rows.and_then(|r| menu::show(r, Place::Cursor)) else { return };
     match x {
         Side::Window => open(p, true),
+        Side::Paste => ops::paste(hwnd, &p),
         Side::Properties => ops::launch(hwnd, &p, w!("properties"), None, None),
         Side::Unplug => {
             let _ = unsafe { WNetDisconnectDialog(Some(hwnd), RESOURCETYPE_DISK.0) };

@@ -12,6 +12,7 @@ use shade_core::config::{Config, Glass, Kind};
 use shade_core::dock::{self, App, Click, DockConfig, Item, Pin, WinTap};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
+use shade_core::net;
 use shade_core::paint::Font;
 use shade_core::tray::{Bubble, Icon, Touch};
 use shade_core::ui::{Box2, Brush, Edit};
@@ -49,6 +50,7 @@ const NEXT: u32 = WM_APP + 2;
 const OPEN: u32 = WM_APP + 3;
 const KEYS: [VIRTUAL_KEY; 12] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S, VK_A, VK_N];
 pub const HERE: &str = "shade:fichiers";
+const TRASH: &str = "shade:corbeille";
 const TICK: usize = 1;
 const OURS: usize = 0x5AADE;
 const CLASS: PCWSTR = w!("ShadeDock");
@@ -83,6 +85,8 @@ pub enum Then {
 pub enum Act {
     Show(isize),
     Launch(String),
+    Bin,
+    Empty,
     Close(Vec<isize>),
     Pin(usize),
     Unpin(usize),
@@ -734,6 +738,7 @@ impl Dock {
             Some(Spot::App(i)) => self.click(i, mid),
             Some(Spot::Ai) => Then::Menu(self.ai(), mid),
             Some(Spot::Drawer) => Then::Menu(self.drawer(), mid),
+            Some(Spot::Bin) => Then::Launch(TRASH.into()),
             Some(Spot::Tray) => {
                 self.rest_open = !self.rest_open;
                 self.tip.show(false);
@@ -795,6 +800,12 @@ impl Dock {
             return match s {
                 Some(Spot::Ai) => self.ai(),
                 Some(Spot::Drawer) => self.drawer(),
+                Some(Spot::Bin) => vec![
+                    Row::new("Ouvrir la corbeille", Act::Launch(TRASH.into())).icon(icons::EXTERNAL),
+                    Row::new("Vider la corbeille…", Act::Empty).icon(icons::TRASH),
+                    Row::Line,
+                    Row::new("Afficher dans la barre", Act::Bin).check(true),
+                ],
                 _ => self.settings(),
             };
         };
@@ -884,6 +895,17 @@ impl Dock {
             Row::Line,
             Row::new("Gestionnaire des tâches", Act::Launch("taskmgr.exe".into())).icon(icons::MONITOR),
             Row::new("Paramètres de Windows", Act::Launch("ms-settings:".into())).icon(icons::SETTINGS),
+            windows_tools(),
+            Row::sub(
+                "Corbeille",
+                vec![
+                    Row::new("Ouvrir", Act::Launch(TRASH.into())).icon(icons::EXTERNAL),
+                    Row::new("Vider…", Act::Empty).icon(icons::TRASH),
+                    Row::Line,
+                    Row::new("Afficher dans la barre", Act::Bin).check(self.cfg.corbeille),
+                ],
+            )
+            .icon(icons::TRASH),
             Row::Line,
             Row::new(host::quit_name(), Act::Quit).icon(icons::POWER),
         ]);
@@ -1013,6 +1035,9 @@ fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
 
 // [DAP-31]
 fn launch(t: &str) {
+    if t == TRASH {
+        return fichiers::win::open(PathBuf::from(net::BIN), true);
+    }
     if t == HERE {
         return fichiers::win::open(PathBuf::new(), true);
     }
@@ -1025,6 +1050,25 @@ fn launch(t: &str) {
     } else {
         sys::open(t);
     }
+}
+
+// [DAP-49]
+fn windows_tools() -> Row<Act> {
+    let v = [
+        ("Terminal", "cmd.exe"),
+        ("Applications installées", "ms-settings:appsfeatures"),
+        ("Capture d’écran", "ms-screenclip:"),
+        ("", ""),
+        ("Gestion des disques", "diskmgmt.msc"),
+        ("Gestionnaire de périphériques", "devmgmt.msc"),
+        ("Services", "services.msc"),
+        ("Observateur d’événements", "eventvwr.msc"),
+        ("Moniteur de ressources", "resmon.exe"),
+        ("Planificateur de tâches", "taskschd.msc"),
+        ("Éditeur du Registre", "regedit.exe"),
+        ("Informations système", "msinfo32.exe"),
+    ];
+    Row::sub("Outils de Windows", v.map(|(n, c)| if n.is_empty() { Row::Line } else { Row::new(n, Act::Launch(c.into())) }).into()).icon(icons::RUN)
 }
 
 // [DAP-32]
@@ -1103,6 +1147,14 @@ fn perform(a: Act) {
             std::thread::spawn(session::propose);
         }
         Act::Quit => host::quit(),
+        Act::Empty => fichiers::corbeille::empty(),
+        Act::Bin => {
+            with(|d| {
+                d.cfg.corbeille = !d.cfg.corbeille;
+                d.save();
+                d.refresh();
+            });
+        }
         Act::Pin(i) if i > usize::MAX / 2 => {
             with(|d| d.pin_found(usize::MAX - i));
         }

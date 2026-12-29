@@ -28,7 +28,7 @@ fn main() {
     }
     journal();
     if let Err(e) = host::run(args) {
-        shade_win::sys::alert(&format!("SHADE n’a pas pu démarrer.\n\n{e}"));
+        shade_win::sys::crisis(&format!("SHADE n’a pas pu démarrer.\n\n{e}"));
         std::process::exit(1);
     }
 }

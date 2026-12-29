@@ -23,7 +23,6 @@ use shade_win::{bus, prompt, sys};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::NetworkManagement::WNet::{RESOURCETYPE_DISK, WNetConnectionDialog, WNetDisconnectDialog};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -33,6 +32,7 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
+use super::corbeille;
 use super::ops::{self, Job};
 use super::outils::{self, Tool};
 use super::reseau;
@@ -117,6 +117,7 @@ pub struct App {
     pub side: f32,
     pub side_room: f32,
     pub places: Vec<(String, &'static str, PathBuf)>,
+    pub gone: Vec<corbeille::Item>,
     pub volumes: Vec<Volume>,
     pub cut_paths: HashSet<PathBuf>,
     pub preview: Preview,
@@ -275,6 +276,7 @@ fn places() -> Vec<(String, &'static str, PathBuf)> {
     ]
     .into_iter()
     .filter_map(|(n, d, id)| ops::known(&id).map(|p| (n.to_string(), d, p)))
+    .chain([("Corbeille".to_string(), icons::TRASH, PathBuf::from(net::BIN))])
     .collect()
 }
 
@@ -305,6 +307,7 @@ impl App {
             side: 0.0,
             side_room: 0.0,
             places: places(),
+            gone: Vec::new(),
             volumes: Vec::new(),
             cut_paths: HashSet::new(),
             preview: Preview::default(),
@@ -579,6 +582,11 @@ impl App {
                         }
                     }
                 }
+                News::Gone(id, v) => {
+                    if self.tabs[self.tab].id == id {
+                        self.gone = v;
+                    }
+                }
                 News::Done(id, r) => {
                     if let Some(t) = self.tabs.get_mut(self.tab).filter(|t| t.id == id) {
                         if let Some(f) = t.fresh.take() {
@@ -673,6 +681,9 @@ impl App {
 
     // [FEN-18]
     fn open(&mut self, new_tab: bool) {
+        if self.bin() {
+            return corbeille::restore(self.thrown(), true);
+        }
         let t = &self.tabs[self.tab];
         let v: Vec<(PathBuf, bool)> = t.view.iter().map(|i| &t.all[*i as usize]).filter(|e| t.picked.contains(&e.name)).map(|e| (t.full(e), e.dir)).collect();
         let many = v.len() > 1 || new_tab;
@@ -829,6 +840,9 @@ impl App {
     }
 
     fn remove(&mut self, forever: bool) {
+        if self.bin() {
+            return corbeille::erase(self.thrown());
+        }
         let v = self.tabs[self.tab].chosen();
         if !v.is_empty() && !self.tabs[self.tab].flat() {
             ops::run(self.hwnd, if forever { Job::Erase(v) } else { Job::Trash(v) });
@@ -964,7 +978,7 @@ impl App {
     }
 
     fn edit_path(&mut self) {
-        self.path_edit = Edit::new(&self.tabs[self.tab].path.display().to_string());
+        self.path_edit = Edit::new(&if self.bin() { "Corbeille".into() } else { self.tabs[self.tab].path.display().to_string() });
         self.path_edit.all();
         self.focus = Focus::Path;
         self.dirty();
@@ -1350,6 +1364,9 @@ impl App {
             _ if self.beside() => return self.keep(v),
             _ => {}
         }
+        if to.as_os_str() == net::BIN {
+            return ops::run(self.hwnd, Job::Trash(v));
+        }
         let v: Vec<PathBuf> = v.into_iter().filter(|p| p.parent() != Some(&to) && *p != to).collect();
         if v.is_empty() || scan::flat(&to) {
             return;
@@ -1375,6 +1392,16 @@ impl App {
                 }
             }
         });
+    }
+
+    // [FEN-54]
+    pub fn bin(&self) -> bool {
+        self.tabs[self.tab].path.as_os_str() == net::BIN
+    }
+
+    pub fn thrown(&self) -> Vec<corbeille::Item> {
+        let t = &self.tabs[self.tab];
+        self.gone.iter().filter(|i| self.bin() && t.picked.contains(i.name.as_str())).cloned().collect()
     }
 
     // [FEN-52]
@@ -1434,6 +1461,9 @@ enum Act {
     CopyPath,
     Paste,
     PasteIn,
+    Plug,
+    Restore,
+    Empty,
     Rename,
     Trash,
     Here,
@@ -1509,6 +1539,20 @@ fn context(hwnd: HWND, row: Option<usize>) {
             [p] => format!("Extraire dans « {} »", stem(&p.file_name().unwrap_or_default().to_string_lossy())),
             _ => "Extraire chacune dans son dossier".into(),
         };
+        if a.bin() {
+            let some = row.is_some() && n > 0;
+            return vec![
+                Row::new("Restaurer", Act::Restore).icon(icons::UNDO).when(some),
+                Row::new("Supprimer définitivement\tSuppr", Act::Trash).icon(icons::TRASH).when(some),
+                Row::Line,
+                Row::new("Tout sélectionner\tCtrl+A", Act::All).icon(icons::CHECK),
+                Row::sub("Affichage", views(a)).icon(icons::EYE),
+                sorts(a).icon(icons::ROWS),
+                Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
+                Row::Line,
+                Row::new("Vider la corbeille…", Act::Empty).icon(icons::TRASH).when(!a.gone.is_empty()),
+            ];
+        }
         if row.is_some() && n > 0 {
             let paste = match dir && one && spot != Spot::Net {
                 true => Row::new("Coller dans ce dossier", Act::PasteIn).when(ops::can_paste()),
@@ -1519,6 +1563,10 @@ fn context(hwnd: HWND, row: Option<usize>) {
             if dir {
                 v.push(Row::new("Ouvrir dans un nouvel onglet\tCtrl+Entrée", Act::Tab).icon(icons::PLUS));
                 v.push(Row::new("Ouvrir dans une nouvelle fenêtre", Act::Window).icon(icons::LOCAL).when(one));
+                let far = t.chosen().first().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                if one && net::spot(&far) == Spot::Folder && net::host(&far).is_some() {
+                    v.push(Row::new("Connecter comme lecteur réseau…", Act::Plug).icon(icons::SERVER));
+                }
             } else {
                 v.push(Row::new("Ouvrir avec…", Act::With).icon(icons::APP).when(one));
                 v.extend(outils::rows(&chosen, Act::Tool));
@@ -1586,7 +1634,8 @@ fn under(hwnd: HWND, h: Hit) -> Place {
 fn act(hwnd: HWND, x: Act) {
     match x {
         Act::Look(l) => return look::apply(l),
-        Act::Connect => return connect(hwnd),
+        Act::Connect => return connect(hwnd, None),
+        Act::Plug => return connect(hwnd, with(|a| a.tabs[a.tab].chosen().first().cloned()).flatten()),
         Act::AddFavourite => return add(hwnd),
         Act::Tool(t) => {
             if let Some(v) = with(|a| a.tabs[a.tab].chosen()) {
@@ -1696,7 +1745,9 @@ fn act(hwnd: HWND, x: Act) {
             a.clamp();
             a.after();
         }
-        Act::Connect | Act::AddFavourite | Act::Look(_) | Act::Tool(_) | Act::More | Act::Default => {}
+        Act::Restore => corbeille::restore(a.thrown(), false),
+        Act::Empty => corbeille::empty(),
+        Act::Connect | Act::Plug | Act::AddFavourite | Act::Look(_) | Act::Tool(_) | Act::More | Act::Default => {}
     });
 }
 
@@ -1718,6 +1769,8 @@ fn deed(hwnd: HWND, d: Deed) {
         Deed::Paste => act(hwnd, Act::Paste),
         Deed::Rename => act(hwnd, Act::Rename),
         Deed::Trash => act(hwnd, Act::Trash),
+        Deed::Restore => act(hwnd, Act::Restore),
+        Deed::Empty => act(hwnd, Act::Empty),
         Deed::New => {
             let ok = with(|a| !a.tabs[a.tab].flat() && a.tabs[a.tab].search.is_none()).unwrap_or(false);
             if ok {
@@ -1768,6 +1821,7 @@ fn more(a: &mut App) -> Vec<Row<Act>> {
 enum Side {
     Forget,
     Paste,
+    Empty,
     Open,
     Tab,
     Window,
@@ -1794,6 +1848,10 @@ fn side(hwnd: HWND, p: PathBuf) {
         if !scan::flat(&p) {
             v.extend([Row::new("Coller dans ce dossier", Side::Paste).icon(icons::PASTE).when(ops::can_paste()), Row::Line]);
         }
+        if net::spot(&s) == Spot::Bin {
+            v.push(Row::new("Vider la corbeille…", Side::Empty).icon(icons::TRASH));
+            return v;
+        }
         match fav {
             Some(i) => v.extend([
                 Row::new("Monter", Side::Up).icon(icons::UP).when(i > 0),
@@ -1819,9 +1877,8 @@ fn side(hwnd: HWND, p: PathBuf) {
         Side::Window => open(p, true),
         Side::Paste => ops::paste(hwnd, &p),
         Side::Properties => ops::launch(hwnd, &p, w!("properties"), None, None),
-        Side::Unplug => {
-            let _ = unsafe { WNetDisconnectDialog(Some(hwnd), RESOURCETYPE_DISK.0) };
-        }
+        Side::Unplug => reseau::unplug(&s),
+        Side::Empty => corbeille::empty(),
         _ => {
             with(|a| match x {
                 Side::Open => a.go(p, true),
@@ -1857,8 +1914,11 @@ fn add(hwnd: HWND) {
     let _ = unsafe { SetForegroundWindow(hwnd) };
 }
 
-fn connect(hwnd: HWND) {
-    let _ = unsafe { WNetConnectionDialog(hwnd, RESOURCETYPE_DISK.0) };
+// [FEN-53]
+fn connect(hwnd: HWND, from: Option<PathBuf>) {
+    let p = from.or_else(|| with(|a| a.tabs[a.tab].path.clone())).map(|p| p.display().to_string()).unwrap_or_default();
+    reseau::plug(hwnd, if net::spot(&p) == Spot::Folder && net::host(&p).is_some() { &p } else { "" });
+    let _ = unsafe { SetForegroundWindow(hwnd) };
 }
 
 // [FEN-33]
@@ -1894,7 +1954,7 @@ fn then(hwnd: HWND, t: Option<Then>) {
         Then::Deed(d) => deed(hwnd, d),
         Then::Side(p) => side(hwnd, p),
         Then::Keep => add(hwnd),
-        Then::Connect => connect(hwnd),
+        Then::Connect => connect(hwnd, None),
         Then::Shell(v) => shell(hwnd, &v),
         Then::Quit => {
             let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
@@ -2114,7 +2174,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         bus::FILES => {
             with(|a| {
-                if a.focus != Focus::Rename && !a.tabs[a.tab].flat() {
+                if a.focus != Focus::Rename && (a.bin() || !a.tabs[a.tab].flat()) {
                     a.reload();
                 }
             });

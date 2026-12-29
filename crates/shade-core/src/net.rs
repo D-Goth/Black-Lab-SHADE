@@ -3,11 +3,13 @@ use std::net::Ipv4Addr;
 use crate::files::fold;
 
 pub const ROOT: &str = "\\\\";
+pub const BIN: &str = "::{645FF040-5081-101B-9F08-00AA002F954E}";
 
 // [RES-01]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Spot {
     Pc,
+    Bin,
     Net,
     Host,
     Folder,
@@ -16,6 +18,7 @@ pub enum Spot {
 pub fn spot(p: &str) -> Spot {
     match (p, host(p)) {
         ("", _) => Spot::Pc,
+        (BIN, _) => Spot::Bin,
         (ROOT, _) => Spot::Net,
         (_, Some(h)) if p[2..].trim_end_matches('\\') == h => Spot::Host,
         _ => Spot::Folder,
@@ -31,7 +34,7 @@ pub fn host(p: &str) -> Option<&str> {
 pub fn parent(p: &str) -> Option<String> {
     match spot(p) {
         Spot::Pc => None,
-        Spot::Net => Some(String::new()),
+        Spot::Net | Spot::Bin => Some(String::new()),
         Spot::Host => Some(ROOT.into()),
         Spot::Folder => {
             let t = p.trim_end_matches('\\');
@@ -54,6 +57,7 @@ pub fn crumbs(p: &str) -> Vec<(String, String)> {
         let name = match s {
             Spot::Pc => "Ce PC",
             Spot::Net => "Réseau",
+            Spot::Bin => "Corbeille",
             _ => last(&p),
         };
         v.push((name.to_string(), p.clone()));
@@ -69,6 +73,9 @@ pub fn typed(t: &str) -> String {
     let low = t.to_ascii_lowercase();
     if matches!(fold(t).as_str(), "reseau" | "réseau") {
         return ROOT.into();
+    }
+    if matches!(fold(t).as_str(), "corbeille" | "shell:recyclebinfolder") {
+        return BIN.into();
     }
     let rest = ["smb://", "file://", "//", ROOT].iter().find(|s| low.starts_with(**s)).map(|s| &t[s.len()..]);
     if let Some(r) = rest {
@@ -134,6 +141,12 @@ mod tests {
         assert_eq!(names(r"\\nas\films\a"), ["Réseau", "nas", "films", "a"]);
         assert_eq!(names(r"C:\a"), ["Ce PC", "C:", "a"]);
         assert_eq!((names(""), names(r"\\")), (vec!["Ce PC".to_string()], vec!["Réseau".to_string()]));
+    }
+
+    #[test]
+    fn page_corbeille() {
+        assert_eq!((spot(BIN), parent(BIN).as_deref(), typed("Corbeille")), (Spot::Bin, Some(""), BIN.into()));
+        assert_eq!(crumbs(BIN).into_iter().map(|c| c.0).collect::<Vec<_>>(), ["Ce PC", "Corbeille"]);
     }
 
     #[test]

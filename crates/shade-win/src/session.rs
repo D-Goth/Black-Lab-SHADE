@@ -228,8 +228,8 @@ pub fn run() {
     let ok = back();
     match end {
         End::Left if ok => plain(),
-        End::Fell if ok => sys::alert("SHADE s’est arrêté plusieurs fois de suite. L’Explorateur de Windows a repris sa place."),
-        _ => sys::alert("L’Explorateur de Windows n’a pas redémarré. Appuyez sur Ctrl+Maj+Échap, puis lancez explorer.exe depuis le Gestionnaire des tâches."),
+        End::Fell if ok => sys::crisis("SHADE s’est arrêté plusieurs fois de suite. L’Explorateur de Windows a repris sa place."),
+        _ => sys::crisis("L’Explorateur de Windows n’a pas redémarré. Appuyez sur Ctrl+Maj+Échap, puis lancez explorer.exe depuis le Gestionnaire des tâches."),
     }
 }
 
@@ -304,9 +304,8 @@ pub fn propose() {
         Pour revenir :\n\
         •  menu de la barre, « Revenir à l’Explorateur de Windows » ;\n\
         •  en cas de blocage, Ctrl+Alt+Maj+E ;\n\
-        •  en dernier recours, redémarrer le PC.\n\nCommencer l’essai ?";
-    let r = unsafe { MessageBoxW(None, &HSTRING::from(t), w!("SHADE sans l’Explorateur"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST) };
-    if r == IDYES
+        •  en dernier recours, redémarrer le PC.";
+    if sys::confirm("SHADE sans l’Explorateur", t, "Commencer l’essai")
         && let Ok(e) = std::env::current_exe()
     {
         let _ = Command::new(e).arg(RUN).spawn();

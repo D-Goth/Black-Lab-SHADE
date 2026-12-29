@@ -112,6 +112,10 @@ fn unused(to: &Path, dir: bool, used: &HashSet<String>, label: impl Fn(usize) ->
     (1..).map(|i| base.join(format!("{stem}{}{dot}{e}", label(i)))).find(|p| there(p).is_none() && !used.contains(&key(p))).unwrap_or_else(|| to.into())
 }
 
+pub fn vacant(to: &Path, dir: bool) -> PathBuf {
+    if there(to).is_none() { to.into() } else { unused(to, dir, &HashSet::new(), numbered) }
+}
+
 fn numbered(i: usize) -> String {
     format!(" ({})", i + 1)
 }

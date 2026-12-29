@@ -3,14 +3,14 @@ use std::thread;
 
 use shade_win::menu::{self, Place, Row};
 pub use shade_win::shell::{fallback, launch, target};
-use shade_win::{image, sys};
+use shade_win::{bus, image, sys};
 use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, HGLOBAL, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IDataObject};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
-use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
-use windows::Win32::System::Ole::{CF_HDROP, CF_UNICODETEXT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
+use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::System::Ole::{CF_HDROP, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegSetKeyValueW};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
@@ -18,6 +18,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Interface, PCSTR, PSTR, PWSTR, Result, w};
 
 use super::copie;
+use shade_core::files::{count, place_name};
+use shade_win::clip::global;
+pub use shade_win::clip::{copy_text, read_text};
 
 // [OPE-01]
 pub enum Job {
@@ -40,11 +43,26 @@ pub fn run(owner: HWND, job: Job) {
         Job::Move(v, to) => copie::start(owner, v, to, true),
         job => {
             thread::spawn(move || {
+                if let Job::Erase(v) = &job
+                    && !sure(v)
+                {
+                    return;
+                }
                 let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
                 classic(HWND(h as *mut _), &job);
+                bus::tell(bus::FILES);
             });
         }
     }
+}
+
+// [OPE-20]
+fn sure(v: &[PathBuf]) -> bool {
+    let what = match v {
+        [p] => format!("« {} »", place_name(&p.to_string_lossy())),
+        v => count(v.len(), "élément", "éléments"),
+    };
+    sys::confirm("Supprimer définitivement", &format!("Supprimer {what} sans passer par la corbeille ?\n\nCette action ne peut pas être annulée."), "Supprimer")
 }
 
 // [OPE-19]
@@ -87,7 +105,7 @@ fn perform(owner: HWND, job: &Job) -> Result<()> {
                 }
             }
             Job::Erase(v) => {
-                op.SetOperationFlags(FOF_NOCONFIRMMKDIR)?;
+                op.SetOperationFlags(FOF_NOCONFIRMMKDIR | FOF_NOCONFIRMATION)?;
                 for p in v {
                     op.DeleteItem(&item(p)?, None)?;
                 }
@@ -98,19 +116,6 @@ fn perform(owner: HWND, job: &Job) -> Result<()> {
             }
         }
         op.PerformOperations()
-    }
-}
-
-// [OPE-03]
-fn global(bytes: &[u8]) -> Result<HGLOBAL> {
-    unsafe {
-        let g = GlobalAlloc(GMEM_MOVEABLE, bytes.len())?;
-        let p = GlobalLock(g).cast::<u8>();
-        if !p.is_null() {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
-            let _ = GlobalUnlock(g);
-        }
-        Ok(g)
     }
 }
 
@@ -136,33 +141,6 @@ pub fn copy(owner: HWND, v: &[PathBuf], cut: bool) -> Result<()> {
             .and_then(|_| SetClipboardData(effect_format(), Some(HANDLE(global(&e.to_le_bytes())?.0))));
         let _ = CloseClipboard();
         r.map(|_| ())
-    }
-}
-
-// [OPE-05]
-pub fn copy_text(owner: HWND, t: &str) -> Result<()> {
-    let b: Vec<u8> = t.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-    unsafe {
-        OpenClipboard(Some(owner))?;
-        let _ = EmptyClipboard();
-        let r = SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(global(&b)?.0)));
-        let _ = CloseClipboard();
-        r.map(|_| ())
-    }
-}
-
-pub fn read_text(owner: HWND) -> Option<String> {
-    unsafe {
-        OpenClipboard(Some(owner)).ok()?;
-        let t = GetClipboardData(CF_UNICODETEXT.0 as u32).ok().and_then(|h| {
-            let g = HGLOBAL(h.0);
-            let p = GlobalLock(g).cast::<u16>();
-            let s = (!p.is_null()).then(|| sys::wide(std::slice::from_raw_parts(p, GlobalSize(g) / 2)));
-            let _ = GlobalUnlock(g);
-            s
-        });
-        let _ = CloseClipboard();
-        t
     }
 }
 

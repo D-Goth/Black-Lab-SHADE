@@ -7,13 +7,18 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use shade_core::files::{Entry, fold};
+use shade_core::icons;
 use shade_core::net::{self, Spot};
-use shade_win::sys;
-use windows::Win32::Foundation::{ERROR_CANCELLED, ERROR_MORE_DATA, ERROR_SESSION_CREDENTIAL_CONFLICT, ERROR_SUCCESS, HWND, WIN32_ERROR};
+use shade_win::prompt::{self, Answer, Field, Form};
+use shade_win::{bus, sys};
+use windows::Win32::Foundation::{
+    ERROR_ALREADY_ASSIGNED, ERROR_CANCELLED, ERROR_DEVICE_ALREADY_REMEMBERED, ERROR_DEVICE_IN_USE, ERROR_MORE_DATA, ERROR_OPEN_FILES,
+    ERROR_SESSION_CREDENTIAL_CONFLICT, ERROR_SUCCESS, HWND, WIN32_ERROR,
+};
 use windows::Win32::NetworkManagement::Dns::*;
 use windows::Win32::NetworkManagement::NetManagement::NetApiBufferFree;
 use windows::Win32::NetworkManagement::WNet::*;
-use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1};
+use windows::Win32::Storage::FileSystem::{GetLogicalDrives, NetShareEnum, SHARE_INFO_1};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_NetworkFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHGetKnownFolderItem, SIGDN_DESKTOPABSOLUTEPARSING,
@@ -195,6 +200,91 @@ pub fn login(post: Post, hwnd: isize, dir: std::path::PathBuf) {
                 ));
             }
             e => sys::alert(&reason(&dir, e.0).unwrap_or_else(|| windows::core::Error::from(e.to_hresult()).message())),
+        }
+    });
+}
+
+// [PAR-09]
+fn letters() -> Vec<String> {
+    let used = unsafe { GetLogicalDrives() };
+    ('D'..='Z').rev().filter(|c| used & (1 << (*c as u32 - 'A' as u32)) == 0).map(|c| format!("{c}:")).collect()
+}
+
+// [PAR-10]
+pub fn plug(owner: HWND, from: &str) {
+    let list = letters();
+    if list.is_empty() {
+        return sys::alert("Toutes les lettres de lecteur sont déjà prises.");
+    }
+    let mut fields = vec![
+        Field::choice("Lecteur", list, 0),
+        Field::text("Dossier partagé", from, "\\\\serveur\\partage"),
+        Field::check("Se reconnecter à l’ouverture de session", true),
+        Field::check("Utiliser un autre identifiant", false),
+    ];
+    loop {
+        let help = "Le dossier partagé apparaîtra avec les lecteurs de ce PC. Si un identifiant est nécessaire, c’est Windows qui le demande et le garde.";
+        let f = Form { title: "Connecter un lecteur réseau", help, icon: icons::SERVER, fields, yes: "Connecter", no: Some("Annuler"), careful: false };
+        let Answer::Yes(v) = prompt::form(f) else { return };
+        let (letter, dir) = (v[0].value(), net::typed(&v[1].value()));
+        if net::host(&dir).is_none() || net::spot(&dir) != Spot::Folder {
+            sys::alert("Indiquez une machine et un partage, par exemple \\\\serveur\\partage.");
+            fields = v;
+            continue;
+        }
+        let mut flags = CONNECT_INTERACTIVE;
+        if v[2].on() {
+            flags |= CONNECT_UPDATE_PROFILE;
+        }
+        if v[3].on() {
+            flags |= CONNECT_PROMPT;
+        }
+        let h = owner.0 as isize;
+        thread::spawn(move || attach(h, &letter, &dir, flags));
+        return;
+    }
+}
+
+// [PAR-11]
+fn attach(owner: isize, letter: &str, dir: &str, flags: NET_CONNECT_FLAGS) {
+    let z = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (mut local, mut remote) = (z(letter), z(dir));
+    let n = NETRESOURCEW { dwType: RESOURCETYPE_DISK, lpLocalName: PWSTR(local.as_mut_ptr()), lpRemoteName: PWSTR(remote.as_mut_ptr()), ..Default::default() };
+    let e = unsafe { WNetAddConnection3W(Some(HWND(owner as *mut _)), &n, PCWSTR::null(), PCWSTR::null(), flags) };
+    match e {
+        ERROR_SUCCESS => bus::tell(bus::FILES),
+        ERROR_CANCELLED => {}
+        ERROR_ALREADY_ASSIGNED | ERROR_DEVICE_ALREADY_REMEMBERED => {
+            sys::alert(&format!("La lettre {letter} est déjà réservée à un autre lecteur réseau. Choisissez-en une autre."))
+        }
+        e => sys::alert(&reason(Path::new(dir), e.0).unwrap_or_else(|| windows::core::Error::from(e.to_hresult()).message())),
+    }
+}
+
+// [PAR-12]
+pub fn unplug(root: &str) {
+    let letter: String = root.chars().take(2).collect();
+    let name = HSTRING::from(letter.as_str());
+    if !sys::confirm(
+        "Déconnecter le lecteur réseau",
+        &format!("Le lecteur {letter} disparaîtra de ce PC. Les fichiers restent sur la machine distante."),
+        "Déconnecter",
+    ) {
+        return;
+    }
+    thread::spawn(move || {
+        let cut = |force| unsafe { WNetCancelConnection2W(&name, CONNECT_UPDATE_PROFILE, force) };
+        let mut e = cut(false);
+        if matches!(e, ERROR_OPEN_FILES | ERROR_DEVICE_IN_USE) {
+            let t = format!("Le lecteur {letter} est encore utilisé. Le travail non enregistré dans ses fichiers serait perdu.");
+            if !sys::confirm("Lecteur utilisé", &t, "Déconnecter quand même") {
+                return;
+            }
+            e = cut(true);
+        }
+        match e {
+            ERROR_SUCCESS => bus::tell(bus::FILES),
+            e => sys::alert(&windows::core::Error::from(e.to_hresult()).message()),
         }
     });
 }

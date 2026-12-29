@@ -22,6 +22,8 @@ pub enum Deed {
     Paste,
     Rename,
     Trash,
+    Restore,
+    Empty,
     Sort,
     View,
     More,
@@ -215,6 +217,7 @@ impl App {
                 match net::spot(&self.tabs[i].path.to_string_lossy()) {
                     Spot::Pc => icons::MONITOR,
                     Spot::Net => icons::NET,
+                    Spot::Bin => icons::TRASH,
                     Spot::Host => icons::SERVER,
                     Spot::Folder => icons::FOLDER,
                 }
@@ -382,7 +385,7 @@ impl App {
         let (home, pc) = (t.flat(), t.path.as_os_str().is_empty());
         let n = if home { 0 } else { t.picked.len() };
         let here = !home && t.search.is_none();
-        let list: [(Deed, &str, &'static str, bool); 9] = [
+        let mut list: Vec<(Deed, &str, &'static str, bool)> = vec![
             (Deed::New, "Nouveau", icons::PLUS, here),
             (Deed::Cut, "Couper", icons::CUT, n > 0),
             (Deed::Copy, "Copier", icons::COPY, n > 0),
@@ -393,12 +396,23 @@ impl App {
             (Deed::View, "Affichage", icons::EYE, t.search.is_none()),
             (Deed::More, "Plus", icons::MORE, true),
         ];
+        let mut lines = [1, 6];
+        if self.bin() {
+            let n = t.picked.len();
+            let own = [
+                (Deed::Restore, "Restaurer", icons::UNDO, n > 0),
+                (Deed::Trash, "Supprimer", icons::TRASH, n > 0),
+                (Deed::Empty, "Vider la corbeille", icons::CLOSE, !t.all.is_empty()),
+            ];
+            list.splice(..6, own);
+            lines = [2, 3];
+        }
         let size = 13.0;
         let wide: Vec<f32> = list.iter().map(|d| self.brush.width(d.1, size, false) + 41.0).collect();
         let full = wide.iter().sum::<f32>() + 60.0 < w;
         let mut x = 8.0;
         for (i, (deed, name, d, on)) in list.into_iter().enumerate() {
-            if matches!(i, 1 | 6) {
+            if lines.contains(&i) {
                 self.fill(Box2::new(x + 4.0, TABS + TOOLS + 10.0, 1.0, 18.0), ink.fg.alpha(0.14));
                 x += 9.0;
             }
@@ -443,7 +457,12 @@ impl App {
                 self.text(l.x + l.w - 24.0, l.y - 10.0, 13.0, "Libre", Align::Right, false, ink.soft);
             }
         } else {
-            let head = [("Nom", Sort::Nom, first), ("Modifié", Sort::Date, cols[0]), ("Type", Sort::Type, cols[1]), ("Taille", Sort::Taille, cols[2])];
+            let head = [
+                ("Nom", Sort::Nom, first),
+                (if self.bin() { "Supprimé le" } else { "Modifié" }, Sort::Date, cols[0]),
+                (if self.bin() { "Origine" } else { "Type" }, Sort::Type, cols[1]),
+                ("Taille", Sort::Taille, cols[2]),
+            ];
             for (n, s, w) in head.into_iter().filter(|c| c.2 > 0.0) {
                 let r = Box2::new(x, l.y - HEAD, w, HEAD);
                 let hot = self.zone(r, Hit::Column(s));
@@ -664,6 +683,7 @@ impl App {
     fn kind_label(&self, e: &Entry) -> String {
         match net::spot(&self.tabs[self.tab].path.to_string_lossy()) {
             Spot::Net => "Ordinateur".into(),
+            Spot::Bin => self.gone.iter().find(|i| *i.name == *e.name).and_then(|i| net::parent(&i.gone.from)).unwrap_or_default(),
             Spot::Host => "Dossier partagé".into(),
             _ => type_name(e),
         }
@@ -774,6 +794,27 @@ impl App {
         }
     }
 
+    // [VUE-27]
+    fn bin_panel(&mut self, ink: &Ink, r: Box2, e: &Entry) {
+        let (d, col) = face(e);
+        let c = col.map_or(if self.dark_text { ink.fg } else { ink.accent }, |c| Color { r: c[0], g: c[1], b: c[2], a: 1.0 });
+        self.icon(d, r.x + r.w / 2.0 - 36.0, r.y + 40.0, 72.0, c, true);
+        let (x, w) = (r.x + 18.0, r.w - 36.0);
+        self.cut(x, r.y + 150.0, 15.0, &e.name, w, true, ink.fg);
+        let mut y = r.y + 178.0;
+        for (a, b) in [("Type", type_name(e)), ("Supprimé", date(e.time)), ("Taille", weight(e.size))] {
+            self.text(x, y, 13.0, a, Align::Left, false, ink.faint);
+            self.cut(x + 78.0, y, 13.0, &b, w - 78.0, false, ink.soft);
+            y += 22.0;
+        }
+        self.text(x, y + 6.0, 13.0, "Emplacement d’origine", Align::Left, false, ink.faint);
+        let from = self.kind_label(e);
+        let lines = self.brush.flow(&from, 13.0, w);
+        for (i, l) in lines.iter().take(5).enumerate() {
+            self.text(x, y + 26.0 + i as f32 * 18.0, 13.0, l, Align::Left, false, ink.soft);
+        }
+    }
+
     // [VUE-12]
     fn notice(&mut self, ink: &Ink, l: Box2, total: usize) {
         let t = &self.tabs[self.tab];
@@ -788,6 +829,7 @@ impl App {
             State::Loading => return,
             State::Ready if t.search.is_some() => "Aucun résultat dans ce dossier et ses sous-dossiers.".into(),
             State::Ready if !t.filter.is_empty() => "Aucun élément ici. Entrée pour chercher dans les sous-dossiers.".into(),
+            State::Ready if spot == Spot::Bin => "La corbeille est vide.".into(),
             State::Ready if spot == Spot::Net => "Aucune machine trouvée. Tapez son adresse dans la barre : \\\\nom ou \\\\192.168.1.10".into(),
             State::Ready if spot == Spot::Host => "Aucun dossier partagé visible avec ce compte.".into(),
             State::Ready => "Ce dossier est vide.".into(),
@@ -822,6 +864,10 @@ impl App {
         let full = t.full(&e);
         if let Some(d) = self.drive(&e) {
             self.drive_panel(ink, r, &d);
+            return self.clip(None);
+        }
+        if self.bin() {
+            self.bin_panel(ink, r, &e);
             return self.clip(None);
         }
         let mut y = r.y + 14.0;

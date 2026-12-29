@@ -119,6 +119,39 @@ impl Brush {
     }
 }
 
+impl Brush {
+    // [UIX-22]
+    pub fn flow(&mut self, t: &str, size: f32, room: f32) -> Vec<String> {
+        let mut v = Vec::new();
+        for p in t.split('\n') {
+            let (mut line, mut used) = (String::new(), 0.0);
+            for word in p.split_inclusive(' ') {
+                let w = self.width(word.trim_end(), size, false);
+                if used + w > room && !line.is_empty() {
+                    v.push(line.trim_end().to_string());
+                    (line, used) = (String::new(), 0.0);
+                }
+                if w <= room {
+                    line += word;
+                    used += self.width(word, size, false);
+                    continue;
+                }
+                for c in word.chars() {
+                    let one = self.font.advance(c, false) * size;
+                    if used + one > room && !line.is_empty() {
+                        v.push(std::mem::take(&mut line));
+                        used = 0.0;
+                    }
+                    line.push(c);
+                    used += one;
+                }
+            }
+            v.push(line.trim_end().to_string());
+        }
+        v
+    }
+}
+
 fn stamp(p: &tiny_skia::Path, stroke: Option<f32>) -> Option<Stamp> {
     let b = p.bounds();
     let pad = stroke.unwrap_or(0.0) + 1.0;
@@ -351,12 +384,56 @@ pub struct Edit {
     text: Vec<char>,
     pub caret: usize,
     pub mark: usize,
+    many: bool,
 }
 
 impl Edit {
     pub fn new(t: &str) -> Self {
         let text: Vec<char> = t.chars().collect();
-        Self { caret: text.len(), mark: 0, text }
+        Self { caret: text.len(), mark: 0, text, many: false }
+    }
+
+    // [UIX-20]
+    pub fn lines(t: &str) -> Self {
+        let text: Vec<char> = t.chars().filter(|c| *c == '\n' || !c.is_control()).collect();
+        Self { caret: text.len(), mark: text.len(), text, many: true }
+    }
+
+    pub fn many(&self) -> bool {
+        self.many
+    }
+
+    // [UIX-21]
+    pub fn spot(&self, i: usize) -> (usize, usize) {
+        let head = &self.text[..i.min(self.text.len())];
+        let row = head.iter().filter(|c| **c == '\n').count();
+        (row, head.iter().rev().take_while(|c| **c != '\n').count())
+    }
+
+    pub fn index(&self, row: usize, col: usize) -> usize {
+        let mut at = 0;
+        for (i, l) in self.text.split(|c| *c == '\n').enumerate() {
+            if i == row {
+                return at + col.min(l.len());
+            }
+            at += l.len() + 1;
+        }
+        self.text.len()
+    }
+
+    pub fn vertical(&mut self, up: bool, keep: bool) {
+        let (row, col) = self.spot(self.caret);
+        let to = match up {
+            true if row == 0 => 0,
+            true => self.index(row - 1, col),
+            false => self.index(row + 1, col),
+        };
+        self.jump(to, keep);
+    }
+
+    pub fn edge(&mut self, start: bool, keep: bool) {
+        let (row, _) = self.spot(self.caret);
+        self.jump(self.index(row, if start { 0 } else { usize::MAX }), keep);
     }
 
     pub fn text(&self) -> String {
@@ -387,7 +464,7 @@ impl Edit {
     // [UIX-15]
     pub fn insert(&mut self, t: &str) {
         let (a, b) = self.span();
-        let new: Vec<char> = t.chars().filter(|c| !c.is_control()).collect();
+        let new: Vec<char> = t.chars().filter(|c| self.many && *c == '\n' || !c.is_control()).collect();
         self.caret = a + new.len();
         self.mark = self.caret;
         self.text.splice(a..b, new);
@@ -469,6 +546,34 @@ mod tests {
         e.erase(true, false);
         e.erase(false, true);
         assert_eq!(e.caret, 0);
+    }
+
+    #[test]
+    fn edition_sur_plusieurs_lignes() {
+        let mut e = Edit::lines("un\r\ndeux\n\nquatre");
+        assert_eq!((e.text().as_str(), e.spot(e.caret)), ("un\ndeux\n\nquatre", (3, 6)));
+        e.vertical(true, false);
+        assert_eq!(e.spot(e.caret), (2, 0));
+        e.vertical(true, false);
+        e.edge(false, false);
+        assert_eq!((e.spot(e.caret), e.index(1, 99), e.index(9, 0)), ((1, 4), 7, e.len()));
+        e.insert("\ntrois");
+        e.edge(true, true);
+        assert_eq!(e.selected(), "trois");
+        e.jump(0, false);
+        e.vertical(true, false);
+        assert_eq!(e.caret, 0);
+    }
+
+    #[test]
+    fn texte_coupe_en_lignes() {
+        let mut b = Brush::new(Font::sans().unwrap());
+        let v = b.flow("Une phrase assez longue pour tenir sur plusieurs lignes.\n\nFin", 14.0, 120.0);
+        assert!(v.len() > 4 && v.iter().all(|l| b.width(l, 14.0, false) <= 120.0));
+        assert_eq!((v[v.len() - 2].as_str(), v[v.len() - 1].as_str()), ("", "Fin"));
+        let long = b.flow(&"x".repeat(80), 14.0, 100.0);
+        assert_eq!(long.concat().len(), 80);
+        assert_eq!(b.flow("", 14.0, 5.0), [""]);
     }
 
     #[test]

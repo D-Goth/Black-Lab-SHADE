@@ -2,6 +2,7 @@
 
 pub mod archive;
 pub mod assist;
+pub mod bin;
 pub mod center;
 pub mod config;
 pub mod desk;

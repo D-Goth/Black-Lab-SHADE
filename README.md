@@ -47,7 +47,8 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 - Onglets, historique, chemin cliquable, favoris, disques avec leur occupation, volet d’aperçu.
 - « Ce PC » dans la vue de votre choix : détails, liste, icônes, tuiles ou galerie, avec l’espace libre de chaque disque.
 - Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
-- Copie, déplacement et corbeille confiés à Windows, avec sa fenêtre de progression et ses questions en cas de conflit.
+- **Corbeille** : voir, trier, restaurer à l’emplacement d’origine sans rien écraser, supprimer ou vider. Accès par l’explorateur, la barre et le bureau.
+- **Fenêtres en verre** partout où SHADE pose une question ou demande une saisie. Les identifiants réseau restent demandés par Windows.
 - Glisser-déposer et presse-papiers compatibles avec les autres applications.
 - **Barre d’actions** en haut des dossiers : nouveau, couper, copier, coller, renommer, supprimer, trier, affichage. Elle peut être masquée.
 - **Favoris et réseau** dans le volet de gauche : glissez un dossier, ou saisissez une adresse `\\serveur\partage`. Les lecteurs réseau ont leur propre rubrique.

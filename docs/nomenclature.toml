@@ -18,6 +18,8 @@ MNU = "Menu"
 UIX = "Interface des fenêtres (shade-core)"
 FIC = "Fichiers (shade-core)"
 RES = "Adresses réseau (shade-core)"
+JET = "Fiches de la corbeille (shade-core)"
+COR = "Corbeille de SHADE"
 TRF = "Transfert de fichiers (shade-core)"
 CPI = "Copie sous Windows et sa fenêtre"
 PAR = "Machines et partages du réseau"
@@ -517,7 +519,7 @@ definition = "Suit la souris même hors de la fenêtre pendant un déplacement."
 
 [codes.SYS-01]
 titre = "Alerte"
-definition = "Message d’erreur."
+definition = "Message en verre. En dernier recours, message de Windows."
 
 [codes.SYS-02]
 titre = "Ouverture"
@@ -692,12 +694,40 @@ titre = "Service adresse externe"
 definition = "ipify, désactivé par défaut."
 
 [codes.PRM-01]
-titre = "Fenêtre de saisie"
-definition = "Petite fenêtre de saisie, sur une ou plusieurs lignes."
+titre = "Champ"
+definition = "Texte, liste de choix ou case à cocher."
 
 [codes.PRM-02]
+titre = "Formulaire"
+definition = "Titre, aide, champs et boutons d’une fenêtre en verre."
+
+[codes.PRM-03]
+titre = "Saisie simple"
+definition = "Un seul champ, sur une ou plusieurs lignes, ou un secret masqué."
+
+[codes.PRM-04]
+titre = "Message et question"
+definition = "Dans une question risquée, le bouton choisi d’avance est « Annuler »."
+
+[codes.PRM-05]
+titre = "Ouverture"
+definition = "Affiche la fenêtre et attend la réponse."
+
+[codes.PRM-06]
 titre = "Messages de la saisie"
-definition = "Validation et annulation."
+definition = "Transmet clavier et souris, puis ouvre les menus hors de tout emprunt."
+
+[codes.PRM-07]
+titre = "Clavier"
+definition = "Tabulation, Entrée, Échap, sélection, presse-papiers et Ctrl+Z. Ctrl+Entrée valide un texte de plusieurs lignes."
+
+[codes.PRM-08]
+titre = "Souris"
+definition = "Place le curseur dans le texte et sélectionne en glissant."
+
+[codes.PRM-09]
+titre = "Dessin"
+definition = "Même verre, même accent et mêmes arrondis que les menus."
 
 [codes.MNU-01]
 titre = "Action"
@@ -2746,3 +2776,87 @@ definition = "Travail, question, refus ou bilan."
 [codes.CPI-10]
 titre = "Dessin"
 definition = "Avancement, débit, temps restant et boutons."
+
+[codes.UIX-20]
+titre = "Texte à plusieurs lignes"
+definition = "Champ qui garde les retours à la ligne."
+
+[codes.UIX-21]
+titre = "Ligne et colonne"
+definition = "Repère le curseur et le déplace d’une ligne à l’autre."
+
+[codes.UIX-22]
+titre = "Texte en paragraphe"
+definition = "Coupe un texte aux mots, sans limite de lignes."
+
+[codes.OPE-20]
+titre = "Suppression définitive"
+definition = "Question posée par SHADE avant d’effacer sans corbeille."
+
+[codes.PAR-09]
+titre = "Lettres libres"
+definition = "Lettres de lecteur disponibles, de Z à D."
+
+[codes.PAR-10]
+titre = "Connecter un lecteur"
+definition = "Fenêtre de choix de la lettre et du dossier partagé."
+
+[codes.PAR-11]
+titre = "Attacher"
+definition = "Windows connecte le lecteur et demande l’identifiant si besoin."
+
+[codes.PAR-12]
+titre = "Déconnecter un lecteur"
+definition = "Demande confirmation, une seconde fois si le lecteur est utilisé."
+
+[codes.FEN-53]
+titre = "Lecteur réseau"
+definition = "Reprend l’adresse du partage affiché ou choisi."
+
+[codes.JET-01]
+titre = "Élément jeté"
+definition = "Taille, date de suppression et emplacement d’origine."
+
+[codes.JET-02]
+titre = "Lire une fiche"
+definition = "Fichier « $I » de Windows, ancien et nouveau formats. Une fiche abîmée est ignorée."
+
+[codes.JET-03]
+titre = "Nom sans doublon"
+definition = "Deux éléments de même nom restent distincts dans la liste."
+
+[codes.COR-01]
+titre = "Élément"
+definition = "Fiche et données d’un élément jeté."
+
+[codes.COR-02]
+titre = "Utilisateur"
+definition = "Identifiant Windows qui désigne sa propre corbeille."
+
+[codes.COR-03]
+titre = "Contenu"
+definition = "Corbeilles de tous les disques, la plus récente suppression en premier."
+
+[codes.COR-04]
+titre = "Restaurer"
+definition = "Remet à l’emplacement d’origine, recrée le dossier si besoin et n’écrase jamais un fichier."
+
+[codes.COR-05]
+titre = "Supprimer"
+definition = "Efface les éléments choisis, après confirmation."
+
+[codes.COR-06]
+titre = "Vider"
+definition = "Confirmation avec le nombre et la taille, puis vidage par Windows."
+
+[codes.FEN-54]
+titre = "Corbeille affichée"
+definition = "Reconnaît la page et retrouve les éléments choisis."
+
+[codes.VUE-27]
+titre = "Aperçu d’un élément jeté"
+definition = "Type, date, taille et emplacement d’origine."
+
+[codes.DAP-49]
+titre = "Outils de Windows"
+definition = "Accès direct aux outils d’administration."

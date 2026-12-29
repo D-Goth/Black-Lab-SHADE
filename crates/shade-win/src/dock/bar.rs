@@ -29,6 +29,7 @@ pub enum Spot {
     App(usize),
     Ai,
     Drawer,
+    Bin,
     Tray,
     Notice(usize),
     Net,
@@ -105,6 +106,9 @@ impl Dock {
     // [DOC-04]
     fn tools(&self) -> Vec<(Spot, &'static str)> {
         let mut v = vec![(Spot::Ai, icons::SPARK), (Spot::Drawer, icons::BLOCKS)];
+        if self.cfg.corbeille {
+            v.push((Spot::Bin, icons::TRASH));
+        }
         if self.replacing() && self.notices(false).next().is_some() {
             v.push((Spot::Tray, icons::CARET));
         }
@@ -293,6 +297,7 @@ impl Dock {
                 if v.is_empty() { "Assistants IA".into() } else { v.join("  ·  ") }
             }
             Spot::Drawer => "Tiroir à modules".into(),
+            Spot::Bin => "Corbeille".into(),
             Spot::Tray => "Autres icônes".into(),
             Spot::Notice(i) => self.zone.get(i).map(|z| z.tip.clone()).filter(|t| !t.is_empty())?,
             Spot::Net => match self.status.net {

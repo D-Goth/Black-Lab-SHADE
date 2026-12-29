@@ -76,7 +76,7 @@ fn start(p: Part) {
                 dock::taskbar::give_back();
             }
             let n = ["La barre", "Les modules", "Le bureau"][p as usize];
-            sys::alert(&format!("SHADE : {n}, démarrage impossible.\n\n{e}"));
+            sys::crisis(&format!("SHADE : {n}, démarrage impossible.\n\n{e}"));
         }
         bus::post(HOST.load(Ordering::Relaxed), ENDED, 0, 0);
     });
@@ -98,7 +98,9 @@ pub fn enable(p: Part, on: bool) {
 pub fn quit() {
     if fichiers::copie::busy() {
         if !sys::confirm(
-            "Un transfert de fichiers est en cours.\n\nQuitter SHADE l’arrête : les fichiers déjà copiés restent, les autres gardent leur original. Quitter quand même ?",
+            "Un transfert est en cours",
+            "Quitter SHADE l’arrête : les fichiers déjà copiés restent, les autres gardent leur original. ",
+            "Quitter quand même",
         ) {
             return;
         }

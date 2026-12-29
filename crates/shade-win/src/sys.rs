@@ -7,16 +7,26 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCSTR, PCWSTR, w};
 
+use crate::prompt;
+
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 
 // [SYS-01]
 pub fn alert(text: &str) {
+    if !prompt::tell(text) {
+        crisis(text);
+    }
+}
+
+pub fn crisis(text: &str) {
     unsafe { MessageBoxW(None, &HSTRING::from(text), w!("SHADE"), MB_OK | MB_ICONERROR) };
 }
 
 // [SYS-09]
-pub fn confirm(text: &str) -> bool {
-    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("SHADE"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) == IDYES }
+pub fn confirm(title: &str, text: &str, yes: &str) -> bool {
+    prompt::confirm(title, text, yes).unwrap_or_else(|| unsafe {
+        MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) == IDYES
+    })
 }
 
 // [SYS-02]

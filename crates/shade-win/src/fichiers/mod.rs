@@ -1,4 +1,5 @@
 pub mod copie;
+pub mod corbeille;
 pub mod ops;
 pub mod outils;
 mod reseau;

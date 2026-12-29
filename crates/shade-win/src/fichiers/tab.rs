@@ -73,6 +73,7 @@ impl Tab {
         let p = self.path.to_string_lossy();
         match net::spot(&p) {
             Spot::Net => "Réseau".into(),
+            Spot::Bin => "Corbeille".into(),
             _ => self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| place_name(&p)),
         }
     }

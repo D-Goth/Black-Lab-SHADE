@@ -20,7 +20,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryPoint, FOLDERID_Desktop, FOLDERID_PublicDesktop, HDROP, SHEmptyRecycleBinW};
+use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryPoint, FOLDERID_Desktop, FOLDERID_PublicDesktop, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -34,7 +34,7 @@ pub const CLASS: PCWSTR = w!("ShadePlan");
 // [PLA-13]
 const SINK: u32 = WM_APP + 41;
 const PC: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
-const BIN: &str = "::{645FF040-5081-101B-9F08-00AA002F954E}";
+use shade_core::net::BIN;
 
 // [PLA-01]
 #[derive(Debug, Clone, PartialEq)]
@@ -354,7 +354,7 @@ fn open(h: HWND, v: Vec<Item>) {
         if p == PC {
             fichiers::win::open(PathBuf::new(), false);
         } else if p == BIN {
-            act(h, Act::Empty);
+            fichiers::win::open(PathBuf::from(BIN), false);
         } else if i.dir {
             fichiers::win::open(i.path.clone(), false);
         } else {
@@ -450,7 +450,7 @@ fn context(h: HWND) {
         let bin = v.iter().any(|i| i.path.to_string_lossy() == BIN);
         let mut r = vec![Row::new("Ouvrir", Act::Open).icon(icons::EXTERNAL)];
         if bin {
-            r = vec![Row::new("Vider la corbeille…", Act::Empty).icon(icons::TRASH)];
+            r = vec![Row::new("Ouvrir", Act::Open).icon(icons::EXTERNAL), Row::new("Vider la corbeille…", Act::Empty).icon(icons::TRASH)];
         }
         r
     };
@@ -506,7 +506,7 @@ fn act(h: HWND, a: Act) {
         }
         Act::Properties => first.iter().for_each(|p| shell::launch(h, p, w!("properties"), None, None)),
         Act::Empty => {
-            let _ = unsafe { SHEmptyRecycleBinW(Some(h), PCWSTR::null(), 0) };
+            fichiers::corbeille::empty();
         }
         Act::Reload => {
             with(|p| {

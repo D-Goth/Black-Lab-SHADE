@@ -22,6 +22,7 @@ use windows::Win32::System::WindowsProgramming::{DRIVE_CDROM, DRIVE_REMOTE, DRIV
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 use windows::core::{HSTRING, PWSTR, Result};
 
+use super::corbeille;
 use super::reseau;
 use super::thumbs::online_only;
 
@@ -73,6 +74,7 @@ pub struct Preview {
 // [EXP-03]
 pub enum News {
     Batch(u64, Vec<Entry>),
+    Gone(u64, Vec<corbeille::Item>),
     Done(u64, std::result::Result<(), (String, bool)>),
     Changed(PathBuf),
     Volumes(Vec<Volume>),
@@ -167,6 +169,14 @@ pub fn list(post: Post, id: u64, live: Arc<AtomicU64>, dir: PathBuf, known: Vec<
             live.load(Ordering::Relaxed) == id
         };
         let r = match (net::spot(&s), net::host(&s)) {
+            (Spot::Bin, _) => {
+                let v = corbeille::list();
+                v.iter().for_each(|i| {
+                    add(Entry::new(&i.name, i.gone.size, i.gone.time, i.dir, false, false));
+                });
+                post.send(News::Gone(id, v));
+                Ok(())
+            }
             (Spot::Net, _) => reseau::machines(&known, &mut add),
             (Spot::Host, Some(h)) => reseau::shares(h, &mut add),
             _ => each(&dir, &mut add),

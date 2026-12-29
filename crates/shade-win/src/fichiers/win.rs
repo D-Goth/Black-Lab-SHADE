@@ -15,6 +15,7 @@ use shade_core::icons;
 use shade_core::net::{self, Spot};
 use shade_core::paint::Color;
 use shade_core::ui::{Box2, Brush, Edit, Frame};
+use shade_core::viewer::viewable;
 use shade_core::views::{Step, View};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
@@ -38,10 +39,10 @@ use super::outils::{self, Tool};
 use super::reseau;
 use super::scan::{self, Ask, News, Post, Preview, Volume};
 use super::tab::{State, Tab};
-use super::thumbs::Thumbs;
+use super::thumbs::{self, Thumbs};
 use super::view::{Deed, Hit};
 use super::work::{self, Task};
-use crate::{host, session};
+use crate::{host, images, session};
 
 const CLASS: PCWSTR = w!("ShadeFichiers");
 
@@ -252,7 +253,7 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 // [FEN-43]
-fn clear(hwnd: HWND) {
+pub fn clear(hwnd: HWND) {
     unsafe {
         let (square, none) = (DWMWCP_DONOTROUND, DWMWA_COLOR_NONE);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const square).cast(), 4);
@@ -712,6 +713,12 @@ impl App {
         if session::alone() && work::archives(&[p.to_path_buf()]) {
             self.enter = true;
             self.work(Task::Folder(vec![p.to_path_buf()]));
+            return None;
+        }
+        if self.cfg.visionneuse && images::accepts(p) && !thumbs::online_only(p) {
+            let t = &self.tabs[self.tab];
+            let all = t.view.iter().map(|i| &t.all[*i as usize]).filter(|e| !e.dir && viewable(&e.name)).map(|e| t.full(e)).collect();
+            images::open(p.to_path_buf(), all);
             return None;
         }
         ops::launch(self.hwnd, p, PCWSTR::null(), None, None);

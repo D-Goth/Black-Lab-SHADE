@@ -281,6 +281,7 @@ pub fn shift(v: &mut [String], p: &str, up: bool) -> bool {
 pub struct FilesConfig {
     pub caches: bool,
     pub apercu: bool,
+    pub visionneuse: bool,
     pub actions: bool,
     pub hauteur_ligne: f32,
     pub texte: f32,
@@ -300,6 +301,7 @@ impl Default for FilesConfig {
         Self {
             caches: false,
             apercu: true,
+            visionneuse: true,
             actions: true,
             hauteur_ligne: 32.0,
             texte: 14.0,

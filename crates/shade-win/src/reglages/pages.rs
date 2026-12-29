@@ -6,7 +6,7 @@ use shade_core::views::View;
 use shade_win::{assist, look, police, sys};
 
 use crate::fichiers::ops;
-use crate::{host, session, trace};
+use crate::{host, maj, session, trace};
 
 pub const PAGES: [(&str, &str); 7] = [
     ("Apparence", icons::PALETTE),
@@ -33,6 +33,8 @@ pub enum Flag {
     Auto,
     Hidden,
     Preview,
+    Viewer,
+    Updates,
     Actions,
     Default,
 }
@@ -94,6 +96,8 @@ pub enum Go {
     Task,
     Windows,
     Page,
+    Search,
+    Restart,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -312,6 +316,7 @@ impl State {
                     line("Panneau d’aperçu", "", vec![switch(f.apercu, Flag::Preview)]),
                     line("Barre d’actions", "", vec![switch(f.actions, Flag::Actions)]),
                     line("Fichiers cachés", "", vec![switch(f.caches, Flag::Hidden)]),
+                    line("Ouvrir les images dans SHADE", "Double-clic ou Entrée dans un dossier.", vec![switch(f.visionneuse, Flag::Viewer)]),
                 ],
             },
             Section { title: "Windows", lines: vec![line("Ouvrir les dossiers et Win+E avec SHADE", "", vec![switch(self.default, Flag::Default)])] },
@@ -361,7 +366,16 @@ impl State {
         if trace::path().is_some_and(|p| p.is_file()) {
             tools.insert(0, line("Journal de l’essai sans l’Explorateur", "", vec![push("Ouvrir", Go::Journal)]));
         }
-        vec![Section { title: "Démarrage", lines: first }, Section { title: "Outils", lines: tools }]
+        let act = if matches!(maj::state(), maj::State::Ready(_)) { push("Relancer SHADE", Go::Restart) } else { push("Chercher maintenant", Go::Search) };
+        let fresh = vec![
+            line(
+                "Mises à jour automatiques",
+                "Cherchées chaque jour sur GitHub, installées si leur signature est valide.",
+                vec![switch(self.cfg.maj_auto, Flag::Updates)],
+            ),
+            line(concat!("Version ", env!("CARGO_PKG_VERSION")), &maj::phrase(), vec![act]),
+        ];
+        vec![Section { title: "Démarrage", lines: first }, Section { title: "Mises à jour", lines: fresh }, Section { title: "Outils", lines: tools }]
     }
 }
 

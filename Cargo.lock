@@ -331,6 +331,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "minisign-verify"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22f9645cb765ea72b8111f36c522475d2daa0d22c957a9826437e97534bc4e9e"
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -512,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "shade"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "embed-resource",
  "serde_json",
@@ -524,8 +530,9 @@ dependencies = [
 
 [[package]]
 name = "shade-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "minisign-verify",
  "quick-xml",
  "serde",
  "serde_json",

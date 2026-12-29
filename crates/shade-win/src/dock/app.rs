@@ -82,10 +82,13 @@ pub enum Then {
 
 #[derive(Debug, Clone)]
 pub enum Act {
+    Say(String, String),
     Center,
     Show(isize),
     Launch(String),
     Bin,
+    Fav(String, String),
+    FavMove(usize, bool),
     Empty,
     Close(Vec<isize>),
     Pin(usize),
@@ -1006,10 +1009,26 @@ impl Dock {
     }
 
     fn start_menu(&self, x: f32, y: f32) -> Option<Vec<Row<Act>>> {
-        let Some(launcher::Spot::App(i)) = self.launcher.hit(x, y) else { return None };
+        let hit = self.launcher.hit(x, y);
+        if let Some(launcher::Spot::Fav(i)) = hit {
+            let p = self.cfg.favoris.get(i)?;
+            return Some(vec![
+                Row::new("Ouvrir", Act::Launch(apps::path_of(&p.cible))).icon(icons::EXTERNAL),
+                Row::new("Retirer des favoris", Act::Fav(p.nom.clone(), p.cible.clone())).icon(icons::STAR),
+                Row::Line,
+                Row::new("Déplacer vers la gauche", Act::FavMove(i, false)).icon(icons::LEFT).when(i > 0),
+                Row::new("Déplacer vers la droite", Act::FavMove(i, true)).icon(icons::RIGHT).when(i + 1 < self.cfg.favoris.len()),
+            ]);
+        }
+        let Some(launcher::Spot::App(i)) = hit else { return None };
         let a = self.launcher.apps.get(*self.launcher.found.get(i)?)?;
         Some(vec![
             Row::new("Ouvrir", Act::Launch(apps::path_of(&a.id))).icon(icons::EXTERNAL),
+            Row::new(
+                if self.cfg.favoris.iter().any(|p| p.cible == a.id) { "Retirer des favoris" } else { "Ajouter aux favoris" },
+                Act::Fav(a.name.clone(), a.id.clone()),
+            )
+            .icon(icons::STAR),
             Row::new("Épingler à la barre", Act::Pin(usize::MAX - i)).icon(icons::PIN),
         ])
     }
@@ -1127,6 +1146,12 @@ fn perform(a: Act) {
             }
         }
         Act::Center => reglages::open(),
+        Act::Say(title, text) => {
+            with(|d| {
+                d.bubble = Some((Bubble { hwnd: 0, uid: 0, title, text }, Instant::now()));
+                d.paint_bubble();
+            });
+        }
         Act::Follow => assist::toggle(),
         Act::Journal => trace::path().iter().for_each(|p| sys::open(&p.display().to_string())),
         Act::Modules => host::enable(host::Part::Modules, !host::running(host::Part::Modules)),
@@ -1148,6 +1173,19 @@ fn perform(a: Act) {
         }
         Act::Quit => host::quit(),
         Act::Empty => fichiers::corbeille::empty(),
+        a @ (Act::Fav(..) | Act::FavMove(..)) => {
+            with(|d| {
+                match a {
+                    Act::Fav(n, id) => d.cfg.favourite(&n, &id),
+                    Act::FavMove(i, right) => d.cfg.shift(i, right),
+                    _ => {}
+                }
+                d.save();
+                if d.open {
+                    d.paint_launcher();
+                }
+            });
+        }
         Act::Bin => {
             with(|d| {
                 d.cfg.corbeille = !d.cfg.corbeille;
@@ -1266,8 +1304,8 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
             with(|d| {
                 let l = &mut d.launcher;
                 let step = (w.0 >> 16) as i16 as isize / 40;
-                l.top = l.top.saturating_add_signed(-step).min(l.found.len().saturating_sub(launcher::ROWS));
-                l.at = l.at.clamp(l.top, l.top + launcher::ROWS - 1).min(l.found.len().saturating_sub(1));
+                l.top = l.top.saturating_add_signed(-step).min(l.found.len().saturating_sub(l.rows));
+                l.at = l.at.clamp(l.top, l.top + l.rows - 1).min(l.found.len().saturating_sub(1));
                 d.paint_launcher();
             });
         }
@@ -1278,6 +1316,7 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
                     d.launcher.at = i;
                     d.launcher_open()
                 })),
+                Some(launcher::Spot::Fav(i)) => then(with(|d| d.favourite_open(i))),
                 Some(launcher::Spot::Run) => then(with(Dock::launcher_open)),
                 Some(launcher::Spot::Settings) => {
                     if let Some(a) = with(|d| d.settings()).and_then(|v| popup(v, None)) {

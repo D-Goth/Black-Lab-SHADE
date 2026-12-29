@@ -9,6 +9,10 @@ mod fichiers;
 #[cfg(windows)]
 mod host;
 #[cfg(windows)]
+mod images;
+#[cfg(windows)]
+mod maj;
+#[cfg(windows)]
 mod plan;
 #[cfg(windows)]
 mod reglages;
@@ -29,6 +33,12 @@ fn main() {
         _ => {}
     }
     journal();
+    let args = if args.first().is_some_and(|a| a == maj::AFTER) {
+        maj::wait(args.get(1).and_then(|p| p.parse().ok()));
+        Vec::new()
+    } else {
+        args
+    };
     if let Err(e) = host::run(args) {
         shade_win::sys::crisis(&format!("SHADE n’a pas pu démarrer.\n\n{e}"));
         std::process::exit(1);

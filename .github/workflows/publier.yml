@@ -1,0 +1,57 @@
+name: Publier
+
+on:
+  workflow_dispatch:
+    inputs:
+      publier:
+        description: "Créer la version publique (sinon : essai de signature seulement)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  construire:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace
+      - run: cargo build --release -p shade
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a-signer
+          path: target/release/shade.exe
+          if-no-files-found: error
+
+  signer:
+    needs: construire
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: a-signer
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+      - name: Signer
+        env:
+          CLE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PASSE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: bash scripts/signer.sh shade.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shade-signe
+          path: |
+            shade.exe
+            shade.exe.minisig
+      - name: Créer la version
+        if: inputs.publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          gh release create "v$V" shade.exe shade.exe.minisig --title "SHADE $V" --notes-file docs/VERSION.md --target "$GITHUB_SHA"

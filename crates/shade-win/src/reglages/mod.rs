@@ -25,7 +25,7 @@ use windows::core::{PCWSTR, w};
 use crate::bureau::forms;
 use crate::dock::app::Act;
 use crate::fichiers::ops;
-use crate::{dock, host, session, trace};
+use crate::{dock, host, maj, session, trace};
 use pages::{Cmd, Ctl, Flag, Go, Knob, List, PAGES, Section, State};
 
 const CLASS: PCWSTR = w!("ShadeReglages");
@@ -272,6 +272,13 @@ fn flip(f: Flag) {
         Flag::Bin => dock::app::send(Act::Bin),
         Flag::Auto => sys::set_autostart("SHADE", !sys::autostart("SHADE")),
         Flag::Hidden => prefs(|c| c.caches = !c.caches),
+        Flag::Viewer => prefs(|c| c.visionneuse = !c.visionneuse),
+        Flag::Updates => {
+            look::change(|c| c.maj_auto = !c.maj_auto);
+            if look::config().maj_auto {
+                maj::search();
+            }
+        }
         Flag::Preview => prefs(|c| c.apercu = !c.apercu),
         Flag::Actions => prefs(|c| c.actions = !c.actions),
         Flag::Default => {
@@ -356,6 +363,8 @@ fn go(g: Go) {
         Go::Disks => forms::disks(),
         Go::Ai => dock::app::send(Act::EditAi),
         Go::Reset => look::change(|c| c.modules.iter_mut().for_each(|p| p.position = None)),
+        Go::Search => maj::search(),
+        Go::Restart => maj::restart(),
         Go::Trial => session::propose(),
         Go::Journal => trace::path().iter().for_each(|p| sys::open(&p.display().to_string())),
         Go::Folder => {
@@ -528,7 +537,10 @@ impl Center {
         if let Some(h) = self.hold.take() {
             let _ = unsafe { ReleaseCapture() };
             match h {
-                Hold::Slide(..) => self.flush(),
+                Hold::Slide(k, b) => {
+                    self.slide(k, k.snap((p.0 - b.x) / b.w));
+                    self.flush();
+                }
                 Hold::Move(..) => self.settle(),
                 Hold::Bar(..) => {}
             }

@@ -10,6 +10,7 @@ use crate::config::{ConfigError, write_json};
 #[serde(default)]
 pub struct DeskConfig {
     pub places: BTreeMap<String, (u16, u16)>,
+    pub masquees: Option<bool>,
 }
 
 impl DeskConfig {

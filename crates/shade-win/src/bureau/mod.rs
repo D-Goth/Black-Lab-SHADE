@@ -2,7 +2,7 @@ pub mod app;
 pub mod forms;
 mod menu;
 pub mod sensors;
-mod services;
+pub mod services;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

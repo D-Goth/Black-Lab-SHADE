@@ -67,6 +67,10 @@ POL = "Polices de Windows"
 FRM = "Saisies des modules"
 CCO = "Centre de commande"
 CPG = "Compagnon (shade-core)"
+VIS = "Visionneuse d’images (shade-core)"
+VIF = "Visionneuse d’images"
+MAJ = "Mises à jour (shade-core)"
+MJW = "Mises à jour sous Windows"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -3113,3 +3117,171 @@ definition = "Dessine une image déjà à la bonne taille, sans la déformer."
 [codes.MOD-35]
 titre = "Compagnon"
 definition = "Place le compagnon dans la dalle ou le cercle."
+
+[codes.VIS-01]
+titre = "Image en mémoire"
+definition = "Points en couleurs prémultipliées, au format des fenêtres."
+
+[codes.VIS-02]
+titre = "Moitié"
+definition = "Image réduite de moitié, en moyennant quatre points."
+
+[codes.VIS-03]
+titre = "Image affichée"
+definition = "L’image et ses réductions successives, calculées au premier besoin."
+
+[codes.VIS-04]
+titre = "Rendu"
+definition = "Dessine la partie visible, tournée et à l’échelle, sur plusieurs fils si elle est grande. Points nets au-delà de 400 %."
+
+[codes.VIS-05]
+titre = "Lissage"
+definition = "Mélange les quatre points voisins."
+
+[codes.VIS-06]
+titre = "Vue"
+definition = "Zoom, déplacement et rotation dans la place disponible."
+
+[codes.VIS-07]
+titre = "Limites"
+definition = "Ajuste à la fenêtre si demandé, et garde l’image dans le cadre."
+
+[codes.VIS-08]
+titre = "Zoom sous la souris"
+definition = "Le point visé reste en place. La molette s’arrête à la taille ajustée et à 100 %."
+
+[codes.VIS-09]
+titre = "Formats"
+definition = "Extensions ouvertes par la visionneuse."
+
+[codes.VIF-01]
+titre = "Image lue"
+definition = "Une ou plusieurs vues avec leur durée, taille d’origine, et si la lecture est complète."
+
+[codes.VIF-02]
+titre = "Sens de la photo"
+definition = "Traduit l’orientation notée par l’appareil photo."
+
+[codes.VIF-03]
+titre = "Lecture"
+definition = "Lit une image avec les outils de Windows, d’abord à la taille de la fenêtre."
+
+[codes.VIF-04]
+titre = "GIF animé"
+definition = "Compose chaque vue en respectant les zones et les effacements."
+
+[codes.VIF-05]
+titre = "Ouverture"
+definition = "Une seule fenêtre, sur son propre fil. Une nouvelle image la réutilise."
+
+[codes.VIF-06]
+titre = "Images du dossier"
+definition = "Images voisines dans l’ordre naturel, quand l’explorateur n’a pas donné les siennes."
+
+[codes.VIF-07]
+titre = "Lecteur"
+definition = "Fil qui lit les images demandées."
+
+[codes.VIF-08]
+titre = "Fenêtre"
+definition = "Création sur l’écran de la souris et boucle des messages."
+
+[codes.VIF-09]
+titre = "Messages"
+definition = "Souris, clavier, écran et changements de réglages."
+
+[codes.VIF-10]
+titre = "Actions"
+definition = "Boutons et touches qui agissent sur la fenêtre ou le fichier."
+
+[codes.VIF-11]
+titre = "Plein écran"
+definition = "Couvre l’écran, puis rend sa place à la fenêtre."
+
+[codes.VIF-12]
+titre = "Menu"
+definition = "Copier, renommer, diaporama, fond d’écran, impression et propriétés."
+
+[codes.VIF-13]
+titre = "Place"
+definition = "Zone de l’image, sous la barre de titre."
+
+[codes.VIF-14]
+titre = "Liste"
+definition = "Prend l’ordre donné par l’explorateur, ou lit le dossier."
+
+[codes.VIF-15]
+titre = "Détail"
+definition = "Relit l’image en entier quand le zoom le demande."
+
+[codes.VIF-16]
+titre = "Fichier disparu"
+definition = "Passe à l’image suivante après une suppression."
+
+[codes.VIF-17]
+titre = "Clavier"
+definition = "Raccourcis de la visionneuse."
+
+[codes.VIF-18]
+titre = "Déplacement"
+definition = "Glisse l’image sous la souris."
+
+[codes.VIF-19]
+titre = "Dessin"
+definition = "Verre, image, titre et barre d’outils."
+
+[codes.MAJ-01]
+titre = "Version"
+definition = "Trois nombres comparables."
+
+[codes.MAJ-02]
+titre = "Refus"
+definition = "Raisons de refuser une mise à jour."
+
+[codes.MAJ-03]
+titre = "Version annoncée"
+definition = "Version écrite dans la signature."
+
+[codes.MAJ-04]
+titre = "Contrôle"
+definition = "Vérifie la signature, le fichier et que la version est plus récente. Un retour à une ancienne version est refusé."
+
+[codes.MJW-01]
+titre = "État"
+definition = "Recherche en cours, à jour, installée ou en échec."
+
+[codes.MJW-02]
+titre = "Remplacement"
+definition = "Met de côté le programme lancé, pose le nouveau, et remet l’ancien en cas d’échec."
+
+[codes.MJW-03]
+titre = "Téléchargement"
+definition = "Lit la signature publiée, puis le programme seulement s’il est plus récent."
+
+[codes.MJW-04]
+titre = "Recherche"
+definition = "Une seule à la fois, sur son propre fil."
+
+[codes.MJW-05]
+titre = "Chaque jour"
+definition = "Recherche quotidienne si elle est activée, et nettoyage de l’ancienne version."
+
+[codes.MJW-06]
+titre = "Relance"
+definition = "Attend la fin de l’ancien programme avant de démarrer le nouveau."
+
+[codes.DCK-20]
+titre = "Favoris du menu"
+definition = "Ajoute, retire ou déplace une application, dix-huit au plus."
+
+[codes.LAN-07]
+titre = "Ouvrir un favori"
+definition = "Lance l’application et compte son usage."
+
+[codes.HOT-13]
+titre = "Fichier reçu"
+definition = "Une image va à la visionneuse, le reste à l’explorateur."
+
+[codes.PLA-14]
+titre = "Icônes masquées"
+definition = "Choix de SHADE, sinon celui déjà fait dans Windows."

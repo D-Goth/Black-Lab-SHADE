@@ -11,6 +11,8 @@ use super::apps::path_of;
 use super::bar::down;
 
 pub const ROWS: usize = 9;
+pub const ACROSS: usize = 6;
+const CELL: f32 = 80.0;
 const ROW: f32 = 44.0;
 const W: f32 = 460.0;
 const TOP: f32 = 66.0;
@@ -23,6 +25,7 @@ pub enum Spot {
     Run,
     Power,
     Settings,
+    Fav(usize),
 }
 
 // [LAN-02]
@@ -35,6 +38,7 @@ pub struct Launcher {
     pub top: usize,
     pub hits: Vec<(Box2, Spot)>,
     pub over: Option<Spot>,
+    pub rows: usize,
 }
 
 impl Launcher {
@@ -70,6 +74,10 @@ impl Dock {
         self.start.begin([x, y, w, h], r, &skin);
         let (f, b, l) = (&mut self.start.frame, &mut self.brush, &mut self.launcher);
         l.hits.clear();
+        let favs = if l.query.is_empty() { self.cfg.favoris.as_slice() } else { &[] };
+        let lines = favs.len().div_ceil(ACROSS);
+        l.rows = ROWS - lines * 2;
+        let top = TOP + lines as f32 * 2.0 * ROW;
         let wf = w as f32;
         let field = Box2::new(12.0 * k, 12.0 * k, wf - 24.0 * k, 42.0 * k);
         f.round(b, field, (r * 0.6).min(21.0 * k), ink.alpha(0.09));
@@ -91,13 +99,32 @@ impl Dock {
         f.clip(None);
         if l.at < l.top {
             l.top = l.at;
-        } else if l.at >= l.top + ROWS {
-            l.top = l.at + 1 - ROWS;
+        } else if l.at >= l.top + l.rows {
+            l.top = l.at + 1 - l.rows;
+        }
+        let side = (wf - 24.0 * k) / ACROSS as f32;
+        for (i, p) in favs.iter().enumerate() {
+            let c = Box2::new(12.0 * k + (i % ACROSS) as f32 * side, (TOP + (i / ACROSS) as f32 * 2.0 * ROW) * k, side, CELL * k);
+            if l.over == Some(Spot::Fav(i)) {
+                f.round(b, c.inset(2.0 * k), r * 0.5, ink.alpha(0.09));
+            }
+            let s = 34.0 * k;
+            let (x, y) = (c.x + (c.w - s) / 2.0, c.y + 11.0 * k);
+            match self.icons.get(&p.cible, s as u32, || path_of(&p.cible)) {
+                Some(p) => f.image(p, x, y),
+                None => f.icon(b, icons::APP, x + 3.0 * k, y + 3.0 * k, 28.0 * k, ink.alpha(0.5), false),
+            }
+            let t = b.elide(&p.nom, 11.5 * k, false, c.w - 8.0 * k);
+            f.text(b, c.x + c.w / 2.0, c.y + 65.0 * k, 11.5 * k, &t, Align::Center, false, ink.alpha(0.85));
+            l.hits.push((c, Spot::Fav(i)));
+        }
+        if lines > 0 {
+            f.fill(Box2::new(22.0 * k, (top - 5.0) * k, wf - 44.0 * k, k.max(1.0)), ink.alpha(0.1));
         }
         let px = (26.0 * k) as u32;
-        for (n, i) in l.found.iter().skip(l.top).take(ROWS).enumerate() {
+        for (n, i) in l.found.iter().skip(l.top).take(l.rows).enumerate() {
             let a = &l.apps[*i];
-            let row = Box2::new(12.0 * k, (TOP + n as f32 * ROW) * k, wf - 24.0 * k, (ROW - 2.0) * k);
+            let row = Box2::new(12.0 * k, (top + n as f32 * ROW) * k, wf - 24.0 * k, (ROW - 2.0) * k);
             let i = l.top + n;
             if i == l.at {
                 f.round(b, row, r * 0.5, accent.alpha(0.32));
@@ -120,10 +147,10 @@ impl Dock {
             f.text(b, row.x + 50.0 * k, row.y + 26.0 * k, 14.0 * k, &t, Align::Left, false, ink);
             l.hits.push((row, Spot::Run));
         }
-        if l.found.len() > ROWS {
-            let (all, y0) = ((ROWS as f32 * ROW - 2.0) * k, TOP * k);
-            let len = (all * ROWS as f32 / l.found.len() as f32).max(24.0 * k);
-            let pos = (all - len) * l.top as f32 / (l.found.len() - ROWS) as f32;
+        if l.found.len() > l.rows {
+            let (all, y0) = ((l.rows as f32 * ROW - 2.0) * k, top * k);
+            let len = (all * l.rows as f32 / l.found.len() as f32).max(24.0 * k);
+            let pos = (all - len) * l.top as f32 / (l.found.len() - l.rows) as f32;
             f.round(b, Box2::new(wf - 8.0 * k, y0 + pos, 4.0 * k, len), 2.0 * k, ink.alpha(0.25));
         }
         let fy = h as f32 - FOOT * k;
@@ -158,8 +185,8 @@ impl Dock {
             VK_DOWN => l.at = (l.at + 1).min(last),
             VK_TAB if !shift => l.at = (l.at + 1).min(last),
             VK_UP | VK_TAB => l.at = l.at.saturating_sub(1),
-            VK_NEXT => l.at = (l.at + ROWS).min(last),
-            VK_PRIOR => l.at = l.at.saturating_sub(ROWS),
+            VK_NEXT => l.at = (l.at + l.rows).min(last),
+            VK_PRIOR => l.at = l.at.saturating_sub(l.rows),
             _ => moved = false,
         }
         if !moved {
@@ -190,6 +217,14 @@ impl Dock {
         self.cfg.used(&a.id);
         self.save();
         Then::Launch(path_of(&a.id))
+    }
+
+    // [LAN-07]
+    pub fn favourite_open(&mut self, i: usize) -> Then {
+        let Some(id) = self.cfg.favoris.get(i).map(|p| p.cible.clone()) else { return Then::Nothing };
+        self.cfg.used(&id);
+        self.save();
+        Then::Launch(path_of(&id))
     }
 
     pub fn accent(&self) -> Color {

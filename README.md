@@ -42,6 +42,7 @@ Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». 
 
 - **Rien n’est modifié dans Windows** : au redémarrage suivant, l’Explorateur revient.
 - **Trois façons de revenir** : le menu de la barre, **Ctrl+Alt+Maj+E** en cas de blocage, ou un redémarrage.
+- **Icônes du Bureau** : masquées ou affichées d’un clic droit sur le bureau. SHADE reprend d’abord votre choix de Windows.
 - **Un gardien séparé** relance SHADE après un plantage. Après trois plantages en une minute, il rend la place à l’Explorateur.
 
 Limites actuelles : l’historique du presse-papiers (Win+V) et la vue des fenêtres (Win+Tab) ne sont pas disponibles.
@@ -90,6 +91,27 @@ Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+
 
 Limites actuelles : pas d’annulation (Ctrl+Z), et certaines applications ouvrent encore l’Explorateur de Windows pour « Afficher dans le dossier ».
 
+## Visionneuse d’images
+
+![Visionneuse](docs/images/visionneuse.jpg)
+
+Un double-clic sur une image l’ouvre dans SHADE, avec les autres images du dossier dans le même ordre.
+
+- JPEG, PNG, GIF animé, WebP, BMP, TIFF et icônes ; HEIC et AVIF si Windows a leur module.
+- Zoom sous la souris, rotation à l’écran, plein écran, diaporama. Le fichier n’est jamais modifié.
+- Copier, renommer, mettre à la corbeille, imprimer, définir en fond d’écran.
+- Pour garder votre application habituelle : centre de commande, Explorateur, « Ouvrir les images dans SHADE ».
+
+| Raccourci | Effet |
+|---|---|
+| ← / → ou Espace | Image précédente, suivante |
+| Molette, + / − | Zoom |
+| 0 / 1 | Ajuster à la fenêtre, taille réelle |
+| R, Maj+R | Tourner |
+| F ou F11, double-clic | Plein écran |
+| F5 | Diaporama |
+| Suppr | Corbeille |
+
 ## Barre des tâches
 
 ![Barre et menu](docs/images/barre.jpg)
@@ -112,6 +134,7 @@ SHADE affiche une barre flottante sur l’écran principal : menu avec recherche
 
 Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
 
+- **Favoris du menu** : clic droit sur une application du menu SHADE, « Ajouter aux favoris ». Ils s’affichent en haut, jusqu’à dix-huit, dans l’ordre de votre choix.
 - **Icônes de notification** : la flèche `^` montre les autres icônes. Choisissez celles à garder dans la barre depuis ses réglages.
 - **Aperçus** : laissez la souris sur une application ouverte pour voir ses fenêtres en direct.
 
@@ -153,6 +176,14 @@ Pour créer un module : [docs/MODULES.md](docs/MODULES.md).
 
 > L’exécutable n’est pas signé : Windows SmartScreen peut afficher un avertissement au premier lancement.
 
+## Mises à jour
+
+Centre de commande, Système. La recherche automatique est coupée au départ ; « Chercher maintenant » fait une seule recherche.
+
+Chaque version est signée. SHADE refuse un fichier dont la signature ne correspond pas à sa clé, ou plus ancien que la version en place. La nouvelle version sert au lancement suivant et vos réglages ne changent pas.
+
+Vérifier un fichier à la main : `minisign -Vm shade.exe -P RWT5Mny28NxmxCbsM6rg0rI7uZU4xsez9QaBrlON2hJhVtfs3kDJLBND`
+
 ## Vie privée
 
 Aucune télémétrie, aucune publicité, aucun compte. **Par défaut, SHADE n’envoie aucune requête.** Chaque service ne démarre que si vous le configurez :
@@ -163,6 +194,7 @@ Aucune télémétrie, aucune publicité, aucun compte. **Par défaut, SHADE n’
 | Flux RSS | Les sites que vous ajoutez | Une simple lecture du flux |
 | Bourse | Yahoo Finance | Les codes des valeurs suivies |
 | Services web | Les adresses que vous ajoutez | Une visite de la page, ou une connexion au port |
+| Mises à jour | github.com | Une demande par jour, sans identifiant |
 | IP externe | api.ipify.org | Rien d’autre que la requête |
 
 La page « Réseau local » interroge votre réseau local, à son ouverture seulement, pour trouver les machines qui partagent des dossiers. Rien ne sort sur Internet.
@@ -196,6 +228,8 @@ docs/                nomenclature du code, ajout d’un module
 ```
 
 Le code `unsafe` est limité à `shade-win`, pour les appels à Windows ; le moteur n’en contient pas.
+
+Une version publique se prépare avec le flux « Publier » de GitHub Actions : tests, construction, puis signature dans une étape séparée. La clé privée n’est jamais dans le dépôt.
 
 Merci à [RustyFiles](https://github.com/gelenmedya/rustyfiles) (MIT) : ses notes sur la zone de travail de Windows ont servi à mettre au point la barre des tâches, et ses vues ont inspiré celles de l’explorateur. Merci aussi à [Smooth](https://github.com/fursonek/smooth) (GPL-3.0), dont le code a montré comment lire sans plantage le texte des notifications de Windows.
 

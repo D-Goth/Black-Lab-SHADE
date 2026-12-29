@@ -28,7 +28,7 @@ use super::dock::{app::WAKE, apps, bar::Icons};
 use super::fichiers::outils::{self, Tool};
 use super::fichiers::work::{self, Task};
 use super::fichiers::{self, ops};
-use super::{host, session};
+use super::{host, images, session};
 
 pub const CLASS: PCWSTR = w!("ShadePlan");
 // [PLA-13]
@@ -82,11 +82,15 @@ fn folder() -> PathBuf {
 }
 
 // [PLA-03]
-fn special(id: &str, default: bool) -> bool {
+fn number(key: &str, name: &str) -> Option<u32> {
     let (mut v, mut n) = (0u32, 4u32);
-    let k = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel");
-    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, k, &HSTRING::from(&id[2..]), RRF_RT_REG_DWORD, None, Some((&raw mut v).cast()), Some(&mut n)) };
-    if r.is_ok() { v == 0 } else { default }
+    let (key, name) = (HSTRING::from(key), HSTRING::from(name));
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, &key, &name, RRF_RT_REG_DWORD, None, Some((&raw mut v).cast()), Some(&mut n)) };
+    r.is_ok().then_some(v)
+}
+
+fn special(id: &str, default: bool) -> bool {
+    number("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel", &id[2..]).map_or(default, |v| v == 0)
 }
 
 fn list() -> Vec<Item> {
@@ -195,9 +199,14 @@ impl Plan {
         ((w / (96.0 * k)) as u16, (h / (104.0 * k)) as u16, 96.0 * k, 104.0 * k)
     }
 
+    // [PLA-14]
+    fn hidden(&self) -> bool {
+        self.cfg.masquees.unwrap_or_else(|| number("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "HideIcons") == Some(1))
+    }
+
     // [PLA-05]
     fn reload(&mut self) {
-        let v = list();
+        let v = if self.hidden() { Vec::new() } else { list() };
         if v != self.items || self.spots.is_empty() {
             self.items = v;
             self.arrange();
@@ -364,6 +373,7 @@ fn open(h: HWND, v: Vec<Item>) {
             }
             match shell::target(&i.path).filter(|t| t.is_dir()) {
                 Some(t) => fichiers::win::open(t, false),
+                None if images::wanted(&i.path) => images::open(i.path.clone(), Vec::new()),
                 None => shell::launch(h, &i.path, PCWSTR::null(), None, None),
             }
         }
@@ -393,6 +403,7 @@ enum Act {
     Reload,
     Folder,
     Tidy,
+    Icons,
     Page(&'static str),
     Look(Look),
     Tool(Tool),
@@ -404,10 +415,12 @@ fn context(h: HWND) {
     let v = picked();
     let arch = work::archives(&v.iter().map(|i| i.path.clone()).collect::<Vec<_>>());
     let real = v.iter().all(|i| !virtual_(&i.path));
+    let shown = !with(|p| p.hidden()).unwrap_or(false);
     let rows = if v.is_empty() {
         vec![
             Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
-            Row::new("Ranger les icônes", Act::Tidy).icon(icons::GRID),
+            Row::new("Afficher les icônes du Bureau", Act::Icons).check(shown),
+            Row::new("Ranger les icônes", Act::Tidy).icon(icons::GRID).when(shown),
             Row::Line,
             Row::new("Nouveau dossier", Act::Folder).icon(icons::FOLDER_NEW),
             Row::new("Coller\tCtrl+V", Act::Paste).icon(icons::PASTE).when(ops::can_paste()),
@@ -522,6 +535,16 @@ fn act(h: HWND, a: Act) {
                 sys::alert(&format!("Création impossible : {e}"));
             }
             with(Plan::reload);
+        }
+        Act::Icons => {
+            with(|p| {
+                p.cfg.masquees = Some(!p.hidden());
+                p.save();
+                p.picked.clear();
+                p.over = None;
+                p.spots.clear();
+                p.reload();
+            });
         }
         Act::Tidy => {
             with(|p| {

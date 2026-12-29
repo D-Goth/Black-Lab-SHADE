@@ -20,5 +20,7 @@ pub mod spectrum;
 pub mod transfer;
 pub mod tray;
 pub mod ui;
+pub mod update;
+pub mod viewer;
 pub mod views;
 pub mod watch;

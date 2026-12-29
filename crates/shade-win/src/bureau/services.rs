@@ -69,6 +69,10 @@ fn request(url: &str) -> Result<Reply> {
 }
 
 pub fn get(url: &str) -> Result<Vec<u8>> {
+    fetch(url, LIMIT)
+}
+
+pub fn fetch(url: &str, most: usize) -> Result<Vec<u8>> {
     let r = request(url)?;
     if r.code != 200 {
         return Err(Error::new(HRESULT(0x8019_0000_u32 as i32 | r.code as i32), format!("réponse {}", r.code)));
@@ -79,7 +83,7 @@ pub fn get(url: &str) -> Result<Vec<u8>> {
         loop {
             let mut got = 0;
             WinHttpReadData(r.body.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut got)?;
-            if got == 0 || out.len() > LIMIT {
+            if got == 0 || out.len() > most {
                 return Ok(out);
             }
             out.extend_from_slice(&buf[..got as usize]);

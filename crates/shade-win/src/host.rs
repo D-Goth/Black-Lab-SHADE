@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, dock, fichiers, plan, reglages, session};
+use super::{bureau, dock, fichiers, images, maj, plan, reglages, session};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -135,6 +135,15 @@ fn target(args: &[String]) -> Option<PathBuf> {
     Some(PathBuf::from(if a.ends_with(':') { format!("{a}\\") } else { a.to_string() }))
 }
 
+// [HOT-13]
+fn visit(p: PathBuf, new: bool) {
+    if images::accepts(&p) && p.is_file() {
+        images::open(p, Vec::new());
+    } else {
+        fichiers::win::open(p, new);
+    }
+}
+
 // [HOT-06]
 pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
@@ -163,13 +172,14 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     };
     HOST.store(hwnd.0 as isize, Ordering::Relaxed);
     match path {
-        Some(p) => fichiers::win::open(p, true),
+        Some(p) => visit(p, true),
         None => resident()?,
     }
     if center {
         reglages::open();
     }
     adopt();
+    maj::watch();
     if desk {
         std::thread::spawn(|| {
             let real = |p: Part| ROOTS[p as usize].load(Ordering::Relaxed) > 0;
@@ -187,8 +197,9 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     PARTS.into_iter().for_each(stop);
     fichiers::win::close_all();
     reglages::close();
+    images::close();
     let end = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown()) {
+    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown() || images::shown()) {
         std::thread::sleep(Duration::from_millis(20));
     }
     if desk {
@@ -302,7 +313,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             _ => {}
         },
         ENDED => {
-            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 && !reglages::shown() && !fichiers::copie::busy() {
+            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 && !reglages::shown() && !images::shown() && !fichiers::copie::busy() {
                 unsafe { PostQuitMessage(0) };
             }
         }
@@ -312,7 +323,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             let t =
                 if d.lpData.is_null() || n == 0 { String::new() } else { String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(d.lpData.cast(), n) }) };
             match d.dwData {
-                OPEN => fichiers::win::open(PathBuf::from(t), false),
+                OPEN => visit(PathBuf::from(t), false),
                 RESIDENT => {
                     let _ = resident();
                 }

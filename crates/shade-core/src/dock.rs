@@ -28,6 +28,8 @@ impl Pin {
     }
 }
 
+pub const FAVOURITES: usize = 18;
+
 // [DCK-02]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -38,6 +40,7 @@ pub struct DockConfig {
     pub taille: f32,
     pub epingles: Option<Vec<Pin>>,
     pub ia: Vec<Pin>,
+    pub favoris: Vec<Pin>,
     pub zone: Option<Vec<String>>,
     pub utilises: HashMap<String, u32>,
 }
@@ -56,6 +59,7 @@ impl Default for DockConfig {
                 Pin::new("Gemini", "https://gemini.google.com"),
                 Pin::new("Le Chat", "https://chat.mistral.ai"),
             ],
+            favoris: Vec::new(),
             zone: None,
             utilises: HashMap::new(),
         }
@@ -63,6 +67,24 @@ impl Default for DockConfig {
 }
 
 impl DockConfig {
+    // [DCK-20]
+    pub fn favourite(&mut self, nom: &str, cible: &str) {
+        match self.favoris.iter().position(|p| p.cible == cible) {
+            Some(i) => {
+                self.favoris.remove(i);
+            }
+            None if self.favoris.len() < FAVOURITES => self.favoris.push(Pin::new(nom, cible)),
+            None => {}
+        }
+    }
+
+    pub fn shift(&mut self, i: usize, right: bool) {
+        let to = if right { i + 1 } else { i.wrapping_sub(1) };
+        if i < self.favoris.len() && to < self.favoris.len() {
+            self.favoris.swap(i, to);
+        }
+    }
+
     // [DCK-03]
     pub fn load(p: &Path) -> Result<Self, ConfigError> {
         match std::fs::read_to_string(p) {

@@ -1,3 +1,4 @@
+pub mod copie;
 pub mod ops;
 pub mod outils;
 mod reseau;

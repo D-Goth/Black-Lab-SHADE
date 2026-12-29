@@ -96,6 +96,14 @@ pub fn enable(p: Part, on: bool) {
 }
 
 pub fn quit() {
+    if fichiers::copie::busy() {
+        if !sys::confirm(
+            "Un transfert de fichiers est en cours.\n\nQuitter SHADE l’arrête : les fichiers déjà copiés restent, les autres gardent leur original. Quitter quand même ?",
+        ) {
+            return;
+        }
+        fichiers::copie::halt();
+    }
     bus::post(HOST.load(Ordering::Relaxed), WM_CLOSE, 0, 0);
 }
 
@@ -282,7 +290,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             _ => {}
         },
         ENDED => {
-            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 {
+            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 && !fichiers::copie::busy() {
                 unsafe { PostQuitMessage(0) };
             }
         }

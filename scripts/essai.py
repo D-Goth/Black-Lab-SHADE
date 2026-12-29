@@ -2,6 +2,7 @@ import ctypes
 import ctypes.wintypes
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -334,6 +335,23 @@ time.sleep(1)
 press(0x11, ord("V"))
 check("copier et coller", until(lambda: os.path.exists(os.path.join(photos, "notes.md"))))
 time.sleep(1.5)
+press(0x11, ord("V"))
+check("copie : question en cas de conflit", until(lambda: bool(find("ShadeTransfert")), 6))
+time.sleep(0.5)
+shot("5a-copie-conflit")
+h = find("ShadeTransfert")
+if h:
+    a, b2, c2, d2 = rect(h)
+    im = ImageGrab.grab((a, d2 - 24, c2, d2 - 22)).convert("RGB")
+    red = [i for i in range(c2 - a) if im.getpixel((i, 0))[0] > 120 and im.getpixel((i, 0))[1] < 80]
+    if red:
+        click(a + red[len(red) // 2], d2 - 23)
+twin = os.path.join(photos, "notes (2).md")
+check("copie : garder les deux", until(lambda: os.path.exists(twin), 5), os.listdir(photos)[:4])
+check("copie : fenêtre refermée", until(lambda: not find("ShadeTransfert"), 5))
+if os.path.exists(twin):
+    os.remove(twin)
+time.sleep(1)
 for n, v in enumerate(("details", "liste", "icones", "tuiles", "galerie")):
     press(0x11, 0x10, ord(str(n + 1)))
     time.sleep(2.5)
@@ -362,6 +380,28 @@ def address(t):
 
 subprocess.run(f'net share SHADE-essai="{folder}"', shell=True)
 subprocess.run(f'net share SHADE-ferme="{big}" /grant:Guest,READ', shell=True)
+subprocess.run([exe, out], env=env, check=True)
+time.sleep(2)
+press(ord("G"))
+press(0x11, ord("C"))
+heap = os.path.join(folder, "barre")
+subprocess.run([exe, heap], env=env, check=True)
+time.sleep(2)
+t0 = time.time()
+press(0x11, ord("V"))
+if until(lambda: bool(find("ShadeTransfert")), 3):
+    time.sleep(1)
+    shot("5b-copie-en-cours")
+want = len(os.listdir(big))
+there = lambda: len(os.listdir(os.path.join(heap, "gros"))) if os.path.isdir(os.path.join(heap, "gros")) else 0
+check("copie : dossier de nombreux fichiers", until(lambda: there() == want, 90), f"{there()} / {want}, {time.time() - t0:.1f} s")
+check("copie : fin", until(lambda: not find("ShadeTransfert"), 10))
+press(0x11, ord("W"))
+time.sleep(0.5)
+press(0x11, ord("W"))
+time.sleep(0.5)
+shutil.rmtree(os.path.join(heap, "gros"), ignore_errors=True)
+time.sleep(1)
 press(0x11, ord("T"))
 time.sleep(1)
 address("\\\\localhost")

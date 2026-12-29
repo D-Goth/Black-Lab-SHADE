@@ -18,6 +18,8 @@ MNU = "Menu"
 UIX = "Interface des fenêtres (shade-core)"
 FIC = "Fichiers (shade-core)"
 RES = "Adresses réseau (shade-core)"
+TRF = "Transfert de fichiers (shade-core)"
+CPI = "Copie sous Windows et sa fenêtre"
 PAR = "Machines et partages du réseau"
 EXP = "Lecture des dossiers"
 OPE = "Opérations de Windows"
@@ -2648,3 +2650,99 @@ definition = "Un clic dans un menu ne change pas la fenêtre active."
 [codes.MEN-13]
 titre = "Menu au premier plan"
 definition = "Le menu reste ouvert tant que l’un de ses niveaux est actif, bouton enfoncé compris."
+
+[codes.SYS-09]
+titre = "Question"
+definition = "Oui ou non, non par défaut."
+
+[codes.OPE-19]
+titre = "Opération de Windows"
+definition = "Corbeille, suppression et renommage. Sert aussi à copier là où il faut les droits d’administrateur."
+
+[codes.TRF-01]
+titre = "Avancement"
+definition = "Octets, fichiers, pause et arrêt, partagés entre les fils."
+
+[codes.TRF-02]
+titre = "Disque"
+definition = "Ce que le système doit savoir faire. Remplacé par un faux disque dans les tests."
+
+[codes.TRF-03]
+titre = "Préparation"
+definition = "Dossiers à créer, fichiers à transférer et conflits, connus avant de toucher au disque."
+
+[codes.TRF-04]
+titre = "Nom libre"
+definition = "Nom qui n’existe ni sur le disque ni dans le transfert."
+
+[codes.TRF-05]
+titre = "Préparer"
+definition = "Refuse un dossier copié dans lui-même et un disque trop plein. Un déplacement sur le même disque est un simple changement de nom."
+
+[codes.TRF-06]
+titre = "Parcourir"
+definition = "Un fichier et un dossier de même nom sont gardés tous les deux."
+
+[codes.TRF-07]
+titre = "Erreur qui arrête"
+definition = "Disque plein, débranché ou réseau perdu : le reste n’est pas tenté."
+
+[codes.TRF-08]
+titre = "Transférer"
+definition = "Petits fichiers à plusieurs, gros fichiers à part. Un disque dur classique est ménagé."
+
+[codes.TRF-09]
+titre = "Un fichier"
+definition = "Le même fichier vu par deux chemins n’est jamais écrasé."
+
+[codes.TRF-10]
+titre = "Porter un fichier"
+definition = "Un remplacement passe par une copie complète à côté. L’original d’un déplacement part après vérification de la copie."
+
+[codes.TRF-11]
+titre = "Vitesse"
+definition = "Débit lissé et temps restant."
+
+[codes.TRF-12]
+titre = "Raison d’un échec"
+definition = "Message court et clair."
+
+[codes.CPI-01]
+titre = "Disque de Windows"
+definition = "Copie, déplacement et attributs par les fonctions de Windows."
+
+[codes.CPI-02]
+titre = "Suivi d’une copie"
+definition = "Compte les octets, attend pendant la pause, annule à l’arrêt."
+
+[codes.CPI-03]
+titre = "Disque dur classique"
+definition = "Demande au disque s’il a des plateaux, pour ne lire qu’un fichier à la fois."
+
+[codes.CPI-04]
+titre = "Copier un fichier"
+definition = "Copie du noyau de Windows : dates, attributs et flux gardés, copie faite par le NAS lui-même quand il le peut."
+
+[codes.CPI-05]
+titre = "Arrêt propre"
+definition = "Arrête les transferts et attend leur fin avant de quitter."
+
+[codes.CPI-06]
+titre = "Droits manquants"
+definition = "Essaie d’écrire dans le dossier. Sinon Windows prend le relais et demande les droits."
+
+[codes.CPI-07]
+titre = "Travail"
+definition = "Prépare, pose les questions, transfère, puis propose de réessayer."
+
+[codes.CPI-08]
+titre = "Lancer"
+definition = "Chaque transfert a son fil et sa fenêtre, montrée après 0,4 seconde."
+
+[codes.CPI-09]
+titre = "Étapes"
+definition = "Travail, question, refus ou bilan."
+
+[codes.CPI-10]
+titre = "Dessin"
+definition = "Avancement, débit, temps restant et boutons."

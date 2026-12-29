@@ -111,9 +111,9 @@ pub fn flat(p: &Path) -> bool {
 
 // [EXP-05]
 pub fn long(p: &Path) -> HSTRING {
-    let s = p.to_string_lossy();
+    let s = p.to_string_lossy().replace('/', "\\");
     if s.starts_with("\\\\?\\") {
-        HSTRING::from(&*s)
+        HSTRING::from(&s)
     } else if let Some(r) = s.strip_prefix("\\\\") {
         HSTRING::from(format!("\\\\?\\UNC\\{r}"))
     } else {

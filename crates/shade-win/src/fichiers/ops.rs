@@ -17,6 +17,8 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Interface, PCSTR, PWSTR, Result, w};
 
+use super::copie;
+
 // [OPE-01]
 pub enum Job {
     Copy(Vec<PathBuf>, PathBuf),
@@ -33,15 +35,26 @@ fn item(p: &Path) -> Result<IShellItem> {
 // [OPE-02]
 pub fn run(owner: HWND, job: Job) {
     let h = owner.0 as isize;
-    thread::spawn(move || {
-        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-        if let Err(e) = perform(HWND(h as *mut _), &job)
-            && e.code().0 as u32 != 0x8027_0000
-            && e.code().0 as u32 != 0x8000_4004
-        {
-            sys::alert(&e.message());
+    match job {
+        Job::Copy(v, to) => copie::start(owner, v, to, false),
+        Job::Move(v, to) => copie::start(owner, v, to, true),
+        job => {
+            thread::spawn(move || {
+                let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+                classic(HWND(h as *mut _), &job);
+            });
         }
-    });
+    }
+}
+
+// [OPE-19]
+pub fn classic(owner: HWND, job: &Job) {
+    if let Err(e) = perform(owner, job)
+        && e.code().0 as u32 != 0x8027_0000
+        && e.code().0 as u32 != 0x8000_4004
+    {
+        sys::alert(&e.message());
+    }
 }
 
 fn perform(owner: HWND, job: &Job) -> Result<()> {

@@ -4,9 +4,7 @@ use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
 use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetSystemMetrics, HICON, IMAGE_ICON, LR_SHARED, LoadImageW, MB_ICONERROR, MB_OK, MessageBoxW, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SW_SHOWNORMAL,
-};
+use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCSTR, PCWSTR, w};
 
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
@@ -14,6 +12,11 @@ const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 // [SYS-01]
 pub fn alert(text: &str) {
     unsafe { MessageBoxW(None, &HSTRING::from(text), w!("SHADE"), MB_OK | MB_ICONERROR) };
+}
+
+// [SYS-09]
+pub fn confirm(text: &str) -> bool {
+    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("SHADE"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) == IDYES }
 }
 
 // [SYS-02]

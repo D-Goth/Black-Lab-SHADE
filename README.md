@@ -51,6 +51,7 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 - Glisser-déposer et presse-papiers compatibles avec les autres applications.
 - **Barre d’actions** en haut des dossiers : nouveau, couper, copier, coller, renommer, supprimer, trier, affichage. Elle peut être masquée.
 - **Favoris et réseau** dans le volet de gauche : glissez un dossier, ou saisissez une adresse `\\serveur\partage`. Les lecteurs réseau ont leur propre rubrique.
+- **Copie rapide** : SHADE copie et déplace lui-même les fichiers, plusieurs à la fois. Débit, temps restant, pause et arrêt. En cas de conflit : remplacer, garder les deux ou ignorer. Un fichier remplacé ne l’est qu’une fois la copie complète, et l’original d’un déplacement ne part qu’après vérification.
 - **Réseau local** : machines visibles, dossiers partagés d’un NAS ou d’un PC. Tapez `\\nom`, une adresse IP ou `smb://nom`. Si un identifiant est nécessaire, c’est Windows qui le demande et le garde.
 - **Actions au clic droit** selon le fichier : fond d’écran (un écran ou tous), impression, administrateur, raccourci. Tout ce qu’ajoutent vos autres applications reste dans « Options des applications… ».
 - **Archives** au clic droit : compresser en ZIP, extraire ici ou dans un dossier (ZIP avec ou sans mot de passe, 7z, RAR, tar). Rien n’est écrasé, et l’aperçu montre le contenu d’un ZIP.

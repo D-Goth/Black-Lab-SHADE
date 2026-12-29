@@ -15,6 +15,7 @@ pub mod modules;
 pub mod net;
 pub mod paint;
 pub mod spectrum;
+pub mod transfer;
 pub mod tray;
 pub mod ui;
 pub mod views;

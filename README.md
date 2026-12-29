@@ -4,13 +4,15 @@
 
 *Smoked-glass Hovering App Dock Environment* : un bureau alternatif pour Windows, écrit en Rust, en verre fumé, léger et sans télémétrie.
 
+> **Windows uniquement.** SHADE ne fonctionne pas sous Linux : il remplace des éléments propres à Windows (barre des tâches, Explorateur, bureau). Une version séparée pour Linux est envisagée, sans date.
+
 ![Explorateur de fichiers](docs/images/fichiers.jpg)
 
 > **État : en développement.** Une seule application, `shade.exe`, gère la barre des tâches, les fenêtres de dossiers, les menus et les modules de bureau. SHADE peut aussi remplacer `explorer.exe` le temps d’une session, à l’essai.
 
 ## Téléchargement
 
-Prenez `shade.exe` dans la [dernière version](https://github.com/D-Goth/Black-Lab-SHADE/releases/latest). Windows 10 ou 11, 64 bits. Le programme n’est pas signé pour Windows : SmartScreen peut afficher un avertissement au premier lancement.
+Prenez `shade.exe` dans la [dernière version](https://github.com/D-Goth/Black-Lab-SHADE/releases/latest). Windows 10 ou 11, 64 bits ; pas de version Linux. Le programme n’est pas signé pour Windows : SmartScreen peut afficher un avertissement au premier lancement.
 
 Pour contrôler le fichier avec [minisign](https://jedisct1.github.io/minisign/), placez `shade.exe.minisig` à côté :
 

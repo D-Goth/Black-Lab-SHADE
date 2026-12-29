@@ -4,3 +4,5 @@ Noms des variantes.
 - Dashboard : « Avec rampe lumineuse » ou « Sans rampe »
 
 L’affichage et vos réglages ne changent pas.
+
+Pour Windows 10 et 11 uniquement : SHADE ne fonctionne pas sous Linux.

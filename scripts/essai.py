@@ -1,10 +1,12 @@
 import ctypes
 import ctypes.wintypes
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 import psutil
@@ -625,6 +627,7 @@ l, t, r, b = rect(dock)
 click(l + 30, b - 25, True)
 shot("6-reglages-barre")
 press(0x28)
+press(0x28)
 press(0x0D)
 check("barre de Windows masquée", until(lambda: not bar()))
 time.sleep(4)
@@ -813,6 +816,105 @@ write("reglages.json", c)
 time.sleep(6.5)
 shot("9-verre")
 weigh(p, "tout ouvert, au repos")
+
+hits = []
+
+
+class Site(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        hits.append(self.path)
+        self.send_response(500 if "panne" in self.path else 200)
+        self.end_headers()
+
+    def log_message(self, *_):
+        pass
+
+
+web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+threading.Thread(target=web.serve_forever, daemon=True).start()
+local = f"127.0.0.1:{web.server_port}"
+c = read("reglages.json")
+c["modules"] = [{"module": m2, "visible": True, "variante": v2} for m2, v2 in (("disk", 1), ("sites", 0), ("system", 1), ("clock", 0))]
+c["sites"] = {"minutes": 1, "cibles": [{"nom": n2, "adresse": a2} for n2, a2 in (("Site", f"http://{local}/ok"), ("En panne", f"http://{local}/panne"), ("Port ouvert", local), ("Port fermé", "127.0.0.1:9"))]}
+write("reglages.json", c)
+subprocess.run([exe, "--reglages"], env=env, check=True)
+check("centre de commande", until(lambda: find("ShadeReglages"), 6))
+time.sleep(6)
+check("services web interrogés", "/ok" in hits and "/panne" in hits, hits)
+g = find("ShadeReglages")
+gx, gy, gr, gb = rect(g)
+print("ETAT centre", (gx, gy, gr, gb), area())
+
+
+def centre(n):
+    click(gx + 100, gy + 66 + n * 42 + 18)
+    time.sleep(0.4)
+
+
+def verre(k):
+    return read("reglages.json")["verre"].get(k)
+
+
+centre(0)
+shot("A-centre-0")
+user.WindowFromPoint.argtypes = [ctypes.wintypes.POINT]
+check("les nouveaux modules restent derrière", all(user.WindowFromPoint(ctypes.wintypes.POINT(gx + dx, gb - 60)) == g for dx in (300, 560, 700, 850)))
+click(gx + 781, gy + 119)
+check("centre : accent", until(lambda: verre("accent") == "#3fa9ff", 3), verre("accent"))
+click(gx + 577, gy + 119)
+check("centre : accent d’origine", until(lambda: verre("accent") == "#ff1654", 3), verre("accent"))
+user.SetCursorPos(gx + 700, gy + 323)
+time.sleep(0.2)
+user.mouse_event(2, 0, 0, 0, 0)
+glide((gx + 700, gy + 323), (gx + 809, gy + 323))
+user.mouse_event(4, 0, 0, 0, 0)
+check("centre : dureté au curseur", until(lambda: 88 <= verre("durete") <= 91, 3), verre("durete"))
+click(gx + 809 - 65, gy + 323)
+check("centre : dureté au clic", until(lambda: verre("durete") == 62, 3), verre("durete"))
+click(gx + 875, gy + 265)
+check("centre : verre coupé", until(lambda: verre("actif") is False, 3))
+time.sleep(1)
+shot("A-centre-opaque")
+click(gx + 875, gy + 265)
+check("centre : verre rendu", until(lambda: verre("actif") is True, 3))
+c = read("reglages.json")
+c["interface"] = c["police"] = "Segoe UI"
+write("reglages.json", c)
+time.sleep(6)
+shot("A-centre-police")
+c["interface"], c["police"] = "dmsans", "doto"
+write("reglages.json", c)
+centre(1)
+seen = lambda k: next(m2["visible"] for m2 in read("reglages.json")["modules"] if m2["module"] == k)
+time.sleep(5)
+shot("A-centre-1")
+click(gx + 875, gy + 467)
+check("centre : module masqué", until(lambda: seen("system") is False, 3))
+click(gx + 875, gy + 467)
+check("centre : module affiché", until(lambda: seen("system") is True, 3))
+centre(2)
+shot("A-centre-2")
+click(gx + 875, gy + 375)
+check("centre : corbeille de la barre", until(lambda: read("dock.json")["corbeille"] is False, 3))
+click(gx + 875, gy + 375)
+check("centre : corbeille rendue", until(lambda: read("dock.json")["corbeille"] is True, 3))
+centre(3)
+shot("A-centre-3")
+click(gx + 875, gy + 361)
+check("centre : fichiers cachés", until(lambda: read("fichiers.json")["caches"] is True, 3))
+click(gx + 875, gy + 361)
+check("centre : fichiers cachés, retour", until(lambda: read("fichiers.json")["caches"] is False, 3))
+for n2 in (4, 5, 6):
+    centre(n2)
+    shot(f"A-centre-{n2}")
+press(0x5B, ord("M"))
+time.sleep(2)
+shot("A-modules-neufs")
+subprocess.run([exe, "--reglages"], env=env, check=True)
+time.sleep(1)
+check("centre : revient devant", user.GetForegroundWindow() == g, title(user.GetForegroundWindow()))
+press(0x1B)
+check("centre : Échap ferme", until(lambda: not find("ShadeReglages"), 3))
 
 p.kill()
 check("Windows rétablie après un arrêt brutal", until(bar) and until(lambda: area() == start), area())

@@ -1,3 +1,4 @@
+use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -6,6 +7,7 @@ use super::Life;
 use shade_core::config::Config;
 use shade_core::feeds::{self, Headline, Place};
 use shade_core::modules::{Remote, Snapshot};
+use shade_core::watch::{Health, Probe, Site, Target, Watch, judge, probe};
 use windows::Win32::Networking::WinHttp::*;
 use windows::core::{Error, HRESULT, HSTRING, PCWSTR, PWSTR, Result, w};
 
@@ -25,7 +27,14 @@ fn handle(p: *mut std::ffi::c_void) -> Result<Handle> {
 }
 
 // [SVC-02]
-pub fn get(url: &str) -> Result<Vec<u8>> {
+struct Reply {
+    code: u32,
+    body: Handle,
+    _link: Handle,
+    _session: Handle,
+}
+
+fn request(url: &str) -> Result<Reply> {
     let u: Vec<u16> = url.encode_utf16().collect();
     let mut p = URL_COMPONENTS {
         dwStructSize: size_of::<URL_COMPONENTS>() as u32,
@@ -55,14 +64,21 @@ pub fn get(url: &str) -> Result<Vec<u8>> {
             &mut n,
             std::ptr::null_mut(),
         )?;
-        if code != 200 {
-            return Err(Error::new(HRESULT(0x8019_0000_u32 as i32 | code as i32), format!("réponse {code}")));
-        }
+        Ok(Reply { code, body: r, _link: c, _session: s })
+    }
+}
+
+pub fn get(url: &str) -> Result<Vec<u8>> {
+    let r = request(url)?;
+    if r.code != 200 {
+        return Err(Error::new(HRESULT(0x8019_0000_u32 as i32 | r.code as i32), format!("réponse {}", r.code)));
+    }
+    unsafe {
         let mut out = Vec::new();
         let mut buf = [0u8; 16384];
         loop {
             let mut got = 0;
-            WinHttpReadData(r.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut got)?;
+            WinHttpReadData(r.body.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut got)?;
             if got == 0 || out.len() > LIMIT {
                 return Ok(out);
             }
@@ -92,6 +108,8 @@ impl Due {
 
 // [SVC-05]
 pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
+    let (s, c) = (snap.clone(), cfg.clone());
+    thread::spawn(move || sites(&s, &c, life));
     thread::spawn(move || {
         let mut due = [const { Due { at: None } }; 4];
         let mut seen = Config::default();
@@ -216,6 +234,65 @@ fn address(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
     let mut ok = false;
     put(snap, |s| ok = settle(&mut s.ip_public, ip));
     due.next(ok, 30);
+}
+
+// [SVC-10]
+fn sites(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
+    let mut due = Due { at: None };
+    let mut seen = Watch::default();
+    let mut all: Vec<Site> = Vec::new();
+    while life.on() {
+        thread::sleep(Duration::from_millis(500));
+        let Ok(w) = cfg.lock().map(|c| c.sites.clone()) else { return };
+        if w != seen {
+            due.at = None;
+            let site = |t: &Target| {
+                let past = all.iter().find(|s| s.target == t.adresse).cloned().unwrap_or_default();
+                Site { target: t.adresse.clone(), name: t.nom.clone(), ..past }
+            };
+            all = w.cibles.iter().map(site).collect();
+            put(snap, |s| s.sites = if all.is_empty() { Remote::Unset } else { Remote::Ready(all.clone()) });
+            seen = w;
+        }
+        if all.is_empty() || !due.ready() {
+            continue;
+        }
+        thread::scope(|s| {
+            for site in &mut all {
+                s.spawn(|| {
+                    let (h, note) = probe(&site.target).map_or((Health::Unknown, String::new()), |p| test(&p));
+                    site.push(h, note);
+                });
+            }
+        });
+        put(snap, |s| s.sites = Remote::Ready(all.clone()));
+        due.next(true, seen.minutes);
+    }
+}
+
+// [SVC-11]
+fn test(p: &Probe) -> (Health, String) {
+    let from = Instant::now();
+    let ms = || format!("{} ms", from.elapsed().as_millis());
+    match p {
+        Probe::Web(u) => match request(u) {
+            Ok(r) if judge(r.code) == Health::Up => (Health::Up, ms()),
+            Ok(r) => (judge(r.code), format!("erreur {}", r.code)),
+            Err(e) => match e.code().0 as u32 & 0xFFFF {
+                ERROR_WINHTTP_SECURE_FAILURE => (Health::Warn, "certificat".into()),
+                ERROR_WINHTTP_TIMEOUT => (Health::Down, "trop lent".into()),
+                ERROR_WINHTTP_NAME_NOT_RESOLVED => (Health::Down, "introuvable".into()),
+                _ => (Health::Down, "hors ligne".into()),
+            },
+        },
+        Probe::Port(h, n) => {
+            let Some(a) = (h.as_str(), *n).to_socket_addrs().ok().and_then(|mut a| a.next()) else { return (Health::Down, "introuvable".into()) };
+            match TcpStream::connect_timeout(&a, Duration::from_secs(5)) {
+                Ok(_) => (Health::Up, ms()),
+                Err(_) => (Health::Down, "hors ligne".into()),
+            }
+        }
+    }
 }
 
 #[cfg(test)]

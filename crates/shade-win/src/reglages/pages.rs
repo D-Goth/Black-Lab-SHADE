@@ -1,0 +1,399 @@
+use shade_core::config::{ACCENTS, Config, Kind, Style, TINTS};
+use shade_core::dock::DockConfig;
+use shade_core::files::FilesConfig;
+use shade_core::icons;
+use shade_core::views::View;
+use shade_win::{assist, look, police, sys};
+
+use crate::fichiers::ops;
+use crate::{host, session, trace};
+
+pub const PAGES: [(&str, &str); 7] = [
+    ("Apparence", icons::PALETTE),
+    ("Modules", icons::BLOCKS),
+    ("Barre", icons::PANEL),
+    ("Explorateur", icons::FOLDER),
+    ("Services", icons::RSS),
+    ("Système", icons::SETTINGS),
+    ("À propos", icons::INFO),
+];
+
+// [CCO-01]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Flag {
+    Glass,
+    Bar,
+    Modules,
+    Module(Kind),
+    Ip,
+    Follow,
+    Replace,
+    WinKey,
+    Bin,
+    Auto,
+    Hidden,
+    Preview,
+    Actions,
+    Default,
+}
+
+// [CCO-02]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Knob {
+    Hard,
+    Blur,
+    Radius,
+    Modules,
+    Bar,
+    Text,
+    Icons,
+}
+
+impl Knob {
+    pub fn range(self) -> (f32, f32, f32, &'static str) {
+        match self {
+            Knob::Hard => (0.0, 100.0, 1.0, "%"),
+            Knob::Blur | Knob::Radius => (0.0, 60.0, 1.0, "px"),
+            Knob::Modules => (50.0, 200.0, 5.0, "%"),
+            Knob::Bar => (24.0, 56.0, 2.0, "px"),
+            Knob::Text => (11.0, 20.0, 0.5, "px"),
+            Knob::Icons => (40.0, 256.0, 8.0, "px"),
+        }
+    }
+
+    pub fn snap(self, part: f32) -> f32 {
+        let (lo, hi, step, _) = self.range();
+        (lo + ((hi - lo) * part.clamp(0.0, 1.0) / step).round() * step).clamp(lo, hi)
+    }
+}
+
+// [CCO-03]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum List {
+    Font,
+    Face,
+    Style,
+    Variant(Kind),
+    View,
+    Every,
+}
+
+// [CCO-04]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Go {
+    City,
+    Rss,
+    Stocks,
+    Sites,
+    Disks,
+    Ai,
+    Reset,
+    Trial,
+    Journal,
+    Folder,
+    Task,
+    Windows,
+    Page,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Cmd {
+    Page(usize),
+    Close,
+    Shrink,
+    Flip(Flag),
+    Slide(Knob),
+    Accent(String),
+    Tint(String),
+    Other(bool),
+    Choose(List),
+    Go(Go),
+}
+
+// [CCO-05]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ctl {
+    Switch(bool, Cmd),
+    Slider(f32, Knob),
+    Pick(String, Cmd),
+    Push(String, Cmd),
+    Colors(Vec<(String, Cmd)>, String, bool),
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Line {
+    pub label: String,
+    pub note: String,
+    pub ctl: Vec<Ctl>,
+}
+
+pub struct Section {
+    pub title: &'static str,
+    pub lines: Vec<Line>,
+}
+
+fn line(label: &str, note: &str, ctl: Vec<Ctl>) -> Line {
+    Line { label: label.into(), note: note.into(), ctl }
+}
+
+fn switch(on: bool, f: Flag) -> Ctl {
+    Ctl::Switch(on, Cmd::Flip(f))
+}
+
+fn push(t: &str, g: Go) -> Ctl {
+    Ctl::Push(t.into(), Cmd::Go(g))
+}
+
+// [CCO-06]
+pub struct State {
+    pub cfg: Config,
+    pub dock: DockConfig,
+    pub files: FilesConfig,
+    pub auto: bool,
+    pub follow: bool,
+    pub default: bool,
+    pub bar: bool,
+    pub modules: bool,
+}
+
+impl State {
+    pub fn read() -> Self {
+        let near = |n: &str| sys::config_path().map(|p| p.with_file_name(n));
+        Self {
+            cfg: look::config(),
+            dock: near("dock.json").and_then(|p| DockConfig::load(&p).ok()).unwrap_or_default(),
+            files: near("fichiers.json").map(|p| FilesConfig::load(&p)).unwrap_or_default(),
+            auto: sys::autostart("SHADE"),
+            follow: assist::linked(),
+            default: ops::is_default(),
+            bar: host::running(host::Part::Bar),
+            modules: host::running(host::Part::Modules),
+        }
+    }
+
+    pub fn knob(&mut self, k: Knob) -> &mut f32 {
+        match k {
+            Knob::Hard => &mut self.cfg.verre.durete,
+            Knob::Blur => &mut self.cfg.verre.flou,
+            Knob::Radius => &mut self.cfg.verre.arrondi,
+            Knob::Modules => &mut self.cfg.taille,
+            Knob::Bar => &mut self.dock.taille,
+            Knob::Text => &mut self.files.texte,
+            Knob::Icons => &mut self.files.taille_icones,
+        }
+    }
+
+    fn slider(&self, k: Knob) -> Ctl {
+        let c = match k {
+            Knob::Hard => self.cfg.verre.durete,
+            Knob::Blur => self.cfg.verre.flou,
+            Knob::Radius => self.cfg.verre.arrondi,
+            Knob::Modules => self.cfg.taille,
+            Knob::Bar => self.dock.taille,
+            Knob::Text => self.files.texte,
+            Knob::Icons => self.files.taille_icones,
+        };
+        Ctl::Slider(c, k)
+    }
+
+    // [CCO-07]
+    pub fn page(&self, n: usize) -> Vec<Section> {
+        match n {
+            0 => self.looks(),
+            1 => self.pieces(),
+            2 => self.bar(),
+            3 => self.explorer(),
+            4 => self.services(),
+            5 => self.system(),
+            _ => about(),
+        }
+    }
+
+    fn looks(&self) -> Vec<Section> {
+        let g = &self.cfg.verre;
+        let set = |v: &[(&str, &str)], f: fn(String) -> Cmd| v.iter().map(|(_, c)| (c.to_string(), f(c.to_string()))).collect();
+        let known = |v: &[(&str, &str)], now: &str| v.iter().any(|(_, c)| c.eq_ignore_ascii_case(now));
+        vec![
+            Section {
+                title: "Couleurs",
+                lines: vec![
+                    line("Accent", "", vec![Ctl::Colors(set(&ACCENTS, Cmd::Accent), g.accent.clone(), !known(&ACCENTS, &g.accent))]),
+                    line("Teinte du verre", "", vec![Ctl::Colors(set(&TINTS, Cmd::Tint), g.teinte.clone(), !known(&TINTS, &g.teinte))]),
+                ],
+            },
+            Section {
+                title: "Verre",
+                lines: vec![
+                    line("Effet de verre", "Le fond d’écran se devine derrière les fenêtres de SHADE.", vec![switch(g.actif, Flag::Glass)]),
+                    line("Dureté", "De transparent à opaque.", vec![self.slider(Knob::Hard)]),
+                    line("Flou", "", vec![self.slider(Knob::Blur)]),
+                    line("Arrondi", "Coins des fenêtres, des menus et des modules.", vec![self.slider(Knob::Radius)]),
+                ],
+            },
+            Section {
+                title: "Polices",
+                lines: vec![
+                    line(
+                        "Modules",
+                        "Celles de SHADE ou toute police installée dans Windows.",
+                        vec![Ctl::Pick(police::title(&self.cfg.police), Cmd::Choose(List::Font))],
+                    ),
+                    line("Barre, menus et explorateur", "", vec![Ctl::Pick(police::title(&self.cfg.interface), Cmd::Choose(List::Face))]),
+                ],
+            },
+        ]
+    }
+
+    fn pieces(&self) -> Vec<Section> {
+        let one = |k: &Kind| {
+            let p = self.cfg.modules.iter().find(|p| p.module == *k);
+            let v = k.variants();
+            let mut ctl = Vec::new();
+            if let Some(n) = p.and_then(|p| v.get(p.variante)) {
+                ctl.push(Ctl::Pick(n.to_string(), Cmd::Choose(List::Variant(*k))));
+            }
+            if *k == Kind::Disk {
+                ctl.insert(0, push("Disques…", Go::Disks));
+            }
+            ctl.push(switch(self.cfg.modules.iter().any(|p| p.module == *k && p.visible), Flag::Module(*k)));
+            line(k.label(), "", ctl)
+        };
+        vec![
+            Section {
+                title: "Ensemble",
+                lines: vec![
+                    line("Modules de bureau", "", vec![switch(self.modules, Flag::Modules)]),
+                    line("Style", "Dalles ou cercles.", vec![Ctl::Pick(style(self.cfg.style).into(), Cmd::Choose(List::Style))]),
+                    line("Taille", "", vec![self.slider(Knob::Modules)]),
+                    line("Position", "Chaque module se déplace à la souris, sur l’écran de votre choix.", vec![push("Tout replacer", Go::Reset)]),
+                ],
+            },
+            Section { title: "Modules", lines: Kind::ALL.iter().map(one).collect() },
+        ]
+    }
+
+    fn bar(&self) -> Vec<Section> {
+        let mut first = Vec::new();
+        if !session::alone() {
+            first.push(line("Barre SHADE", "", vec![switch(self.bar, Flag::Bar)]));
+            first.push(line(
+                "Remplacer la barre de Windows",
+                "Celle de Windows revient dès que SHADE se ferme.",
+                vec![switch(self.dock.remplacer_barre, Flag::Replace)],
+            ));
+        }
+        first.push(line(
+            "La touche Windows ouvre le menu SHADE",
+            "Quand la barre de Windows est remplacée.",
+            vec![switch(self.dock.touche_windows, Flag::WinKey)],
+        ));
+        vec![
+            Section { title: "Barre", lines: first },
+            Section {
+                title: "Contenu",
+                lines: vec![
+                    line("Taille des icônes", "", vec![self.slider(Knob::Bar)]),
+                    line("Corbeille", "", vec![switch(self.dock.corbeille, Flag::Bin)]),
+                    line("Assistants IA", "Liens ouverts par le bouton IA.", vec![push("Modifier…", Go::Ai)]),
+                ],
+            },
+        ]
+    }
+
+    fn explorer(&self) -> Vec<Section> {
+        let f = &self.files;
+        vec![
+            Section {
+                title: "Affichage",
+                lines: vec![
+                    line("Vue par défaut", "Un dossier réglé à part garde sa vue.", vec![Ctl::Pick(f.vue.label().into(), Cmd::Choose(List::View))]),
+                    line("Taille du texte", "", vec![self.slider(Knob::Text)]),
+                    line("Taille des icônes", "", vec![self.slider(Knob::Icons)]),
+                    line("Panneau d’aperçu", "", vec![switch(f.apercu, Flag::Preview)]),
+                    line("Barre d’actions", "", vec![switch(f.actions, Flag::Actions)]),
+                    line("Fichiers cachés", "", vec![switch(f.caches, Flag::Hidden)]),
+                ],
+            },
+            Section { title: "Windows", lines: vec![line("Ouvrir les dossiers et Win+E avec SHADE", "", vec![switch(self.default, Flag::Default)])] },
+        ]
+    }
+
+    fn services(&self) -> Vec<Section> {
+        let c = &self.cfg;
+        let some = |n: usize, one: &str| match n {
+            0 => "Rien pour l’instant.".to_string(),
+            1 => format!("1 {one}."),
+            n => format!("{n} {}s.", one.replace(' ', "s ")),
+        };
+        let every = if c.sites.minutes == 1 { "Chaque minute".into() } else { format!("Toutes les {} min", c.sites.minutes) };
+        let city = if c.meteo.ville.is_empty() { "Aucune ville : rien n’est demandé." } else { &c.meteo.ville };
+        vec![
+            Section {
+                title: "Sites et services à surveiller",
+                lines: vec![
+                    line("Adresses", &some(c.sites.cibles.len(), "adresse suivie"), vec![push("Modifier…", Go::Sites)]),
+                    line("Vérifier", "", vec![Ctl::Pick(every, Cmd::Choose(List::Every))]),
+                ],
+            },
+            Section {
+                title: "Informations",
+                lines: vec![
+                    line("Météo", city, vec![push("Modifier…", Go::City)]),
+                    line("Flux RSS", &some(c.rss.flux.len(), "flux suivi").replace("fluxs", "flux"), vec![push("Modifier…", Go::Rss)]),
+                    line("Bourse", &some(c.bourse.valeurs.len(), "valeur suivie"), vec![push("Modifier…", Go::Stocks)]),
+                    line("Adresse IP externe", "Demandée à api.ipify.org.", vec![switch(c.ip_externe, Flag::Ip)]),
+                    line("Usage de Claude Code", "Seulement ce que Claude Code affiche lui-même.", vec![switch(self.follow, Flag::Follow)]),
+                ],
+            },
+        ]
+    }
+
+    fn system(&self) -> Vec<Section> {
+        let mut first = vec![line("Démarrer avec Windows", "", vec![switch(self.auto, Flag::Auto)])];
+        if !session::alone() {
+            first.push(line("SHADE sans l’Explorateur de Windows", "Essai jusqu’au prochain redémarrage.", vec![push("Essayer…", Go::Trial)]));
+        }
+        let mut tools = vec![
+            line("Dossier des réglages", "", vec![push("Ouvrir", Go::Folder)]),
+            line("Gestionnaire des tâches", "", vec![push("Ouvrir", Go::Task)]),
+            line("Paramètres de Windows", "", vec![push("Ouvrir", Go::Windows)]),
+        ];
+        if trace::path().is_some_and(|p| p.is_file()) {
+            tools.insert(0, line("Journal de l’essai sans l’Explorateur", "", vec![push("Ouvrir", Go::Journal)]));
+        }
+        vec![Section { title: "Démarrage", lines: first }, Section { title: "Outils", lines: tools }]
+    }
+}
+
+pub fn style(s: Style) -> &'static str {
+    match s {
+        Style::Monolith => "Monolith",
+        Style::Orbit => "Orbit",
+    }
+}
+
+pub fn views() -> Vec<(View, &'static str)> {
+    View::ALL.iter().map(|v| (*v, v.label())).collect()
+}
+
+fn about() -> Vec<Section> {
+    vec![Section {
+        title: "SHADE",
+        lines: vec![
+            line("Version", env!("CARGO_PKG_VERSION"), vec![]),
+            line("Licence", "GPL-3.0. Logiciel libre, sans publicité ni télémétrie.", vec![push("Code source", Go::Page)]),
+            line("Réseau", "Aucune demande ne part vers Internet tant que vous n’avez pas configuré un service.", vec![]),
+        ],
+    }]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn curseurs_par_pas() {
+        assert_eq!((Knob::Hard.snap(0.5), Knob::Hard.snap(-1.0), Knob::Hard.snap(3.0)), (50.0, 0.0, 100.0));
+        assert_eq!((Knob::Bar.snap(0.51), Knob::Modules.snap(0.337)), (40.0, 100.0));
+    }
+}

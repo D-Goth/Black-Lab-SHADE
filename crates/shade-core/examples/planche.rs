@@ -8,6 +8,7 @@ use shade_core::layout::{Area, Item, arrange};
 use shade_core::modules::{Drive, Look, Moment, Remote, Snapshot, Track, draw, shapes, size};
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
+use shade_core::watch::{Health, Site};
 use tiny_skia::{Pixmap, PixmapPaint, Transform};
 
 fn sample() -> Snapshot {
@@ -69,6 +70,21 @@ fn sample() -> Snapshot {
             courbe: [4.0, 9.0, 22.0, 41.0, 63.0, 2.0, 11.0, 24.0, 38.0].iter().enumerate().map(|(i, p)| (1_799_990_000 + i as u64 * 900, *p)).collect(),
             sessions: [("a".to_string(), Session { nom: "projet".into(), etat: State::Travaille, vu: 1_799_999_990 })].into(),
         }),
+        sites: Remote::Ready(
+            [
+                ("Black-Lab", Health::Up, "42 ms"),
+                ("Boîte à outils", Health::Up, "61 ms"),
+                ("Base du NAS", Health::Down, "Hors ligne"),
+                ("API", Health::Warn, "404"),
+            ]
+            .map(|(n, h, t)| {
+                let mut s = Site { name: n.into(), ..Default::default() };
+                (0..26).for_each(|i| s.push(if i == 11 { Health::Warn } else { Health::Up }, String::new()));
+                s.push(h, t.into());
+                s
+            })
+            .into(),
+        ),
         media: Levels([0.92, 0.7, 0.55, 0.6, 0.4, 0.25, 0.1]),
         mic: Levels([0.5, 0.8, 0.35, 0.3, 0.2, 0.15, 0.0]),
         ..Default::default()
@@ -103,7 +119,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let spots = arrange(Area { w: page.width() as f32, h: page.height() as f32 }, &items);
     for (it, (x, y)) in items.iter().zip(spots) {
         let mut p = Pixmap::new(it.w.ceil() as u32, it.h.ceil() as u32).ok_or("taille")?;
-        let v = if it.kind.variants().is_empty() || it.kind == Kind::Clock { variant.min(1) } else { variant };
+        let v = variant.min(it.kind.variants().len().max(1) - 1);
         render(&mut p, Some(&back), (x, y), &shapes(it.kind, style, n, scale), &cfg.verre, scale);
         draw(&mut Canvas { pix: &mut p, font: &mut font, t: Transform::from_scale(scale, scale) }, it.kind, style, v, &snap, &look);
         page.draw_pixmap(x.round() as i32, y.round() as i32, p.as_ref(), &PixmapPaint::default(), Transform::identity(), None);

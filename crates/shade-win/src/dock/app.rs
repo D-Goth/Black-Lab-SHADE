@@ -13,14 +13,13 @@ use shade_core::dock::{self, App, Click, DockConfig, Item, Pin, WinTap};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::net;
-use shade_core::paint::Font;
 use shade_core::tray::{Bubble, Icon, Touch};
 use shade_core::ui::{Box2, Brush, Edit};
 use shade_win::audio::{Source, Volume};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor, Wallpaper};
-use shade_win::{assist, bus, image, prompt, shell, sys};
+use shade_win::{assist, bus, image, police, prompt, shell, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmFlush, DwmGetWindowAttribute};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -42,7 +41,7 @@ use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::Tasks;
 use super::tray::{self, Zone};
-use crate::{fichiers, host, session, trace};
+use crate::{fichiers, host, reglages, session, trace};
 use shade_win::panel::Panel;
 
 pub const WAKE: u32 = WM_APP + 1;
@@ -83,6 +82,7 @@ pub enum Then {
 
 #[derive(Debug, Clone)]
 pub enum Act {
+    Center,
     Show(isize),
     Launch(String),
     Bin,
@@ -347,7 +347,7 @@ impl Dock {
             dark_text: false,
             glass,
             turn: 0,
-            brush: Brush::new(Font::sans()?.with_fallback(shell::fallback)),
+            brush: police::brush().ok_or("police introuvable")?,
             start: Panel::new(CLASS, "Menu SHADE", WINDOW_EX_STYLE(0))?,
             tip: Panel::new(CLASS, "", WS_EX_NOACTIVATE | WS_EX_TRANSPARENT)?,
             view: Panel::new(CLASS, "Aperçus SHADE", WS_EX_NOACTIVATE)?,
@@ -578,7 +578,7 @@ impl Dock {
         if s != self.stamp {
             self.stamp = s;
             let g = look::config().verre;
-            if g != self.glass {
+            if police::refresh(&mut self.brush) | (g != self.glass) {
                 self.glass = g;
                 self.place();
             }
@@ -865,7 +865,7 @@ impl Dock {
 
     // [DAP-27]
     pub fn settings(&self) -> Vec<Row<Act>> {
-        let mut v = Vec::new();
+        let mut v = vec![Row::new("Centre de commande…", Act::Center).icon(icons::SETTINGS), Row::Line];
         if !session::alone() {
             v.push(Row::new("Remplacer la barre de Windows", Act::Replace).check(self.cfg.remplacer_barre));
             v.push(Row::new("Essayer sans l’Explorateur de Windows…", Act::Trial).icon(icons::DESKTOP));
@@ -1119,14 +1119,14 @@ fn perform(a: Act) {
             let _ = unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
         }),
         Act::EditAi => {
-            let now = with(|d| dock::pins_to_text(&d.cfg.ia)).unwrap_or_default();
-            if let Some(t) = prompt::ask("Assistants IA", "Un assistant par ligne : nom = adresse web ou programme.", &now, true) {
+            if let Some(t) = with(|d| d.cfg.clone()).and_then(|c| ask_ai(&c)) {
                 with(|d| {
                     d.cfg.ia = dock::pins_from_text(&t);
                     d.save();
                 });
             }
         }
+        Act::Center => reglages::open(),
         Act::Follow => assist::toggle(),
         Act::Journal => trace::path().iter().for_each(|p| sys::open(&p.display().to_string())),
         Act::Modules => host::enable(host::Part::Modules, !host::running(host::Part::Modules)),
@@ -1162,6 +1162,41 @@ fn perform(a: Act) {
             with(|d| d.act(a));
         }
     }
+}
+
+// [DAP-50]
+pub fn send(a: Act) {
+    if host::running(host::Part::Bar) {
+        let b = Box::into_raw(Box::new(a));
+        if !bus::post(ROOT.load(Ordering::Relaxed), bus::ACT, 0, b as isize) {
+            drop(unsafe { Box::from_raw(b) });
+        }
+        return;
+    }
+    let Some(p) = sys::config_path().map(|p| p.with_file_name("dock.json")) else { return };
+    let r = DockConfig::load(&p).and_then(|mut c| {
+        match a {
+            Act::Replace => c.remplacer_barre = !c.remplacer_barre,
+            Act::WinKey => c.touche_windows = !c.touche_windows,
+            Act::Bin => c.corbeille = !c.corbeille,
+            Act::Size(s) => c.taille = s,
+            Act::EditAi => {
+                if let Some(t) = ask_ai(&c) {
+                    c.ia = dock::pins_from_text(&t);
+                }
+            }
+            _ => {}
+        }
+        c.save(&p)
+    });
+    if let Err(e) = r {
+        sys::alert(&e.to_string());
+    }
+    bus::tell(bus::PREFS);
+}
+
+fn ask_ai(c: &DockConfig) -> Option<String> {
+    prompt::ask("Assistants IA", "Un assistant par ligne : nom = adresse web ou programme.", &dock::pins_to_text(&c.ia), true)
 }
 
 // [DAP-36]
@@ -1532,6 +1567,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     d.volume();
                 }
             });
+        }
+        bus::ACT => {
+            perform(*unsafe { Box::from_raw(l.0 as *mut Act) });
+            bus::tell(bus::PREFS);
         }
         bus::LOOK => {
             with(|d| {

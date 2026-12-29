@@ -8,12 +8,12 @@ use shade_core::archive::ArchiveError;
 use shade_core::desk::{DeskConfig, place};
 use shade_core::files::natural;
 use shade_core::icons;
-use shade_core::paint::{Align, Color, Font};
+use shade_core::paint::{Align, Color};
 use shade_core::ui::{Box2, Brush, Frame};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor, Wallpaper};
-use shade_win::{bus, prompt, shell, sys};
+use shade_win::{bus, police, prompt, shell, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -136,7 +136,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             cfg: path.as_deref().map(DeskConfig::load).unwrap_or_default(),
             path,
             icons: Icons::new(apps::painter(root)),
-            brush: Brush::new(Font::sans()?.with_fallback(shell::fallback)),
+            brush: police::brush().ok_or("police introuvable")?,
             accent: Color::hex(&look::config().verre.accent).unwrap_or(Color::WHITE),
             round: look::config().verre.arrondi,
             picked: HashSet::new(),
@@ -604,6 +604,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 let g = look::config().verre;
                 p.accent = Color::hex(&g.accent).unwrap_or(Color::WHITE);
                 p.round = g.arrondi;
+                police::refresh(&mut p.brush);
                 p.dirty();
             });
         }

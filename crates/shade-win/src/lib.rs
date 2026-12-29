@@ -11,6 +11,7 @@ pub mod menu;
 pub mod mixer;
 pub mod notes;
 pub mod panel;
+pub mod police;
 pub mod prompt;
 pub mod screen;
 pub mod shell;

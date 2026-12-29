@@ -13,13 +13,13 @@ use shade_core::files::{Entry, FilesConfig, Sort, extension, fold, shift, valid_
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::net::{self, Spot};
-use shade_core::paint::{Color, Font};
+use shade_core::paint::Color;
 use shade_core::ui::{Box2, Brush, Edit, Frame};
 use shade_core::views::{Step, View};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::Monitor;
-use shade_win::{bus, prompt, sys};
+use shade_win::{bus, police, prompt, sys};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -287,7 +287,7 @@ impl App {
         let mut a = Self {
             hwnd,
             frame: Frame::new(1, 1),
-            brush: Brush::new(Font::sans()?.with_fallback(ops::fallback)),
+            brush: police::brush().ok_or("police introuvable")?,
             k,
             dark_text: text_is_dark(&glass, None),
             blurred: glass.flou,
@@ -368,6 +368,7 @@ impl App {
     fn relook(&mut self) {
         self.recall();
         self.dirty();
+        police::refresh(&mut self.brush);
         self.glass = look::config().verre;
         self.dark_text = text_is_dark(&self.glass, self.back.as_ref().map(|b| &*b.0));
         self.based = None;
@@ -1433,6 +1434,17 @@ impl App {
         }
     }
 
+    // [FEN-55]
+    fn prefer(&mut self) {
+        let Some(c) = self.config.as_deref().filter(|p| p.exists()).map(FilesConfig::load) else { return };
+        let mine = FilesConfig { fenetre: self.cfg.fenetre, agrandie: self.cfg.agrandie, ..c };
+        if mine != self.cfg {
+            self.cfg = mine;
+            self.arrange();
+            self.dirty();
+        }
+    }
+
     fn closing(&mut self) {
         let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
         if unsafe { GetWindowPlacement(self.hwnd, &mut p) }.is_ok() {
@@ -2171,6 +2183,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         bus::LOOK => {
             with(App::relook);
+        }
+        bus::PREFS => {
+            with(App::prefer);
         }
         bus::FILES => {
             with(|a| {

@@ -62,6 +62,10 @@ CEN = "Panneaux de la barre"
 MIX = "Sorties audio et applications"
 LIE = "Réseau et Bluetooth"
 NOT = "Notifications de Windows"
+SUR = "Surveillance de services (shade-core)"
+POL = "Polices de Windows"
+FRM = "Saisies des modules"
+CCO = "Centre de commande"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -2860,3 +2864,207 @@ definition = "Type, date, taille et emplacement d’origine."
 [codes.DAP-49]
 titre = "Outils de Windows"
 definition = "Accès direct aux outils d’administration."
+
+[codes.SUR-01]
+titre = "Adresse suivie"
+definition = "Nom affiché et adresse d’un site ou d’un service."
+
+[codes.SUR-02]
+titre = "Réglages de la surveillance"
+definition = "Adresses suivies et minutes entre deux vérifications."
+
+[codes.SUR-03]
+titre = "Sorte de vérification"
+definition = "Page web, ou port d’une machine. Toute autre forme d’adresse est refusée."
+
+[codes.SUR-04]
+titre = "État d’un service"
+definition = "En ligne, à surveiller, en panne ou pas encore vérifié."
+
+[codes.SUR-05]
+titre = "Service suivi"
+definition = "Dernier état, texte affiché et historique récent."
+
+[codes.SUR-06]
+titre = "Liste en texte"
+definition = "Une ligne par service, « nom = adresse ». Les lignes incomprises sont rendues à part."
+
+[codes.SUR-07]
+titre = "Lecture de la réponse"
+definition = "Code HTTP traduit en état : 401 et 403 comptent comme en ligne, car le serveur répond."
+
+[codes.SUR-08]
+titre = "Historique"
+definition = "Garde les trente derniers états."
+
+[codes.POL-01]
+titre = "Polices installées"
+definition = "Liste des familles de Windows, sans les polices en points ni les symboles."
+
+[codes.POL-02]
+titre = "Lecture d’une police"
+definition = "Demande à Windows les tables d’une police, si la famille trouvée est bien celle demandée."
+
+[codes.POL-03]
+titre = "Assemblage d’une police"
+definition = "Réunit les tables lues en un fichier de police complet, y compris pour une collection."
+
+[codes.POL-04]
+titre = "Police choisie"
+definition = "Police de SHADE, police de Windows ou fichier. Rien si elle ne peut pas être dessinée."
+
+[codes.POL-05]
+titre = "Pinceau de l’interface"
+definition = "Pinceau avec la police choisie pour la barre, les menus et les fenêtres, renouvelé si elle change."
+
+[codes.FRM-01]
+titre = "Module affiché"
+definition = "Montre un module dès que son service est réglé."
+
+[codes.FRM-02]
+titre = "Saisie de la ville"
+definition = "Ville de la météo."
+
+[codes.FRM-03]
+titre = "Saisie des flux"
+definition = "Adresses des flux RSS."
+
+[codes.FRM-04]
+titre = "Saisie des valeurs"
+definition = "Codes de bourse."
+
+[codes.FRM-05]
+titre = "Saisie des services"
+definition = "Adresses à surveiller, avec la liste des lignes incomprises."
+
+[codes.FRM-06]
+titre = "Choix des disques"
+definition = "Une case par disque trouvé. Les disques décochés sont retenus même débranchés."
+
+[codes.CCO-01]
+titre = "Interrupteurs"
+definition = "Réglages à deux états du centre de commande."
+
+[codes.CCO-02]
+titre = "Curseurs"
+definition = "Réglages chiffrés, avec bornes, pas et unité."
+
+[codes.CCO-03]
+titre = "Listes"
+definition = "Réglages à choisir dans un menu."
+
+[codes.CCO-04]
+titre = "Boutons"
+definition = "Actions et saisies ouvertes depuis le centre de commande."
+
+[codes.CCO-05]
+titre = "Éléments d’une ligne"
+definition = "Interrupteur, curseur, liste, bouton ou couleurs."
+
+[codes.CCO-06]
+titre = "État des réglages"
+definition = "Lecture des trois fichiers de réglages et de l’état des parties."
+
+[codes.CCO-07]
+titre = "Pages"
+definition = "Contenu de chaque page, construit à partir de l’état."
+
+[codes.CCO-08]
+titre = "Ouverture"
+definition = "Une seule fenêtre, sur son propre fil. Une seconde demande la ramène devant."
+
+[codes.CCO-09]
+titre = "Fenêtre"
+definition = "Création, icône et boucle des messages."
+
+[codes.CCO-10]
+titre = "Messages"
+definition = "Souris, clavier et changements venus des autres parties."
+
+[codes.CCO-11]
+titre = "Exécution"
+definition = "Applique une commande, hors de l’accès à la fenêtre."
+
+[codes.CCO-12]
+titre = "Réglages de l’explorateur"
+definition = "Écrit le fichier puis prévient les fenêtres ouvertes."
+
+[codes.CCO-13]
+titre = "Choix dans une liste"
+definition = "Menu placé sous le bouton."
+
+[codes.CCO-14]
+titre = "Valeur d’un curseur"
+definition = "Écrit le réglage dans la partie concernée."
+
+[codes.CCO-15]
+titre = "Taille"
+definition = "Fenêtre centrée, limitée à la place libre de l’écran."
+
+[codes.CCO-16]
+titre = "Changement d’écran"
+definition = "Reprend l’échelle et le verre de l’écran d’arrivée."
+
+[codes.CCO-17]
+titre = "Relecture"
+definition = "Reprend les réglages changés ailleurs, sauf pendant un glissement."
+
+[codes.CCO-18]
+titre = "Envoi différé"
+definition = "Limite les écritures pendant qu’un curseur bouge."
+
+[codes.CCO-19]
+titre = "Souris"
+definition = "Curseurs, défilement, déplacement de la fenêtre et clics."
+
+[codes.CCO-20]
+titre = "Clavier"
+definition = "Pages aux flèches, éléments avec Tab, action avec Espace ou Entrée, Échap pour fermer."
+
+[codes.CCO-21]
+titre = "Dessin"
+definition = "Volet des pages, titre et cartes défilantes."
+
+[codes.CCO-22]
+titre = "Ligne"
+definition = "Libellé, note et éléments alignés à droite."
+
+[codes.CCO-23]
+titre = "Élément"
+definition = "Dessin et zone cliquable de chaque élément."
+
+[codes.PNT-16]
+titre = "Famille de police"
+definition = "Police normale et sa version grasse dans deux fichiers."
+
+[codes.MOD-33]
+titre = "Barre ou segments"
+definition = "Niveau d’un disque, plein ou découpé."
+
+[codes.MOD-34]
+titre = "Couleur d’un état"
+definition = "Vert, ambre, rouge ou gris selon l’état d’un service."
+
+[codes.SVC-10]
+titre = "Suivi des services"
+definition = "Vérifie toutes les adresses en même temps, sur un fil à part, et garde leur historique."
+
+[codes.SVC-11]
+titre = "Vérification"
+definition = "Page web ou port : temps de réponse, ou raison de l’échec."
+
+[codes.APP-34]
+titre = "Service sous la souris"
+definition = "Adresse web à ouvrir au clic."
+
+[codes.FEN-55]
+titre = "Réglages relus"
+definition = "Applique aux fenêtres ouvertes les réglages changés dans le centre de commande."
+
+[codes.DAP-50]
+titre = "Commande venue d’ailleurs"
+definition = "Transmet une action à la barre, ou l’écrit dans son fichier si elle est fermée."
+
+[codes.ASP-05]
+titre = "Changement avec message"
+definition = "Modifie les réglages et affiche l’erreur éventuelle."

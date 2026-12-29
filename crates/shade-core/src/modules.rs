@@ -9,6 +9,7 @@ use crate::glass::Shape;
 use crate::icons;
 use crate::paint::{Align, Canvas, Color};
 use crate::spectrum::Levels;
+use crate::watch::{Health, KEPT, Site, summary};
 
 pub const TILE_H: f32 = 260.0;
 pub const DISC: f32 = 160.0;
@@ -82,6 +83,7 @@ pub struct Snapshot {
     pub news_at: usize,
     pub quotes: Remote<Vec<Quote>>,
     pub usage: Remote<Usage>,
+    pub sites: Remote<Vec<Site>>,
     pub clock: u64,
     pub media: Levels,
     pub mic: Levels,
@@ -135,6 +137,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
             match k {
                 Kind::Clock => 280.0,
                 Kind::Disk => 360.0,
+                Kind::Sites => 330.0,
                 Kind::System => 440.0,
                 Kind::Rss => 440.0,
                 Kind::Ip | Kind::Stocks | Kind::Usage => 230.0,
@@ -189,8 +192,8 @@ pub fn beat(hz: u32) -> u32 {
 }
 
 // [MOD-27]
-pub fn gliding(k: Kind, s: Style) -> bool {
-    s == Style::Monolith && matches!(k, Kind::System | Kind::Network)
+pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
+    s == Style::Monolith && (k == Kind::Network || k == Kind::System && variant == 0)
 }
 
 // [MOD-11]
@@ -382,6 +385,19 @@ impl Pen<'_, '_> {
                 self.week(28.0, 24.0, 186.0, 16.0);
                 self.mid(m, 222.0, 18.0, &n.year.to_string(), false, soft);
             }
+            Kind::Disk if self.v > 0 => {
+                self.title(m, 28.0, "Stockage");
+                let n = d.drives.len().clamp(1, 6);
+                let step = 200.0 / n as f32;
+                for (i, v) in d.drives.iter().take(6).enumerate() {
+                    let y = 46.0 + step * (i as f32 + 0.5);
+                    let col = if v.used > 80.0 { ac } else { fg };
+                    self.c.text(20.0, y - 1.0, 17.0, &v.name, Align::Left, true, ac);
+                    self.c.text(56.0, y - 1.0, 13.0, &format!("{} libres", v.free), Align::Left, false, soft);
+                    self.c.text(340.0, y - 1.0, 15.0, &pct(v.used), Align::Right, true, col);
+                    self.meter(20.0, y + 7.0, 320.0, v.used / 100.0, col);
+                }
+            }
             Kind::Disk => {
                 self.title(m, 28.0, "Stockage");
                 let n = d.drives.len().min(6);
@@ -406,6 +422,9 @@ impl Pen<'_, '_> {
                     self.mid(x, 130.0, 38.0, v, true, fg);
                     self.mid(x, 150.0, 13.0, &clip(s, 13), false, soft);
                     self.mid(x, 176.0, 15.0, n, false, fg);
+                }
+                if self.v == 1 {
+                    return self.logo(w - 20.0, 240.0);
                 }
                 let pos = (d.phase * 9.0) % 22.0;
                 let pos = if pos > 11.0 { 22.0 - pos } else { pos };
@@ -522,6 +541,31 @@ impl Pen<'_, '_> {
                     s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
                 }
             }
+            Kind::Sites => {
+                self.title(m, 30.0, "Services web");
+                match &d.sites {
+                    Remote::Ready(v) if !v.is_empty() => {
+                        for i in 0..4.min(v.len()) {
+                            let at = if v.len() > 4 { d.news_at + i } else { i };
+                            let s = &v[at % v.len()];
+                            let y = 62.0 + i as f32 * 45.0;
+                            let col = self.health(s.health);
+                            self.c.disc(22.0, y - 4.5, 4.0, col);
+                            self.c.text(34.0, y, 14.0, &clip(&s.name, 22), Align::Left, true, fg);
+                            self.c.text(312.0, y, 13.0, &clip(&s.note, 13), Align::Right, false, if s.health == Health::Up { soft } else { col });
+                            for n in 0..KEPT {
+                                let h = (n + s.past.len()).checked_sub(KEPT).and_then(|n| s.past.get(n));
+                                let c = h.map_or(fg.alpha(0.1), |h| self.health(*h).alpha(0.85));
+                                self.c.rrect(18.0 + n as f32 * 9.84, y + 9.0, 7.0, 11.0, 1.5, c);
+                            }
+                        }
+                        let (up, down) = summary(v);
+                        let t = if down > 0 { format!("{up} en ligne  ·  {down} en panne") } else { format!("{up} en ligne sur {}", v.len()) };
+                        self.mid(m, 247.0, 12.0, &t, false, if down > 0 { Color::RED } else { soft });
+                    }
+                    s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
+                }
+            }
             Kind::Usage => {
                 self.title(m, 30.0, "Usage IA");
                 match &d.usage {
@@ -562,7 +606,7 @@ impl Pen<'_, '_> {
                 }
             }
         }
-        if !matches!(k, Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media | Kind::Usage) {
+        if !matches!(k, Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media | Kind::Usage | Kind::Sites) {
             self.logo(w - 20.0, 240.0);
         }
     }
@@ -644,7 +688,14 @@ impl Pen<'_, '_> {
                 }
                 Kind::Disk => {
                     if let Some(v) = d.drives.get(i) {
-                        self.ring(80.0, 80.0, 75.0, v.used / 100.0, 5.0, ac);
+                        if self.v == 2 {
+                            for n in 0..40 {
+                                let on = (n as f32) < v.used * 0.4;
+                                self.c.arc(80.0, 80.0, 73.0, -90.0 + n as f32 * 9.0, 5.5, 8.0, if on { ac } else { fg.alpha(0.13) });
+                            }
+                        } else {
+                            self.ring(80.0, 80.0, 75.0, v.used / 100.0, 5.0, ac);
+                        }
                         self.title(80.0, 42.0, &v.name);
                         self.mid(80.0, 100.0, 46.0, &pct(v.used), true, fg);
                         self.mid(80.0, 124.0, 14.0, &v.free, false, soft);
@@ -740,6 +791,20 @@ impl Pen<'_, '_> {
                         self.state(80.0, 78.0, "Clic droit, Services", &s.kind());
                     }
                 },
+                Kind::Sites => {
+                    self.title(80.0, 40.0, "Services");
+                    match &d.sites {
+                        Remote::Ready(v) if !v.is_empty() => {
+                            let (up, down) = summary(v);
+                            let col = if down > 0 { Color::RED } else { ac };
+                            self.ring(80.0, 80.0, 75.0, up as f32 / v.len() as f32, 5.0, col);
+                            self.mid(80.0, 98.0, 40.0, &format!("{up}/{}", v.len()), true, fg);
+                            let t = v.iter().find(|s| s.health == Health::Down).map_or("en ligne".into(), |s| clip(&s.name, 14));
+                            self.mid(80.0, 122.0, 13.0, &t, false, if down > 0 { col } else { soft });
+                        }
+                        s => self.state(80.0, 78.0, "Clic droit, Services", &s.kind()),
+                    }
+                }
                 Kind::Usage => {
                     self.title(80.0, 42.0, ["5 heures", "7 jours"][i]);
                     match &d.usage {
@@ -756,6 +821,31 @@ impl Pen<'_, '_> {
             }
         }
         self.c.t = keep;
+    }
+
+    // [MOD-33]
+    fn meter(&mut self, x: f32, y: f32, w: f32, v: f32, col: Color) {
+        let (v, off) = (v.clamp(0.0, 1.0), self.l.fg.alpha(0.12));
+        if self.v == 2 {
+            let n = (w / 8.0) as usize;
+            for i in 0..n {
+                let on = (i as f32 + 0.5) < v * n as f32;
+                self.c.rrect(x + i as f32 * 8.0, y - 1.0, 5.5, 10.0, 1.5, if on { col } else { off });
+            }
+        } else {
+            self.c.rrect(x, y, w, 7.0, 3.5, off);
+            self.c.rrect(x, y, (w * v).max(7.0), 7.0, 3.5, col);
+        }
+    }
+
+    // [MOD-34]
+    fn health(&self, h: Health) -> Color {
+        match h {
+            Health::Up => Color::GREEN,
+            Health::Warn => Color::AMBER,
+            Health::Down => Color::RED,
+            Health::Unknown => self.l.fg.alpha(0.35),
+        }
     }
 
     // [MOD-31]

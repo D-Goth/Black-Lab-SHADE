@@ -15,12 +15,12 @@ use shade_core::files::{count, place_name, weight};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::net;
-use shade_core::paint::{Align, Color, Font};
+use shade_core::paint::{Align, Color};
 use shade_core::transfer::{Clash, Disk, Gauge, Pace, Refusal, plan, run};
 use shade_core::ui::{Box2, Brush};
 use shade_win::panel::{Panel, Skin};
 use shade_win::screen::{self, Monitor};
-use shade_win::{bus, look, shell, sys};
+use shade_win::{bus, look, police, sys};
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -485,7 +485,7 @@ impl Card {
         let back = glass.actif.then(|| screen::shared(&monitor, &all, glass.flou)).flatten().map(|b| b.0);
         Some(Self {
             panel: Panel::new(CLASS, "Transfert SHADE", WS_EX_NOACTIVATE).ok()?,
-            brush: Brush::new(Font::sans().ok()?.with_fallback(shell::fallback)),
+            brush: police::brush()?,
             ink: if text_is_dark(&glass, back.as_deref()) { Color::INK } else { Color::WHITE },
             accent: Color::hex(&glass.accent).unwrap_or(Color::WHITE),
             k: monitor.dpi,

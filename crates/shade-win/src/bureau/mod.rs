@@ -1,4 +1,5 @@
 pub mod app;
+pub mod forms;
 mod menu;
 pub mod sensors;
 mod services;

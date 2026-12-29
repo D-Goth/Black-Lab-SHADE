@@ -20,3 +20,4 @@ pub mod transfer;
 pub mod tray;
 pub mod ui;
 pub mod views;
+pub mod watch;

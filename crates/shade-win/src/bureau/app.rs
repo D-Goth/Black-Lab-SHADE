@@ -11,6 +11,7 @@ use shade_core::layout::{Area, Item, arrange, snap};
 use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, beat, draw, gliding, shapes, size};
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
+use shade_core::watch::{Health, Probe, probe};
 use tiny_skia::{Pixmap, Transform};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -24,11 +25,11 @@ use shade_win::audio::{Meter, Source, Volume};
 use shade_win::screen::{self, Monitor, Wallpaper};
 use shade_win::surface::Surface;
 use shade_win::tempo::{self, Tempo};
-use shade_win::{assist, bus, look, prompt, sys};
+use shade_win::{assist, bus, look, police, shell, sys};
 
 use super::menu::{self, Action};
-use super::{Life, sensors, services};
-use crate::{host, session};
+use super::{Life, forms, sensors, services};
+use crate::{host, reglages, session};
 
 const PULSE: u32 = WM_APP + 2;
 const CLOCK: usize = 1;
@@ -127,9 +128,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn font_of(name: &str) -> Font {
-    let own = (!matches!(name, "doto" | "dmsans")).then(|| std::fs::read(name).ok().and_then(|b| Font::from_bytes(b, [400.0, 700.0]).ok())).flatten();
-    own.or_else(|| if name == "dmsans" { Font::sans().ok() } else { Font::doto().ok() })
-        .unwrap_or_else(|| unreachable!("polices intégrées vérifiées par les tests"))
+    let safe = || Font::doto().ok().map(|f| f.with_fallback(shell::fallback));
+    police::find(name).or_else(safe).unwrap_or_else(|| unreachable!("polices intégrées vérifiées par les tests"))
 }
 
 fn moment() -> Moment {
@@ -165,7 +165,7 @@ impl App {
         let shared = Arc::new(Mutex::new(cfg.clone()));
         let want = Arc::new(AtomicBool::new(false));
         let life = Life::next();
-        sensors::start(snap.clone(), life);
+        sensors::start(snap.clone(), shared.clone(), life);
         services::start(snap.clone(), shared.clone(), life);
         Ok(Self {
             root,
@@ -274,7 +274,7 @@ impl App {
         for m in &self.modules {
             let _ = unsafe { ShowWindow(m.hwnd, SW_SHOWNOACTIVATE) };
         }
-        self.raised = false;
+        self.raised = true;
         self.sink();
         self.listen();
         let hz = self.modules.iter().filter_map(|m| self.monitors.get(m.screen)).map(screen::refresh).max().unwrap_or(60);
@@ -356,7 +356,7 @@ impl App {
                 if show && l != m.shown {
                     self.paint(n);
                 }
-            } else if glide && show && gliding(p.module, self.cfg.style_of(p)) {
+            } else if glide && show && gliding(p.module, self.cfg.style_of(p), p.variante) {
                 self.paint(n);
             }
         }
@@ -545,8 +545,8 @@ impl App {
             }
             Action::Size(v) => c.taille = v,
             Action::Font(v) => {
-                c.police = v.into();
-                self.font = font_of(v);
+                self.font = font_of(&v);
+                c.police = v;
             }
             Action::PublicIp => c.ip_externe = !c.ip_externe,
             Action::Reset => c.modules.iter_mut().for_each(|p| p.position = None),
@@ -585,6 +585,25 @@ impl App {
         match &s.news {
             Remote::Ready(v) if !v.is_empty() => v.get((s.news_at + ((y - 52.0) / 48.0) as usize) % v.len()).cloned(),
             _ => None,
+        }
+    }
+
+    // [APP-34]
+    fn site(&self, index: usize, y: f32) -> Option<String> {
+        let p = self.cfg.modules.get(index).filter(|p| p.module == Kind::Sites)?;
+        let s = self.snap.lock().ok()?;
+        let Remote::Ready(v) = &s.sites else { return None };
+        let n = match self.cfg.style_of(p) {
+            Style::Monolith if (44.0..230.0).contains(&y) => {
+                let row = ((y - 44.0) / 45.0) as usize;
+                (row < v.len()).then_some(if v.len() > 4 { (s.news_at + row) % v.len() } else { row })?
+            }
+            Style::Orbit => v.iter().position(|s| s.health == Health::Down).unwrap_or(0),
+            Style::Monolith => return None,
+        };
+        match probe(&v.get(n)?.target)? {
+            Probe::Web(u) => Some(u),
+            Probe::Port(..) => None,
         }
     }
 }
@@ -675,57 +694,24 @@ fn open_menu(h: HWND) {
     });
     let Some((cfg, index, monitors, at)) = data else { return };
     let Some(a) = menu::show(&cfg, index, &monitors, at.as_deref()) else { return };
-    let lines = |t: String| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect::<Vec<_>>();
-    let edit = |f: &dyn Fn(&mut Config)| {
-        with(|a| {
-            f(&mut a.cfg);
-            a.cfg = a.cfg.clone().sanitize();
-            a.save();
-            a.rebuild();
-        });
-    };
-    let reveal = |c: &mut Config, k: Kind| c.modules.iter_mut().filter(|p| p.module == k).for_each(|p| p.visible = true);
     match a {
         Action::Quit => host::enable(host::Part::Modules, false),
         Action::Look(l) => look::apply(l),
         Action::Follow => {
             assist::toggle();
-            edit(&|c| reveal(c, Kind::Usage));
+            look::change(|c| c.modules.iter_mut().filter(|p| p.module == Kind::Usage).for_each(|p| p.visible = true));
         }
         Action::OpenConfig => {
             if let Some(p) = with(|a| a.path.display().to_string()) {
                 sys::open(&p);
             }
         }
-        Action::City => {
-            let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLaissez vide pour désactiver la météo.";
-            if let Some(t) = prompt::ask("Météo", help, &cfg.meteo.ville, false) {
-                edit(&|c| {
-                    c.meteo.ville = t.trim().chars().take(80).collect();
-                    reveal(c, Kind::Weather);
-                });
-            }
-        }
-        Action::Rss => {
-            let help = "Une adresse de flux par ligne (RSS ou Atom).\nLaissez vide pour désactiver le module.";
-            if let Some(t) = prompt::ask("Flux RSS", help, &cfg.rss.flux.join("\n"), true) {
-                let v = lines(t);
-                edit(&|c| {
-                    c.rss.flux.clone_from(&v);
-                    reveal(c, Kind::Rss);
-                });
-            }
-        }
-        Action::Stocks => {
-            let help = "Un code par ligne, au format Yahoo Finance.\nExemples : ^FCHI (CAC 40), AIR.PA (Airbus), BTC-EUR.";
-            if let Some(t) = prompt::ask("Bourse", help, &cfg.bourse.valeurs.join("\n"), true) {
-                let v = lines(t.to_uppercase());
-                edit(&|c| {
-                    c.bourse.valeurs.clone_from(&v);
-                    reveal(c, Kind::Stocks);
-                });
-            }
-        }
+        Action::City => forms::city(),
+        Action::Rss => forms::rss(),
+        Action::Stocks => forms::stocks(),
+        Action::Sites => forms::sites(),
+        Action::Disks => forms::disks(),
+        Action::Center => reglages::open(),
         a => {
             with(|app| app.apply(index, a));
         }
@@ -771,9 +757,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             with(|a| {
                 if let Some(i) = a.drop_at(h) {
                     let k = a.find(h).map(|n| a.modules[n].scale).unwrap_or(1.0);
-                    match a.headline(i, y / k) {
-                        Some(n) => n.link.iter().for_each(|l| sys::open(l)),
-                        None => a.click(i),
+                    match (a.headline(i, y / k), a.site(i, y / k)) {
+                        (Some(n), _) => n.link.iter().for_each(|l| sys::open(l)),
+                        (_, Some(l)) => sys::open(&l),
+                        _ => a.click(i),
                     }
                 }
             });

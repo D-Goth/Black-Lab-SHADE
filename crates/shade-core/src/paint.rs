@@ -65,7 +65,9 @@ pub type Finder = fn(char) -> Option<Vec<u8>>;
 
 // [PNT-04]
 pub struct Font {
+    pub name: String,
     data: Vec<u8>,
+    strong: Option<Vec<u8>>,
     more: Vec<Vec<u8>>,
     find: Option<Finder>,
     dots: bool,
@@ -105,12 +107,20 @@ impl Font {
     // [PNT-05]
     pub fn from_bytes(data: Vec<u8>, weights: [f32; 2]) -> Result<Self, FontError> {
         Face::parse(&data, 0)?;
-        let mut f = Self { data, more: Vec::new(), find: None, dots: false, weights, scale: 1.0, cache: HashMap::new() };
+        let mut f = Self { name: String::new(), data, strong: None, more: Vec::new(), find: None, dots: false, weights, scale: 1.0, cache: HashMap::new() };
         let sample = "0123456789% GoRAM";
         let w = f.raw_width(sample, true);
         if w > 0.0 {
             f.scale = (sample.chars().count() as f32 * ADVANCE / w).clamp(0.5, 1.35);
         }
+        Ok(f)
+    }
+
+    // [PNT-16]
+    pub fn family(plain: Vec<u8>, strong: Option<Vec<u8>>) -> Result<Self, FontError> {
+        let mut f = Self::from_bytes(plain, [400.0, 700.0])?;
+        f.strong = strong.filter(|d| Face::parse(d, 0).is_ok());
+        f.cache.clear();
         Ok(f)
     }
 
@@ -156,6 +166,7 @@ impl Font {
             let g = (self.dots && matches!(c, ':' | '.'))
                 .then(|| Self::dot(c))
                 .flatten()
+                .or_else(|| self.strong.as_ref().filter(|_| bold).and_then(|d| Self::load(d, c, 700.0)))
                 .or_else(|| Self::load(&self.data, c, self.weights[bold as usize]))
                 .or_else(|| Self::load(SANS, c, w))
                 .or_else(|| self.more.iter().find_map(|d| Self::load(d, c, w)))

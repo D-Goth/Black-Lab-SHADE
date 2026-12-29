@@ -19,6 +19,13 @@ pub enum Look {
 
 const HARD: [(&str, f32); 6] = [("Très clair", 25.0), ("Clair", 45.0), ("Fumé", 62.0), ("Sombre", 80.0), ("Très sombre", 92.0), ("Opaque", 100.0)];
 
+// [ASP-05]
+pub fn change(f: impl FnOnce(&mut Config)) {
+    if let Err(e) = edit(f) {
+        sys::alert(&e.to_string());
+    }
+}
+
 pub fn config() -> Config {
     sys::config_path().and_then(|p| Config::load(&p).ok()).unwrap_or_default()
 }

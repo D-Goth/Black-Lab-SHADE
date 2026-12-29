@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use shade_core::config::Config;
 use shade_core::modules::{Drive, Snapshot, Track, busiest};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Sessions,
@@ -29,9 +30,9 @@ use super::Life;
 use shade_win::sys::{reg_text, wide};
 
 // [SEN-01]
-pub fn start(snap: Arc<Mutex<Snapshot>>, life: Life) {
+pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
     let s = snap.clone();
-    thread::spawn(move || watch(&s, life));
+    thread::spawn(move || watch(&s, &cfg, life));
     thread::spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         while life.on() {
@@ -45,12 +46,13 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, life: Life) {
 }
 
 // [SEN-02]
-fn watch(snap: &Mutex<Snapshot>, life: Life) {
+fn watch(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
     let (cpu_name, gpu_name, host) = (cpu_name(), gpu_name(), host());
     let mut gpu = Gpu::open();
     let mut prev = cpu_times();
     let (mut bytes, mut at) = (traffic(), Instant::now());
     let mut hist: VecDeque<(f32, f32)> = VecDeque::from(vec![(0.0, 0.0); 40]);
+    let mut hidden = Vec::new();
     for turn in 0u64.. {
         thread::sleep(Duration::from_millis(if turn == 0 { 250 } else { 1000 }));
         if !life.on() {
@@ -71,7 +73,9 @@ fn watch(snap: &Mutex<Snapshot>, life: Life) {
         if turn % 15 == 14 {
             gpu = Gpu::open();
         }
-        let disks = (turn % 15 == 0).then(drives);
+        let hide = cfg.lock().map(|c| c.disques_masques.clone()).unwrap_or_default();
+        let disks = (turn % 15 == 0 || hide != hidden).then(|| drives(&hide));
+        hidden = hide;
         let ip = (turn % 15 == 0).then(local_ip);
         let Ok(mut s) = snap.lock() else { return };
         s.cpu = if total > 0.0 { (1.0 - idle / total).clamp(0.0, 1.0) * 100.0 } else { 0.0 };
@@ -116,19 +120,24 @@ fn memory() -> (f32, String) {
 }
 
 // [SEN-05]
-fn drives() -> Vec<Drive> {
+pub fn letters() -> Vec<String> {
     let mask = unsafe { GetLogicalDrives() };
     (0..26u8)
         .filter(|i| mask & (1 << i) != 0)
-        .filter_map(|i| {
-            let c = (b'A' + i) as char;
-            let root = HSTRING::from(format!("{c}:\\"));
-            if !matches!(unsafe { GetDriveTypeW(&root) }, DRIVE_FIXED | DRIVE_REMOVABLE | DRIVE_REMOTE) {
-                return None;
-            }
+        .map(|i| format!("{}:", (b'A' + i) as char))
+        .filter(|n| matches!(unsafe { GetDriveTypeW(&HSTRING::from(format!("{n}\\"))) }, DRIVE_FIXED | DRIVE_REMOVABLE | DRIVE_REMOTE))
+        .collect()
+}
+
+fn drives(hidden: &[String]) -> Vec<Drive> {
+    letters()
+        .into_iter()
+        .filter(|n| !hidden.contains(n))
+        .filter_map(|name| {
+            let root = HSTRING::from(format!("{name}\\"));
             let (mut free, mut total) = (0u64, 0u64);
             unsafe { GetDiskFreeSpaceExW(&root, Some(&mut free), Some(&mut total), None) }.ok()?;
-            (total > 0).then(|| Drive { name: format!("{c}:"), used: (1.0 - free as f64 / total as f64) as f32 * 100.0, free: capacity(free) })
+            (total > 0).then(|| Drive { name, used: (1.0 - free as f64 / total as f64) as f32 * 100.0, free: capacity(free) })
         })
         .collect()
 }

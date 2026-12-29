@@ -11,6 +11,8 @@ mod host;
 #[cfg(windows)]
 mod plan;
 #[cfg(windows)]
+mod reglages;
+#[cfg(windows)]
 mod session;
 #[cfg(windows)]
 mod trace;

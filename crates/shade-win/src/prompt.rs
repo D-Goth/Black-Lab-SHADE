@@ -4,7 +4,7 @@ use std::sync::Arc;
 use shade_core::config::Glass;
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
-use shade_core::paint::{Align, Color, Font};
+use shade_core::paint::{Align, Color};
 use shade_core::ui::{Box2, Brush, Edit};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -15,7 +15,7 @@ use windows::core::{PCWSTR, w};
 use crate::menu::{self, Place, Row};
 use crate::panel::{Panel, Skin};
 use crate::screen::{self, Monitor};
-use crate::{clip, look, shell};
+use crate::{clip, look, police};
 
 const CLASS: PCWSTR = w!("ShadeSaisie");
 const WIDE: f32 = 470.0;
@@ -324,7 +324,7 @@ impl Card {
             .clone();
         let glass = look::config().verre;
         let back = glass.actif.then(|| screen::shared(&monitor, &all, glass.flou)).flatten().map(|b| b.0);
-        let mut brush = Brush::new(Font::sans().ok()?.with_fallback(shell::fallback));
+        let mut brush = police::brush()?;
         let mut help = if f.help.is_empty() { Vec::new() } else { brush.flow(f.help, 13.0, WIDE - EDGE * 2.0) };
         help.truncate(24);
         let n = f.fields.len();

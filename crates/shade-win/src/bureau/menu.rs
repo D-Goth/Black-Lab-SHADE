@@ -15,10 +15,13 @@ pub enum Action {
     Send(String),
     Look(Look),
     Size(f32),
-    Font(&'static str),
+    Font(String),
     City,
     Rss,
     Stocks,
+    Sites,
+    Disks,
+    Center,
     Follow,
     PublicIp,
     OpenConfig,
@@ -28,7 +31,7 @@ pub enum Action {
 
 // [MNU-03]
 pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: Option<&str>) -> Option<Action> {
-    use Action::{City, Font, Hide, ModuleStyle, OpenConfig, PublicIp, Quit, Reset, Rss, Send, Size, Stocks, Toggle, Variant};
+    use Action::{Center, City, Disks, Font, Hide, ModuleStyle, OpenConfig, PublicIp, Quit, Reset, Rss, Send, Sites, Size, Stocks, Toggle, Variant};
     let mut v = Vec::new();
     if let Some(p) = index.and_then(|i| cfg.modules.get(i)) {
         if !p.module.variants().is_empty() {
@@ -42,6 +45,9 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
                 Row::new("Orbit", ModuleStyle(Some(Style::Orbit))).check(p.style == Some(Style::Orbit)),
             ],
         ));
+        if p.module == Kind::Disk {
+            v.push(Row::new("Disques affichés…", Disks).icon(icons::DRIVE));
+        }
         if monitors.len() > 1 {
             let name = |i: usize, m: &Monitor| format!("Écran {}{}", i + 1, if m.primary { " (principal)" } else { "" });
             let list = monitors.iter().enumerate().map(|(i, m)| Row::new(&name(i, m), Send(m.name.clone())).check(current == Some(m.name.as_str())));
@@ -62,7 +68,10 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
     v.push(Row::sub("Taille des modules", sizes.iter().map(|s| Row::new(&format!("{s:.0} %"), Size(*s)).check((cfg.taille - s).abs() < 0.5)).collect()));
     v.push(Row::sub(
         "Police",
-        vec![Row::new("Doto (pixel)", Font("doto")).check(cfg.police == "doto"), Row::new("DM Sans", Font("dmsans")).check(cfg.police == "dmsans")],
+        vec![
+            Row::new("Doto (pixel)", Font("doto".into())).check(cfg.police == "doto"),
+            Row::new("DM Sans", Font("dmsans".into())).check(cfg.police == "dmsans"),
+        ],
     ));
     v.push(look::rows(&cfg.verre, Action::Look));
     v.push(Row::sub(
@@ -71,12 +80,14 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
             Row::new("Ville de la météo…", City).check(!cfg.meteo.ville.is_empty()),
             Row::new("Flux RSS…", Rss).check(!cfg.rss.flux.is_empty()),
             Row::new("Valeurs de bourse…", Stocks).check(!cfg.bourse.valeurs.is_empty()),
+            Row::new("Sites et services à surveiller…", Sites).check(!cfg.sites.cibles.is_empty()),
             Row::new("Suivre l’usage de Claude Code", Action::Follow).check(shade_win::assist::linked()),
             Row::new("Afficher l’adresse IP externe", PublicIp).check(cfg.ip_externe),
         ],
     ));
     v.extend([
         Row::Line,
+        Row::new("Centre de commande…", Center).icon(icons::SETTINGS),
         Row::new("Replacer les modules", Reset),
         Row::new("Ouvrir le fichier de réglages", OpenConfig),
         Row::Line,

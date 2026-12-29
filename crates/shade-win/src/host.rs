@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, dock, fichiers, plan, session};
+use super::{bureau, dock, fichiers, plan, reglages, session};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -30,6 +30,8 @@ const TRAY: u32 = WM_APP + 1;
 const ENDED: u32 = WM_APP + 2;
 const RESIDENT: usize = 10;
 const OPEN: usize = 11;
+const CENTER: usize = 12;
+pub const SETTINGS: &str = "--reglages";
 
 static HOST: AtomicIsize = AtomicIsize::new(0);
 static ROOTS: [AtomicIsize; 3] = [const { AtomicIsize::new(0) }; 3];
@@ -140,11 +142,12 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     if desk {
         session::enter();
     }
-    let path = target(&args).filter(|_| !desk);
+    let center = args.first().is_some_and(|a| a == SETTINGS);
+    let path = target(&args).filter(|_| !desk && !center);
     if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
         match &path {
             Some(p) => send(h, OPEN, &p.to_string_lossy()),
-            None => send(h, RESIDENT, ""),
+            None => send(h, if center { CENTER } else { RESIDENT }, ""),
         }
         return Ok(());
     }
@@ -163,6 +166,9 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         Some(p) => fichiers::win::open(p, true),
         None => resident()?,
     }
+    if center {
+        reglages::open();
+    }
     adopt();
     if desk {
         std::thread::spawn(|| {
@@ -180,8 +186,9 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     tray(hwnd, false);
     PARTS.into_iter().for_each(stop);
     fichiers::win::close_all();
+    reglages::close();
     let end = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0) {
+    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown()) {
         std::thread::sleep(Duration::from_millis(20));
     }
     if desk {
@@ -249,6 +256,7 @@ fn tray(h: HWND, on: bool) {
 #[derive(Clone, Copy)]
 enum Act {
     Files,
+    Center,
     Part(Part),
     Look(look::Look),
     Autostart,
@@ -264,6 +272,7 @@ fn open_menu() {
     let c = look::config();
     let rows = vec![
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
+        Row::new("Centre de commande…", Act::Center).icon(icons::SETTINGS),
         Row::Line,
         Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)).when(!session::alone()),
         Row::new("Modules de bureau", Act::Part(Part::Modules)).check(running(Part::Modules)),
@@ -274,6 +283,7 @@ fn open_menu() {
     ];
     match menu::show(rows, Place::Cursor) {
         Some(Act::Files) => fichiers::win::open(PathBuf::new(), true),
+        Some(Act::Center) => reglages::open(),
         Some(Act::Part(p)) => enable(p, !running(p)),
         Some(Act::Look(l)) => look::apply(l),
         Some(Act::Autostart) => sys::set_autostart("SHADE", !sys::autostart("SHADE")),
@@ -292,7 +302,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             _ => {}
         },
         ENDED => {
-            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 && !fichiers::copie::busy() {
+            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 && !reglages::shown() && !fichiers::copie::busy() {
                 unsafe { PostQuitMessage(0) };
             }
         }
@@ -306,6 +316,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 RESIDENT => {
                     let _ = resident();
                 }
+                CENTER => reglages::open(),
                 _ => return LRESULT(0),
             }
             return LRESULT(1);

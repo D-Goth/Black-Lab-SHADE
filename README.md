@@ -13,7 +13,7 @@
 Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affiche ; tout le reste s’active depuis ses menus ou depuis l’icône près de l’horloge de Windows.
 
 - **Un seul programme** : les parties partagent le fond de verre et les réglages. Chacune a son propre fil : un gros dossier ne ralentit pas la barre.
-- **Une seule apparence** : accent, teinte, dureté, flou et arrondi changent partout à la fois, sans redémarrage.
+- **Une seule apparence** : accent, teinte, dureté, flou, arrondi et polices changent partout à la fois, sans redémarrage.
 - **Menus en verre** : les menus de SHADE, et ceux que les autres applications ajoutent aux fichiers (7-Zip, « Envoyer vers »…).
 
 | Commande | Effet |
@@ -21,9 +21,20 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 | `shade.exe` | Lancer SHADE |
 | `shade.exe "C:\Dossier"` | Ouvrir un dossier |
 | `shade.exe --fichiers` | Ouvrir l’explorateur |
+| `shade.exe --reglages` | Ouvrir le centre de commande |
 | `shade.exe --rendre` | Rétablir la barre de Windows |
 
 ![Menus](docs/images/menus.jpg)
+
+## Centre de commande
+
+![Centre de commande](docs/images/centre.jpg)
+
+Tous les réglages dans une seule fenêtre : apparence, modules, barre, explorateur, services et système. Les changements s’appliquent en direct.
+
+- **Où** : première ligne du clic droit sur la barre, menu de l’icône près de l’horloge, ou menu d’un module.
+- **Couleurs** : celles proposées, ou la vôtre au format `#17b8a6`.
+- **Polices** : celles de SHADE ou toute police installée dans Windows, une pour les modules et une pour le reste.
 
 ## Sans l’Explorateur de Windows (essai)
 
@@ -110,10 +121,13 @@ Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode.
 
 ![Modules en style Monolith](docs/images/monolith.jpg)
 
-Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau, infos IP, média, micro, volume, météo, flux RSS et bourse.
+Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau, infos IP, média, micro, volume, météo, flux RSS, bourse et services web.
 
 - **Deux styles** : *Monolith* (dalles jointives) et *Orbit* (cercles). Chaque module peut avoir le sien.
 - **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye, Bullseye inversé, K.I.T.T. / K.A.R.R. ou Vox Box).
+- **Stockage** : les disques sont trouvés automatiquement, jusqu’à six. Trois présentations (anneaux, barres, segments), et le choix des disques affichés.
+- **Services web** : état, temps de réponse et historique de vos sites ou machines. Une adresse `https://…`, ou une machine et son port (`192.168.1.10:445`). Un clic ouvre le site.
+- **Dashboard** : avec ou sans la rampe lumineuse animée.
 - **Plusieurs écrans** : glissez un module où vous voulez. Si un écran est débranché, le module revient sur l’écran principal, puis reprend sa place.
 - **Notifications** : liste de celles gardées par Windows, avec son accord (Confidentialité, Notifications). Elles sont lues sur ce PC et SHADE n’en enregistre aucune.
 - **Usage IA** (facultatif, coupé au départ) : jauges de 5 heures et de 7 jours et état des sessions, transmis par Claude Code installé sur ce PC. SHADE ne lit ni cookie, ni mot de passe, ni conversation, et n’envoie rien. L’activer ajoute des lignes aux réglages de Claude Code, après une copie de sauvegarde ; le couper les retire. SHADE n’est pas un produit d’Anthropic.
@@ -129,10 +143,12 @@ Affichez-les depuis le tiroir à modules de la barre.
 |---|---|
 | Clic droit sur un module ou sur l’icône près de l’horloge | Menu : modules, style, apparence, services |
 | Glisser un module | Le déplacer, avec aimantation aux bords |
-| Clic | Volume et micro : couper. Média : lecture ou pause. RSS : ouvrir l’article |
+| Clic | Volume et micro : couper. Média : lecture ou pause. RSS : ouvrir l’article. Services web : ouvrir le site |
 | Molette sur Volume | Régler le son |
 
-Les réglages sont dans `%APPDATA%\SHADE\reglages.json`. Une modification à la main est prise en compte en quelques secondes. Pour utiliser votre propre police, indiquez le chemin d’un fichier `.ttf` ou `.otf` dans `police`.
+Les réglages sont dans `%APPDATA%\SHADE\reglages.json`. Une modification à la main est prise en compte en quelques secondes. Une police non installée peut servir aussi : indiquez le chemin d’un fichier `.ttf` ou `.otf` dans `police` ou `interface`.
+
+Pour créer un module : [docs/MODULES.md](docs/MODULES.md).
 
 > L’exécutable n’est pas signé : Windows SmartScreen peut afficher un avertissement au premier lancement.
 
@@ -145,6 +161,7 @@ Aucune télémétrie, aucune publicité, aucun compte. **Par défaut, SHADE n’
 | Météo | open-meteo.com | Le nom de la ville choisie, puis ses coordonnées |
 | Flux RSS | Les sites que vous ajoutez | Une simple lecture du flux |
 | Bourse | Yahoo Finance | Les codes des valeurs suivies |
+| Services web | Les adresses que vous ajoutez | Une visite de la page, ou une connexion au port |
 | IP externe | api.ipify.org | Rien d’autre que la requête |
 
 La page « Réseau local » interroge votre réseau local, à son ouverture seulement, pour trouver les machines qui partagent des dossiers. Rien ne sort sur Internet.
@@ -174,7 +191,7 @@ Aperçu du rendu sans Windows : `cargo run --release -p shade-core --example pla
 ```
 crates/shade-core/   moteur : réglages, verre, dessin, son, flux (tous systèmes)
 crates/shade-win/    application Windows
-docs/                nomenclature du code
+docs/                nomenclature du code, ajout d’un module
 ```
 
 Le code `unsafe` est limité à `shade-win`, pour les appels à Windows ; le moteur n’en contient pas.

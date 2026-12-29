@@ -5,6 +5,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::watch::{Watch, probe};
+
 // [CFG-01]
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -39,10 +41,11 @@ pub enum Kind {
     Mic,
     Volume,
     Usage,
+    Sites,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 13] = [
+    pub const ALL: [Kind; 14] = [
         Kind::Clock,
         Kind::Disk,
         Kind::System,
@@ -56,6 +59,7 @@ impl Kind {
         Kind::Mic,
         Kind::Volume,
         Kind::Usage,
+        Kind::Sites,
     ];
 
     pub fn label(self) -> &'static str {
@@ -73,12 +77,15 @@ impl Kind {
             Kind::Mic => "Micro",
             Kind::Volume => "Volume",
             Kind::Usage => "Usage IA",
+            Kind::Sites => "Services web",
         }
     }
 
     pub fn variants(self) -> &'static [&'static str] {
         match self {
             Kind::Clock => &["Analogique", "Numérique"],
+            Kind::Disk => &["Anneaux", "Barres", "Segments"],
+            Kind::System => &["Avec rampe K.I.T.T.", "Sans rampe"],
             Kind::Media => &["Bullseye", "Bullseye inversé", "K.I.T.T.", "K.A.R.R."],
             Kind::Mic => &["Bullseye", "Bullseye inversé", "Vox Box", "Vox Box inversé"],
             _ => &[],
@@ -193,6 +200,7 @@ impl Default for Stocks {
 pub struct Config {
     pub style: Style,
     pub police: String,
+    pub interface: String,
     pub taille: f32,
     pub verre: Glass,
     pub barre_active: bool,
@@ -201,15 +209,18 @@ pub struct Config {
     pub meteo: Weather,
     pub rss: Rss,
     pub bourse: Stocks,
+    pub sites: Watch,
+    pub disques_masques: Vec<String>,
     pub modules: Vec<Placement>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        let hidden = [Kind::Date, Kind::Rss, Kind::Stocks, Kind::Usage];
+        let hidden = [Kind::Date, Kind::Rss, Kind::Stocks, Kind::Usage, Kind::Sites];
         Self {
             style: Style::Monolith,
             police: "doto".into(),
+            interface: "dmsans".into(),
             taille: 100.0,
             verre: Glass::default(),
             barre_active: true,
@@ -218,6 +229,8 @@ impl Default for Config {
             meteo: Weather::default(),
             rss: Rss::default(),
             bourse: Stocks::default(),
+            sites: Watch::default(),
+            disques_masques: Vec::new(),
             modules: Kind::ALL.iter().map(|k| Placement::new(*k, !hidden.contains(k))).collect(),
         }
     }
@@ -237,6 +250,10 @@ impl Config {
         self.rss.flux.truncate(20);
         self.bourse.valeurs.retain(|s| is_symbol(s));
         self.bourse.valeurs.truncate(20);
+        self.sites.minutes = self.sites.minutes.clamp(1, 1440);
+        self.sites.cibles.retain(|t| probe(&t.adresse).is_some());
+        self.sites.cibles.truncate(20);
+        self.disques_masques.truncate(26);
         self.modules.truncate(64);
         for m in &mut self.modules {
             if m.variante >= m.module.variants().len().max(1) {

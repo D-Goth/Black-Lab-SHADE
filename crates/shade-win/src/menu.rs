@@ -6,7 +6,7 @@ use shade_core::config::Glass;
 use shade_core::files::fold;
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
-use shade_core::paint::{Align, Color, Font};
+use shade_core::paint::{Align, Color};
 use shade_core::ui::{Box2, Brush};
 use tiny_skia::Pixmap;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -17,7 +17,7 @@ use windows::core::{PCWSTR, w};
 
 use crate::panel::{Panel, Skin};
 use crate::screen::{self, Monitor};
-use crate::{look, shell};
+use crate::{look, police};
 
 pub const CLASS: PCWSTR = w!("ShadeMenu");
 const ROW: f32 = 32.0;
@@ -199,7 +199,9 @@ fn run(cells: Vec<Cell>, place: Place) -> Option<usize> {
     let monitor = all.iter().find(|m| m.contains(p.x, p.y)).or(all.first())?.clone();
     let glass = look::config().verre;
     let back = glass.actif.then(|| screen::shared(&monitor, &all, glass.flou)).flatten().map(|b| b.0);
-    let brush = BRUSH.with_borrow_mut(Option::take).or_else(|| Some(Brush::new(Font::sans().ok()?.with_fallback(shell::fallback))))?;
+    let brush = BRUSH.with_borrow_mut(Option::take).or_else(police::brush)?;
+    let mut brush = brush;
+    police::refresh(&mut brush);
     let mut c = Context {
         brush,
         ink: if text_is_dark(&glass, back.as_deref()) { Color::INK } else { Color::WHITE },

@@ -33,7 +33,7 @@ Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». 
 - **Trois façons de revenir** : le menu de la barre, **Ctrl+Alt+Maj+E** en cas de blocage, ou un redémarrage.
 - **Un gardien séparé** relance SHADE après un plantage. Après trois plantages en une minute, il rend la place à l’Explorateur.
 
-Limites actuelles : les notifications modernes de Windows (Discord, Outlook…) ne s’affichent pas, ni les panneaux Win+A, Win+N, Win+V et Win+Tab. La Corbeille se vide mais ne s’ouvre pas.
+Limites actuelles : l’historique du presse-papiers (Win+V) et la vue des fenêtres (Win+Tab) ne sont pas disponibles.
 
 En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage.txt`. Ce fichier reste sur votre PC.
 

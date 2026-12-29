@@ -1,3 +1,4 @@
 /target
 /essai
 *.log
+__pycache__/

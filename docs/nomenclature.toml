@@ -3072,7 +3072,7 @@ definition = "Modifie les réglages et affiche l’erreur éventuelle."
 
 [codes.CPG-01]
 titre = "Pose"
-definition = "Les seize poses du compagnon et leur planche : ombre, corps, accessoires, paupières."
+definition = "Les seize poses du compagnon et leur planche : ombre, corps, accessoires, paupières, puis les mains levées des poses au clavier."
 
 [codes.CPG-02]
 titre = "Humeur"

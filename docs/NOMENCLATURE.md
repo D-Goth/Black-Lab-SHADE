@@ -14538,7 +14538,7 @@ Compagnon (shade-core)
 
 ### [CPG-01] Pose
 
-Les seize poses du compagnon et leur planche : ombre, corps, accessoires, paupières.
+Les seize poses du compagnon et leur planche : ombre, corps, accessoires, paupières, puis les mains levées des poses au clavier.
 
 `crates/shade-core/src/buddy.rs` ligne 11
 
@@ -14590,6 +14590,7 @@ pub struct Sway {
     pub plus: (i8, i8),
     pub glow: u8,
     pub blink: bool,
+    pub hands: u8,
 }
 ```
 
@@ -14597,13 +14598,13 @@ pub struct Sway {
 
 Une seule pose en mémoire, relue quand la pose ou la taille change.
 
-`crates/shade-core/src/buddy.rs` ligne 178
+`crates/shade-core/src/buddy.rs` ligne 182
 
 ```rust
 pub struct Sprites {
     pub pose: Pose,
     pub size: u32,
-    pub layers: [Option<Pixmap>; 4],
+    pub layers: [Option<Pixmap>; 6],
 }
 ```
 
@@ -14611,21 +14612,21 @@ pub struct Sprites {
 
 Moyenne des points de la planche, pour garder un dessin net à toute taille.
 
-`crates/shade-core/src/buddy.rs` ligne 212
+`crates/shade-core/src/buddy.rs` ligne 221
 
 ```rust
 fn shrink(sheet: &Pixmap, left: u32, size: u32) -> Option<Pixmap> {
     let mut out = Pixmap::new(size, size)?;
     let (src, wide) = (sheet.data(), sheet.width() as usize);
+    if left + CELL > sheet.width() {
+        return None;
+    }
     let k = CELL as f32 / size as f32;
     let span = |i: u32| {
         let (a, b) = (i as f32 * k, ((i + 1) as f32 * k).min(CELL as f32));
         (a as u32..(b.ceil() as u32).min(CELL)).map(move |p| (p, (b.min(p as f32 + 1.0) - a.max(p as f32)).max(0.0)))
     };
     let mut any = false;
-    for y in 0..size {
-        for x in 0..size {
-            let (mut sum, mut all) = ([0.0f32; 4], 0.0);
 …
 ```
 
@@ -14633,7 +14634,7 @@ fn shrink(sheet: &Pixmap, left: u32, size: u32) -> Option<Pixmap> {
 
 Superpose les couches, avec les paupières quand il cligne.
 
-`crates/shade-core/src/buddy.rs` ligne 191
+`crates/shade-core/src/buddy.rs` ligne 195
 
 ```rust
 pub fn draw(&self, c: &mut Canvas, x: f32, y: f32, w: Sway) {
@@ -14643,8 +14644,10 @@ pub fn draw(&self, c: &mut Canvas, x: f32, y: f32, w: Sway) {
             c.sprite(p, x, y, off, of, glow);
         }
     }
-    if let (true, Some(p)) = (w.blink, &self.layers[3]) {
-        c.sprite(p, x, y, w.body, of, 255);
+    for (i, p) in self.layers[4..].iter().enumerate() {
+        if let Some(p) = p.as_ref().filter(|_| w.hands >> i & 1 == 1) {
+            c.sprite(p, x, y, w.body, of, 255);
+        }
     }
-}
+…
 ```

@@ -135,14 +135,16 @@ pub struct Sway {
     pub plus: (i8, i8),
     pub glow: u8,
     pub blink: bool,
+    pub hands: u8,
 }
 
 pub fn sway(p: Pose, step: u32) -> Sway {
     let at = |v: &[i8]| v[step as usize % v.len()];
+    let typing = |v: &[u8]| v[step as usize % v.len()];
     let slow = |v: &[i8]| v[(step / 4) as usize % v.len()];
     let calm = slow(&[0, -1, -2, -3, -3, -2, -1, 0]);
     let jump = at(&[0, -6, -11, -13, -11, -6, 0, 0]);
-    let base = Sway { body: (0, calm), plus: (0, 0), glow: 255, blink: step % 37 == 36 };
+    let base = Sway { body: (0, calm), plus: (0, 0), glow: 255, blink: step % 37 == 36, hands: 0 };
     match p {
         Pose::Fete => Sway { body: (0, jump), plus: (0, at(&[-6, -3, 0, 3, 6, 9, 6, 2])), ..base },
         Pose::Bravo => Sway { body: (at(&[-3, -3, -3, 0, 3, 3, 3, 0]), jump / 2), glow: if (step / 3).is_multiple_of(2) { 255 } else { 110 }, ..base },
@@ -156,8 +158,10 @@ pub fn sway(p: Pose, step: u32) -> Sway {
             let v = slow(&[-6, -8, -9, -8, -6, -3, -1, -3]);
             Sway { body: (0, v), plus: (0, v), glow: 175 + slow(&[0, 20, 40, 60, 80, 60, 40, 20]) as u8, ..base }
         }
-        Pose::Code => Sway { body: (0, at(&[0, 0, -2, 0, -2, 0, 0, 0])), ..base },
-        Pose::Fonce => Sway { body: (0, at(&[0, -3, 0, -2])), plus: (at(&[0, 2, -2, 1]), at(&[0, -2, 1, -3])), ..base },
+        Pose::Code => Sway { hands: typing(&[1, 0, 2, 0, 1, 0, 1, 2, 0, 1, 0, 2, 1, 0, 0, 0, 0, 0]), ..base },
+        Pose::Fonce => {
+            Sway { body: (0, 0), plus: (at(&[0, 2, -2, 1]), at(&[0, -2, 1, -3])), hands: typing(&[1, 2, 1, 2, 0, 2, 1, 2, 1, 0, 1, 2, 3, 0]), ..base }
+        }
         Pose::Idee => Sway { glow: if step / 5 % 3 == 2 { 120 } else { 255 }, ..base },
         Pose::Nuage => Sway { plus: (0, slow(&[0, -3, -5, -3])), ..base },
         Pose::Recoit => Sway { blink: false, plus: (0, at(&[-6, -4, -2, 0, 2, 4, 6, 6])), ..base },
@@ -179,7 +183,7 @@ pub fn tall(s: Style, variant: usize) -> f32 {
 pub struct Sprites {
     pub pose: Pose,
     pub size: u32,
-    pub layers: [Option<Pixmap>; 4],
+    pub layers: [Option<Pixmap>; 6],
 }
 
 impl Sprites {
@@ -194,6 +198,11 @@ impl Sprites {
         for (p, off, glow) in [(&self.layers[0], (0, 0), 255), (&self.layers[1], w.body, 255), (&self.layers[2], w.plus, w.glow)] {
             if let Some(p) = p {
                 c.sprite(p, x, y, off, of, glow);
+            }
+        }
+        for (i, p) in self.layers[4..].iter().enumerate() {
+            if let Some(p) = p.as_ref().filter(|_| w.hands >> i & 1 == 1) {
+                c.sprite(p, x, y, w.body, of, 255);
             }
         }
         if let (true, Some(p)) = (w.blink, &self.layers[3]) {
@@ -213,6 +222,9 @@ impl Sprites {
 fn shrink(sheet: &Pixmap, left: u32, size: u32) -> Option<Pixmap> {
     let mut out = Pixmap::new(size, size)?;
     let (src, wide) = (sheet.data(), sheet.width() as usize);
+    if left + CELL > sheet.width() {
+        return None;
+    }
     let k = CELL as f32 / size as f32;
     let span = |i: u32| {
         let (a, b) = (i as f32 * k, ((i + 1) as f32 * k).min(CELL as f32));
@@ -258,6 +270,8 @@ mod tests {
                 assert!(s.layers[1].is_some(), "{p:?}");
             }
             assert!((0..400).all(|i| sway(p, i).body.1 <= 3));
+            let s = Sprites::load(p, 100).unwrap();
+            assert!((0..400).all(|i| (0..2).all(|h| sway(p, i).hands >> h & 1 == 0 || s.layers[4 + h].is_some())), "{p:?}");
         }
     }
 

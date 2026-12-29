@@ -4581,7 +4581,7 @@ Copie sous Windows et sa fenêtre
 
 Copie, déplacement et attributs par les fonctions de Windows.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 41
+`crates/shade-win/src/fichiers/copie.rs` ligne 42
 
 ```rust
 pub struct System;
@@ -4591,7 +4591,7 @@ pub struct System;
 
 Compte les octets, attend pendant la pause, annule à l’arrêt.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 58
+`crates/shade-win/src/fichiers/copie.rs` ligne 59
 
 ```rust
 unsafe extern "system" fn step(
@@ -4613,7 +4613,7 @@ unsafe extern "system" fn step(
 
 Demande au disque s’il a des plateaux, pour ne lire qu’un fichier à la fois.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 95
+`crates/shade-win/src/fichiers/copie.rs` ligne 96
 
 ```rust
 fn spins(p: &Path) -> bool {
@@ -4635,7 +4635,7 @@ fn spins(p: &Path) -> bool {
 
 Copie du noyau de Windows : dates, attributs et flux gardés, copie faite par le NAS lui-même quand il le peut.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 120
+`crates/shade-win/src/fichiers/copie.rs` ligne 121
 
 ```rust
 fn copy(&self, from: &Path, to: &Path, g: &Gauge) -> io::Result<()> {
@@ -4654,7 +4654,7 @@ fn copy(&self, from: &Path, to: &Path, g: &Gauge) -> io::Result<()> {
 
 Arrête les transferts et attend leur fin avant de quitter.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 199
+`crates/shade-win/src/fichiers/copie.rs` ligne 200
 
 ```rust
 pub fn halt() {
@@ -4672,7 +4672,7 @@ pub fn halt() {
 
 Essaie d’écrire dans un dossier de ce PC. Sinon Windows prend le relais et demande les droits. Jamais sur le réseau.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 247
+`crates/shade-win/src/fichiers/copie.rs` ligne 248
 
 ```rust
 fn denied(to: &Path) -> bool {
@@ -4691,7 +4691,7 @@ fn denied(to: &Path) -> bool {
 
 Prépare, pose les questions, transfère, puis propose de réessayer.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 259
+`crates/shade-win/src/fichiers/copie.rs` ligne 260
 
 ```rust
 fn labour(items: &[PathBuf], to: &Path, moving: bool, owner: isize, g: &Gauge, out: &Line, back: &Receiver<Reply>) {
@@ -4713,7 +4713,7 @@ fn labour(items: &[PathBuf], to: &Path, moving: bool, owner: isize, g: &Gauge, o
 
 Chaque transfert a son fil et sa fenêtre, montrée après 0,4 seconde.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 345
+`crates/shade-win/src/fichiers/copie.rs` ligne 346
 
 ```rust
 pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
@@ -4731,7 +4731,7 @@ pub fn start(owner: HWND, items: Vec<PathBuf>, to: PathBuf, moving: bool) {
 
 Travail, question, refus ou bilan.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 512
+`crates/shade-win/src/fichiers/copie.rs` ligne 513
 
 ```rust
 fn hear(&mut self, s: Say) {
@@ -4752,7 +4752,7 @@ fn hear(&mut self, s: Say) {
 
 Avancement, débit, temps restant et boutons.
 
-`crates/shade-win/src/fichiers/copie.rs` ligne 567
+`crates/shade-win/src/fichiers/copie.rs` ligne 568
 
 ```rust
 fn draw(&mut self) {

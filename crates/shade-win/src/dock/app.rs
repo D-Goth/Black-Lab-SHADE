@@ -557,7 +557,9 @@ impl Dock {
             self.refresh();
         }
         self.hovering();
-        self.bar.show(mine || !self.fullscreen(f));
+        if taskbar::class(f) != "ShadeCapture" {
+            self.bar.show(mine || !self.fullscreen(f));
+        }
         if self.ticks.is_multiple_of(10) {
             if stamp(&self.look) != self.stamp {
                 bus::tell(bus::LOOK);
@@ -590,14 +592,7 @@ impl Dock {
             !f.is_invalid() && unsafe { GetWindowRect(f, &mut r) }.is_ok() && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
         full && !matches!(
             taskbar::class(f).as_str(),
-            "Progman"
-                | "WorkerW"
-                | "ShadePlan"
-                | "ShadeCapture"
-                | "XamlExplorerHostIslandWindow"
-                | "MultitaskingViewFrame"
-                | "ForegroundStaging"
-                | "Windows.UI.Core.CoreWindow"
+            "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
         )
     }
 

@@ -604,7 +604,7 @@ pub fn pick(scene: Scene) -> Option<(Shot, Monitor)> {
 
 Le dessin est demandé après chaque message, une fois l’état rendu.
 
-`crates/shade-win/src/capture/choix.rs` ligne 136
+`crates/shade-win/src/capture/choix.rs` ligne 142
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -626,7 +626,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Première fenêtre sous la souris, sinon l’écran entier.
 
-`crates/shade-win/src/capture/choix.rs` ligne 196
+`crates/shade-win/src/capture/choix.rs` ligne 202
 
 ```rust
 fn aim(&self) -> Option<Area> {
@@ -638,7 +638,7 @@ fn aim(&self) -> Option<Area> {
 
 Boutons affichés quand la zone est choisie.
 
-`crates/shade-win/src/capture/choix.rs` ligne 212
+`crates/shade-win/src/capture/choix.rs` ligne 218
 
 ```rust
 fn bar(&self) -> Option<Area> {
@@ -653,7 +653,7 @@ fn bar(&self) -> Option<Area> {
 
 Limite le dessin à l’ancienne et à la nouvelle zone.
 
-`crates/shade-win/src/capture/choix.rs` ligne 251
+`crates/shade-win/src/capture/choix.rs` ligne 257
 
 ```rust
 fn change(&mut self, f: impl FnOnce(&mut Self)) {
@@ -673,7 +673,7 @@ fn change(&mut self, f: impl FnOnce(&mut Self)) {
 
 Suit la zone, le trait ou la poignée.
 
-`crates/shade-win/src/capture/choix.rs` ligne 282
+`crates/shade-win/src/capture/choix.rs` ligne 288
 
 ```rust
 fn motion(&mut self, p: Spot) {
@@ -695,7 +695,7 @@ fn motion(&mut self, p: Spot) {
 
 Un clic prend la fenêtre visée, un glissement trace une zone.
 
-`crates/shade-win/src/capture/choix.rs` ligne 305
+`crates/shade-win/src/capture/choix.rs` ligne 311
 
 ```rust
 fn down(&mut self, p: Spot) {
@@ -717,7 +717,7 @@ fn down(&mut self, p: Spot) {
 
 Espace, A, Entrée, Ctrl+C, Ctrl+Z, flèches et Échap.
 
-`crates/shade-win/src/capture/choix.rs` ligne 375
+`crates/shade-win/src/capture/choix.rs` ligne 381
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY) {
@@ -739,7 +739,7 @@ fn key(&mut self, k: VIRTUAL_KEY) {
 
 Forme selon ce qui est sous la souris.
 
-`crates/shade-win/src/capture/choix.rs` ligne 409
+`crates/shade-win/src/capture/choix.rs` ligne 415
 
 ```rust
 fn point(&self) {
@@ -761,7 +761,7 @@ fn point(&self) {
 
 Envoie à l’écran la seule partie redessinée.
 
-`crates/shade-win/src/capture/choix.rs` ligne 427
+`crates/shade-win/src/capture/choix.rs` ligne 433
 
 ```rust
 fn paint(&mut self) {
@@ -783,7 +783,7 @@ fn paint(&mut self) {
 
 Image assombrie, zone claire, retouches, poignées et outils.
 
-`crates/shade-win/src/capture/choix.rs` ligne 453
+`crates/shade-win/src/capture/choix.rs` ligne 459
 
 ```rust
 fn draw(&mut self, a: Area) {
@@ -9562,7 +9562,7 @@ fn tick(&mut self) {
 
 Reconnaît un jeu ou une vidéo en plein écran.
 
-`crates/shade-win/src/dock/app.rs` ligne 585
+`crates/shade-win/src/dock/app.rs` ligne 587
 
 ```rust
 fn fullscreen(&self, f: HWND) -> bool {
@@ -9572,19 +9572,16 @@ fn fullscreen(&self, f: HWND) -> bool {
         !f.is_invalid() && unsafe { GetWindowRect(f, &mut r) }.is_ok() && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
     full && !matches!(
         taskbar::class(f).as_str(),
-        "Progman"
-            | "WorkerW"
-            | "ShadePlan"
-            | "ShadeCapture"
-            | "XamlExplorerHostIslandWindow"
-…
+        "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
+    )
+}
 ```
 
 ### [DAP-18] Survol prolongé
 
 Ouvre et ferme les aperçus, les autres icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 644
+`crates/shade-win/src/dock/app.rs` ligne 639
 
 ```rust
 fn hovering(&mut self) {
@@ -9606,7 +9603,7 @@ fn hovering(&mut self) {
 
 Survol et déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 685
+`crates/shade-win/src/dock/app.rs` ligne 680
 
 ```rust
 fn motion(&mut self, x: f32, y: f32) {
@@ -9628,7 +9625,7 @@ fn motion(&mut self, x: f32, y: f32) {
 
 Anime le survol au rythme de l’écran.
 
-`crates/shade-win/src/dock/app.rs` ligne 705
+`crates/shade-win/src/dock/app.rs` ligne 700
 
 ```rust
 fn next(&mut self) {
@@ -9644,7 +9641,7 @@ fn next(&mut self) {
 
 Début d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 714
+`crates/shade-win/src/dock/app.rs` ligne 709
 
 ```rust
 fn press(&mut self, x: f32, y: f32) {
@@ -9661,7 +9658,7 @@ fn press(&mut self, x: f32, y: f32) {
 
 Fin d’un clic ou d’un déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 724
+`crates/shade-win/src/dock/app.rs` ligne 719
 
 ```rust
 fn release(&mut self, x: f32, y: f32) -> Then {
@@ -9683,7 +9680,7 @@ fn release(&mut self, x: f32, y: f32) -> Then {
 
 Applique la règle de clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 778
+`crates/shade-win/src/dock/app.rs` ligne 773
 
 ```rust
 fn click(&mut self, i: usize, mid: i32) -> Then {
@@ -9705,7 +9702,7 @@ fn click(&mut self, i: usize, mid: i32) -> Then {
 
 Menu d’une icône.
 
-`crates/shade-win/src/dock/app.rs` ligne 801
+`crates/shade-win/src/dock/app.rs` ligne 796
 
 ```rust
 fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
@@ -9727,7 +9724,7 @@ fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
 
 Assistants choisis par l’utilisateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 833
+`crates/shade-win/src/dock/app.rs` ligne 828
 
 ```rust
 fn ai(&self) -> Vec<Row<Act>> {
@@ -9749,7 +9746,7 @@ fn ai(&self) -> Vec<Row<Act>> {
 
 Affiche ou range les modules de bureau.
 
-`crates/shade-win/src/dock/app.rs` ligne 861
+`crates/shade-win/src/dock/app.rs` ligne 856
 
 ```rust
 fn drawer(&self) -> Vec<Row<Act>> {
@@ -9765,7 +9762,7 @@ fn drawer(&self) -> Vec<Row<Act>> {
 
 Réglages de la barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 870
+`crates/shade-win/src/dock/app.rs` ligne 865
 
 ```rust
 pub fn settings(&self) -> Vec<Row<Act>> {
@@ -9787,7 +9784,7 @@ pub fn settings(&self) -> Vec<Row<Act>> {
 
 Ouvre ou ferme le menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 919
+`crates/shade-win/src/dock/app.rs` ligne 914
 
 ```rust
 fn toggle(&mut self) {
@@ -9809,7 +9806,7 @@ fn toggle(&mut self) {
 
 Épingles et réglages.
 
-`crates/shade-win/src/dock/app.rs` ligne 967
+`crates/shade-win/src/dock/app.rs` ligne 962
 
 ```rust
 fn act(&mut self, a: Act) {
@@ -9831,7 +9828,7 @@ fn act(&mut self, a: Act) {
 
 Affiche un menu Windows.
 
-`crates/shade-win/src/dock/app.rs` ligne 1047
+`crates/shade-win/src/dock/app.rs` ligne 1042
 
 ```rust
 fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
@@ -9847,7 +9844,7 @@ fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
 
 Lance une cible.
 
-`crates/shade-win/src/dock/app.rs` ligne 1056
+`crates/shade-win/src/dock/app.rs` ligne 1051
 
 ```rust
 fn launch(t: &str) {
@@ -9869,7 +9866,7 @@ fn launch(t: &str) {
 
 Lance une commande tapée.
 
-`crates/shade-win/src/dock/app.rs` ligne 1094
+`crates/shade-win/src/dock/app.rs` ligne 1089
 
 ```rust
 fn command(t: &str) {
@@ -9888,7 +9885,7 @@ fn command(t: &str) {
 
 Met une fenêtre au premier plan.
 
-`crates/shade-win/src/dock/app.rs` ligne 1106
+`crates/shade-win/src/dock/app.rs` ligne 1101
 
 ```rust
 fn reveal(h: isize) {
@@ -9906,7 +9903,7 @@ fn reveal(h: isize) {
 
 Verrouiller, veille, session, redémarrage, arrêt.
 
-`crates/shade-win/src/dock/app.rs` ligne 1117
+`crates/shade-win/src/dock/app.rs` ligne 1112
 
 ```rust
 fn power(p: Power) {
@@ -9928,7 +9925,7 @@ fn power(p: Power) {
 
 Exécute l’action choisie, hors de l’état.
 
-`crates/shade-win/src/dock/app.rs` ligne 1133
+`crates/shade-win/src/dock/app.rs` ligne 1128
 
 ```rust
 fn perform(a: Act) {
@@ -9950,7 +9947,7 @@ fn perform(a: Act) {
 
 Exécute la suite d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 1241
+`crates/shade-win/src/dock/app.rs` ligne 1236
 
 ```rust
 fn then(t: Option<Then>) {
@@ -9972,7 +9969,7 @@ fn then(t: Option<Then>) {
 
 Clavier et souris du menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 1279
+`crates/shade-win/src/dock/app.rs` ligne 1274
 
 ```rust
 fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -9994,7 +9991,7 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/dock/app.rs` ligne 1516
+`crates/shade-win/src/dock/app.rs` ligne 1511
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -10016,7 +10013,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Applique aussitôt un changement de couleur ou de verre.
 
-`crates/shade-win/src/dock/app.rs` ligne 572
+`crates/shade-win/src/dock/app.rs` ligne 574
 
 ```rust
 fn relook(&mut self) {
@@ -10036,7 +10033,7 @@ fn relook(&mut self) {
 
 Indique si SHADE tient lieu de barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 604
+`crates/shade-win/src/dock/app.rs` ligne 599
 
 ```rust
 pub fn replacing(&self) -> bool {
@@ -10048,7 +10045,7 @@ pub fn replacing(&self) -> bool {
 
 Lance ou arrête l’hôte et relit les icônes.
 
-`crates/shade-win/src/dock/app.rs` ligne 609
+`crates/shade-win/src/dock/app.rs` ligne 604
 
 ```rust
 fn notify(&mut self) -> bool {
@@ -10070,7 +10067,7 @@ fn notify(&mut self) -> bool {
 
 Distingue le double clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 769
+`crates/shade-win/src/dock/app.rs` ligne 764
 
 ```rust
 fn notice(&mut self, i: usize, t: Touch) {
@@ -10086,7 +10083,7 @@ fn notice(&mut self, i: usize, t: Touch) {
 
 Souris sur les aperçus, les icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 1354
+`crates/shade-win/src/dock/app.rs` ligne 1349
 
 ```rust
 fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
@@ -10108,7 +10105,7 @@ fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
 
 Win+E, R, S, I, X, D et flèches, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1443
+`crates/shade-win/src/dock/app.rs` ligne 1438
 
 ```rust
 fn shortcut(k: VIRTUAL_KEY) {
@@ -10130,7 +10127,7 @@ fn shortcut(k: VIRTUAL_KEY) {
 
 Moitié d’écran, agrandir, rétablir ou réduire.
 
-`crates/shade-win/src/dock/app.rs` ligne 1469
+`crates/shade-win/src/dock/app.rs` ligne 1464
 
 ```rust
 fn snap(k: VIRTUAL_KEY) {
@@ -10152,7 +10149,7 @@ fn snap(k: VIRTUAL_KEY) {
 
 Volume et lecture, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1504
+`crates/shade-win/src/dock/app.rs` ligne 1499
 
 ```rust
 fn command_key(l: LPARAM) {
@@ -10171,7 +10168,7 @@ fn command_key(l: LPARAM) {
 
 Réduit toutes les fenêtres, puis les rétablit.
 
-`crates/shade-win/src/dock/app.rs` ligne 936
+`crates/shade-win/src/dock/app.rs` ligne 931
 
 ```rust
 fn desktop(&mut self) {
@@ -10193,7 +10190,7 @@ fn desktop(&mut self) {
 
 Souris et molette.
 
-`crates/shade-win/src/dock/app.rs` ligne 1420
+`crates/shade-win/src/dock/app.rs` ligne 1415
 
 ```rust
 fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -10215,7 +10212,7 @@ fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Accès direct aux outils d’administration.
 
-`crates/shade-win/src/dock/app.rs` ligne 1075
+`crates/shade-win/src/dock/app.rs` ligne 1070
 
 ```rust
 fn windows_tools() -> Row<Act> {
@@ -10237,7 +10234,7 @@ fn windows_tools() -> Row<Act> {
 
 Transmet une action à la barre, ou l’écrit dans son fichier si elle est fermée.
 
-`crates/shade-win/src/dock/app.rs` ligne 1206
+`crates/shade-win/src/dock/app.rs` ligne 1201
 
 ```rust
 pub fn send(a: Act) {

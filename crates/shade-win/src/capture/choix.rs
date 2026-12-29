@@ -93,6 +93,7 @@ pub fn pick(scene: Scene) -> Option<(Shot, Monitor)> {
         let ex = WS_EX_TOPMOST | WS_EX_TOOLWINDOW;
         CreateWindowExW(ex, CLASS, w!("Capture d’écran"), WS_POPUP, x, y, w, h, None, None, Some(class.hInstance), None).ok()?
     };
+    let last = unsafe { GetForegroundWindow() };
     let mouse = (at.x - x, at.y - y);
     let mut p = Pick {
         hwnd,
@@ -126,7 +127,12 @@ pub fn pick(scene: Scene) -> Option<(Shot, Monitor)> {
         }
     }
     let p = IT.with(|i| i.borrow_mut().take());
-    let _ = unsafe { DestroyWindow(hwnd) };
+    unsafe {
+        if GetForegroundWindow() == hwnd && IsWindow(Some(last)).as_bool() {
+            let _ = SetForegroundWindow(last);
+        }
+        let _ = DestroyWindow(hwnd);
+    }
     let mut p = p.filter(|p| p.done == Some(true))?;
     let a = p.area?;
     let m = p.scene.monitor((a.x + a.w / 2, a.y + a.h / 2)).clone();

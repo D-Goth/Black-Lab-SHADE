@@ -185,7 +185,7 @@ Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode.
 Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau, infos IP, média, micro, volume, météo, flux RSS, bourse, services web et compagnon.
 
 - **Deux styles** : *Monolith* (dalles jointives) et *Orbit* (cercles). Chaque module peut avoir le sien.
-- **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye, Bullseye inversé, K.I.T.T. / K.A.R.R. ou Vox Box).
+- **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye et Vox Box, chacun avec sa version inversée).
 - **Stockage** : les disques sont trouvés automatiquement, jusqu’à six. Trois présentations (anneaux, barres, segments), et le choix des disques affichés.
 - **Services web** : état, temps de réponse et historique de vos sites ou machines. Une adresse `https://…`, ou une machine et son port (`192.168.1.10:445`). Un clic ouvre le site.
 - **Dashboard** : avec ou sans la rampe lumineuse animée.

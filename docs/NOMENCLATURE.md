@@ -2414,7 +2414,7 @@ fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
 
 ### [MOD-19] Vox
 
-Cinq colonnes en miroir sur neuf niveaux (K.I.T.T., K.A.R.R., Vox Box).
+Cinq colonnes en miroir sur neuf niveaux (Vox Box).
 
 `crates/shade-core/src/modules.rs` ligne 314
 

@@ -15,8 +15,8 @@ pub struct Tuning {
 
 // [SPC-02]
 pub const BULLSEYE: Tuning = Tuning { bands: 7, min_hz: 20.0, max_hz: 20_000.0, attack_ms: 10.0, decay_ms: 250.0, sensitivity_db: 60.0 };
-pub const KITT: Tuning = Tuning { bands: 6, min_hz: 20.0, max_hz: 12_000.0, attack_ms: 5.0, decay_ms: 50.0, sensitivity_db: 50.0 };
-pub const KARR: Tuning = Tuning { bands: 6, min_hz: 20.0, max_hz: 20_000.0, attack_ms: 8.0, decay_ms: 150.0, sensitivity_db: 50.0 };
+pub const VOX_FAST: Tuning = Tuning { bands: 6, min_hz: 20.0, max_hz: 12_000.0, attack_ms: 5.0, decay_ms: 50.0, sensitivity_db: 50.0 };
+pub const VOX_SLOW: Tuning = Tuning { bands: 6, min_hz: 20.0, max_hz: 20_000.0, attack_ms: 8.0, decay_ms: 150.0, sensitivity_db: 50.0 };
 pub const VOX: Tuning = Tuning { bands: 4, min_hz: 80.0, max_hz: 20_000.0, attack_ms: 15.0, decay_ms: 75.0, sensitivity_db: 45.0 };
 
 // [SPC-03]
@@ -151,7 +151,7 @@ mod tests {
     fn silence_retombe() {
         let mut l = Levels([1.0; 7]);
         for _ in 0..40 {
-            l.follow([0.0; 7], &KITT, 33.0);
+            l.follow([0.0; 7], &VOX_FAST, 33.0);
         }
         assert!(l.silent());
         let mut a = Analyzer::default();

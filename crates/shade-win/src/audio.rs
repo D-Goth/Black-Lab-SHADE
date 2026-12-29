@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use shade_core::spectrum::{Analyzer, BULLSEYE, KARR, KITT, Levels, Tuning, VOX};
+use shade_core::spectrum::{Analyzer, BULLSEYE, Levels, Tuning, VOX, VOX_FAST, VOX_SLOW};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, EDataFlow, IAudioCaptureClient, IAudioClient, IMMDevice,
@@ -14,7 +14,7 @@ use windows::core::Result;
 
 use crate::tempo::{self, Tempo};
 
-const TUNINGS: [Tuning; 4] = [BULLSEYE, KITT, KARR, VOX];
+const TUNINGS: [Tuning; 4] = [BULLSEYE, VOX_FAST, VOX_SLOW, VOX];
 
 // [AUD-01]
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -89,8 +89,8 @@ impl Kind {
             Kind::Clock => &["Analogique", "Numérique"],
             Kind::Buddy => &["Avec les jauges", "Compagnon seul"],
             Kind::Disk => &["Anneaux", "Barres", "Segments"],
-            Kind::System => &["Avec rampe K.I.T.T.", "Sans rampe"],
-            Kind::Media => &["Bullseye", "Bullseye inversé", "K.I.T.T.", "K.A.R.R."],
+            Kind::System => &["Avec rampe lumineuse", "Sans rampe"],
+            Kind::Media => &["Bullseye", "Bullseye inversé", "Vox Box", "Vox Box inversé"],
             Kind::Mic => &["Bullseye", "Bullseye inversé", "Vox Box", "Vox Box inversé"],
             _ => &[],
         }

@@ -1,9 +1,6 @@
-Capture d’écran.
+Noms des variantes.
 
-- Impr. écran : une fenêtre au clic, ou une zone tracée ; Alt pour la fenêtre active, Windows pour tous les écrans
-- Retouches : crayon, flèche, cadre et masque, avec annulation
-- Copie dans le presse-papiers et fichier PNG, dossier au choix
-- Page « Captures » dans le centre de commande
-- En jeu, la barre reste cachée pendant la capture, et le jeu reprend la main ensuite
+- Module Média : les variantes à barres s’appellent « Vox Box » et « Vox Box inversé », comme celles du module Micro
+- Dashboard : « Avec rampe lumineuse » ou « Sans rampe »
 
-La touche Impr. écran est prise par SHADE au premier lancement de cette version. Pour la rendre à Windows : centre de commande, Captures.
+L’affichage et vos réglages ne changent pas.

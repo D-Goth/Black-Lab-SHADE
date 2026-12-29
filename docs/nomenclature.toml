@@ -3400,3 +3400,31 @@ definition = "Demande sa fermeture, quatre fois au plus."
 [codes.TRA-05]
 titre = "Note au journal"
 definition = "Ajoute une ligne depuis une autre partie du programme."
+
+[codes.FDW-10]
+titre = "Fonds relevés"
+definition = "Seul endroit qui interroge Windows. Le reste de SHADE lit ce relevé."
+
+[codes.FDW-11]
+titre = "Verre préparé"
+definition = "Calcule le verre du nouveau fond avant de prévenir les fenêtres."
+
+[codes.APP-36]
+titre = "Dessins échelonnés"
+definition = "Redessine deux modules à la fois, l’horloge d’abord, au lieu de tous d’un coup chaque seconde."
+
+[codes.APP-37]
+titre = "Compagnon préparé à part"
+definition = "Charge la prochaine pose sur un autre fil et garde l’ancienne en attendant."
+
+[codes.APP-38]
+titre = "Ordre déjà bon"
+definition = "Ne déplace pas les modules s’ils sont déjà posés sur le bureau."
+
+[codes.SEN-12]
+titre = "Disques"
+definition = "Sur leur propre fil : un lecteur réseau lent ne retient plus les autres mesures."
+
+[codes.SEN-13]
+titre = "Carte graphique"
+definition = "Lecture des compteurs de Windows sur son propre fil."

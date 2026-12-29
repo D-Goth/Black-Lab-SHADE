@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use shade_core::buddy::{self, RATE, Sprites, Sway, sway};
+use shade_core::buddy::{self, Pose, RATE, Sprites, Sway, sway};
 use shade_core::config::{Config, Kind, Placement, Style};
 use shade_core::feeds::Headline;
 use shade_core::glass::{Backdrop, render, text_is_dark};
@@ -23,7 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, w};
 
 use shade_win::audio::{Meter, Source, Volume};
-use shade_win::screen::{self, Monitor, Wallpaper};
+use shade_win::screen::{self, Monitor};
 use shade_win::surface::Surface;
 use shade_win::tempo::{self, Tempo};
 use shade_win::{assist, bus, look, police, shell, sys};
@@ -45,6 +45,7 @@ struct Module {
     glass: Pixmap,
     shown: Levels,
     sway: Sway,
+    late: bool,
 }
 
 // [APP-03]
@@ -56,6 +57,39 @@ struct Drag {
 }
 
 // [APP-04]
+// [APP-37]
+#[derive(Default)]
+struct Robe {
+    asked: Option<(Pose, u32)>,
+    done: Option<Sprites>,
+}
+
+fn dress(slot: &mut Option<Sprites>, robe: &Arc<Mutex<Robe>>, pose: Pose, size: u32) {
+    let size = size.clamp(16, 1024);
+    let Ok(mut r) = robe.lock() else { return };
+    if let Some(s) = r.done.take() {
+        r.asked = None;
+        *slot = Some(s);
+    }
+    if slot.is_none() {
+        return Sprites::fresh(slot, pose, size);
+    }
+    if r.asked.is_some() || slot.as_ref().is_some_and(|s| s.pose == pose && s.size == size) {
+        return;
+    }
+    r.asked = Some((pose, size));
+    let robe = robe.clone();
+    std::thread::spawn(move || {
+        let s = Sprites::load(pose, size);
+        if let Ok(mut r) = robe.lock() {
+            if s.is_none() {
+                r.asked = None;
+            }
+            r.done = s;
+        }
+    });
+}
+
 struct App {
     root: HWND,
     watch: assist::Watch,
@@ -65,7 +99,6 @@ struct App {
     shared: Arc<Mutex<Config>>,
     snap: Arc<Mutex<Snapshot>>,
     monitors: Vec<Monitor>,
-    walls: Vec<Wallpaper>,
     backs: Vec<Option<Arc<Backdrop>>>,
     modules: Vec<Module>,
     font: Font,
@@ -78,6 +111,7 @@ struct App {
     want: Arc<AtomicBool>,
     idle: Arc<AtomicBool>,
     drives: usize,
+    robe: Arc<Mutex<Robe>>,
     still: bool,
     second: u32,
     frame: u64,
@@ -180,7 +214,6 @@ impl App {
             shared,
             snap,
             monitors: Vec::new(),
-            walls: Vec::new(),
             backs: Vec::new(),
             modules: Vec::new(),
             look: Look::new(host::FIOLE),
@@ -192,6 +225,7 @@ impl App {
             want,
             idle: Arc::new(AtomicBool::new(true)),
             drives: 0,
+            robe: Arc::default(),
             still: false,
             second: 99,
             frame: 0,
@@ -218,10 +252,8 @@ impl App {
     // [APP-10]
     fn rebuild(&mut self) {
         let monitors = screen::monitors();
-        let walls: Vec<_> = monitors.iter().map(screen::wallpaper).collect();
         self.backs = monitors.iter().map(|m| self.cfg.verre.actif.then(|| screen::shared(m, &monitors, self.cfg.verre.flou)).flatten().map(|b| b.0)).collect();
         self.monitors = monitors;
-        self.walls = walls;
         self.layout();
     }
 
@@ -268,7 +300,7 @@ impl App {
             if n >= self.modules.len() {
                 let Some(hwnd) = window() else { continue };
                 let Some(glass) = Pixmap::new(1, 1) else { continue };
-                self.modules.push(Module { hwnd, index: *index, screen, scale, at, glass, shown: Levels::default(), sway: Sway::default() });
+                self.modules.push(Module { hwnd, index: *index, screen, scale, at, glass, shown: Levels::default(), sway: Sway::default(), late: false });
             }
             let m = &mut self.modules[n];
             (m.index, m.screen, m.scale, m.at) = (*index, screen, scale, at);
@@ -309,6 +341,7 @@ impl App {
     // [APP-14]
     fn paint(&mut self, n: usize) {
         let m = &mut self.modules[n];
+        m.late = false;
         let p = &self.cfg.modules[m.index];
         let mut pix = m.glass.clone();
         let back = self.backs.get(m.screen).and_then(Option::as_deref);
@@ -321,7 +354,7 @@ impl App {
         m.shown = if p.module == Kind::Mic { s.mic } else { s.media };
         if p.module == Kind::Buddy {
             let tall = buddy::tall(self.cfg.style_of(p), p.variante) * m.scale;
-            Sprites::fresh(&mut self.look.buddy, buddy::mood(&s).0, tall.round() as u32);
+            dress(&mut self.look.buddy, &self.robe, buddy::mood(&s).0, tall.round() as u32);
             m.sway = self.look.buddy.as_ref().map(|b| sway(b.pose, (s.phase * RATE) as u32)).unwrap_or_default();
         }
         let mut c = Canvas { pix: &mut pix, font: &mut self.font, t: Transform::from_scale(m.scale, m.scale) };
@@ -342,7 +375,10 @@ impl App {
             self.sink();
         }
         if fresh {
-            (0..self.modules.len()).for_each(|n| self.paint(n));
+            let cfg = &self.cfg;
+            self.modules
+                .iter_mut()
+                .for_each(|m| m.late = !gliding(cfg.modules[m.index].module, cfg.style_of(&cfg.modules[m.index]), cfg.modules[m.index].variante));
         }
     }
 
@@ -366,6 +402,10 @@ impl App {
                     self.paint(n);
                 }
             } else if p.module == Kind::Buddy {
+                if show && self.robe.try_lock().is_ok_and(|r| r.done.is_some()) {
+                    self.paint(n);
+                    continue;
+                }
                 let step = (self.born.elapsed().as_secs_f32() % 3600.0 * RATE) as u32;
                 if show && !self.still && self.look.buddy.as_ref().is_some_and(|b| sway(b.pose, step) != m.sway) {
                     self.paint(n);
@@ -374,6 +414,7 @@ impl App {
                 self.paint(n);
             }
         }
+        self.catch_up();
         self.want.store(live, Ordering::Relaxed);
         self.idle.store(true, Ordering::Release);
     }
@@ -403,13 +444,28 @@ impl App {
         if count.is_ok_and(|c| c != self.drives) {
             self.layout();
         }
-        if secs.is_multiple_of(5) {
-            if stamp(&self.path) != self.stamp {
-                bus::tell(bus::LOOK);
-            }
-            let walls: Vec<_> = self.monitors.iter().map(screen::wallpaper).collect();
-            if walls != self.walls {
-                self.rebuild();
+        if secs.is_multiple_of(5) && stamp(&self.path) != self.stamp {
+            bus::tell(bus::LOOK);
+        }
+    }
+
+    // [APP-38]
+    fn stacked(&self, desk: HWND) -> bool {
+        let mut h = desk;
+        self.modules.iter().all(|_| {
+            h = unsafe { GetWindow(h, GW_HWNDPREV) }.unwrap_or_default();
+            self.modules.iter().any(|m| m.hwnd == h)
+        })
+    }
+
+    // [APP-36]
+    fn catch_up(&mut self) {
+        let clock = |a: &Self, m: &Module| !matches!(a.cfg.modules[m.index].module, Kind::Clock | Kind::Date);
+        for _ in 0..2 {
+            let late = self.modules.iter().enumerate().filter(|(_, m)| m.late).min_by_key(|(_, m)| clock(self, m)).map(|(n, _)| n);
+            match late {
+                Some(n) => self.paint(n),
+                None => return,
             }
         }
     }
@@ -418,7 +474,9 @@ impl App {
     fn reload(&mut self) {
         let s = stamp(&self.path);
         if let Ok(c) = Config::load(&self.path) {
-            self.font = font_of(&c.police);
+            if c.police != self.cfg.police {
+                self.font = font_of(&c.police);
+            }
             self.cfg = c;
             self.share();
             self.rebuild();
@@ -465,6 +523,9 @@ impl App {
             return;
         }
         self.raised = raised.is_some();
+        if raised.is_some_and(|d| self.stacked(d)) {
+            return;
+        }
         for m in &self.modules {
             let after = match raised {
                 Some(d) => unsafe { GetWindow(d, GW_HWNDPREV) }.unwrap_or(HWND_TOP),

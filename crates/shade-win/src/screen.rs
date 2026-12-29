@@ -80,7 +80,7 @@ pub fn covers(m: &Monitor, r: &RECT, zoomed: bool) -> bool {
 
 // [SCR-04]
 pub fn wallpaper(m: &Monitor) -> Wallpaper {
-    fond::of(m)
+    fond::kept(m)
 }
 
 // [SCR-05]

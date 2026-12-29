@@ -171,6 +171,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         CreateWindowExW(WS_EX_TOOLWINDOW, CLASS, w!("SHADE"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst.into()), None)?
     };
     HOST.store(hwnd.0 as isize, Ordering::Relaxed);
+    fond::watch();
     match path {
         Some(p) => visit(p, true),
         None => resident()?,
@@ -180,7 +181,6 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     }
     adopt();
     maj::watch();
-    fond::watch();
     if desk {
         std::thread::spawn(|| {
             let real = |p: Part| ROOTS[p as usize].load(Ordering::Relaxed) > 0;

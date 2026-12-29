@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use shade_core::glass::Backdrop;
 use shade_core::wall::{self, Reel, Wallpaper, Walls, mark, position, style};
 use windows::Win32::Foundation::COLORREF;
 use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree};
@@ -12,13 +13,14 @@ use windows::Win32::UI::WindowsAndMessaging::{SPI_SETDESKWALLPAPER, SPIF_SENDCHA
 use windows::core::{HSTRING, PCWSTR, PWSTR, Result};
 
 use crate::screen::{self, Monitor};
-use crate::{bus, sys};
+use crate::{bus, look, sys};
 
 const DESK: &str = "Control Panel\\Desktop";
 const COLORS: &str = "Control Panel\\Colors";
 
 static SOLO: AtomicBool = AtomicBool::new(false);
 static MEMORY: Mutex<Option<Walls>> = Mutex::new(None);
+static NOW: Mutex<Vec<(String, Wallpaper)>> = Mutex::new(Vec::new());
 static LATE: Mutex<Option<Instant>> = Mutex::new(None);
 
 // [FDW-01]
@@ -116,7 +118,7 @@ fn windows(m: &Monitor) -> Result<Wallpaper> {
 }
 
 // [FDW-04]
-pub fn of(m: &Monitor) -> Wallpaper {
+fn of(m: &Monitor) -> Wallpaper {
     let kept = |w: &Walls| w.ecrans.get(&m.name).cloned();
     if !SOLO.load(Ordering::Relaxed) {
         if let Some(w) = with(|w| w.a_transmettre.then(|| kept(w)).flatten()).flatten() {
@@ -182,16 +184,32 @@ pub fn set(on: Option<&Monitor>, c: Change) -> Result<()> {
     if SOLO.load(Ordering::Relaxed) || apply(on, &c).is_err() {
         alone(on, &c)?;
     }
-    screen::monitors().iter().for_each(|m| {
-        of(m);
-    });
+    refresh();
     bus::tell(bus::WALL);
     bus::tell(bus::PREFS);
     Ok(())
 }
 
+// [FDW-10]
+fn refresh() -> bool {
+    let v: Vec<_> = screen::monitors().iter().map(|m| (m.name.clone(), of(m))).collect();
+    NOW.lock().is_ok_and(|mut n| {
+        let new = *n != v;
+        *n = v;
+        new
+    })
+}
+
 pub fn kept(m: &Monitor) -> Wallpaper {
-    with(|w| w.ecrans.get(&m.name).cloned()).flatten().unwrap_or_else(registry)
+    let v = NOW.lock().ok().and_then(|n| n.iter().find(|w| w.0 == m.name).map(|w| w.1.clone()));
+    v.or_else(|| with(|w| w.ecrans.get(&m.name).cloned()).flatten()).unwrap_or_else(registry)
+}
+
+// [FDW-11]
+fn warm() -> Vec<Arc<Backdrop>> {
+    let g = look::config().verre;
+    let all = screen::monitors();
+    if g.actif { all.iter().filter_map(|m| screen::shared(m, &all, g.flou)).map(|b| b.0).collect() } else { Vec::new() }
 }
 
 fn alone(on: Option<&Monitor>, c: &Change) -> Result<()> {
@@ -276,14 +294,23 @@ pub fn advance() -> bool {
 
 // [FDW-09]
 pub fn watch() {
-    std::thread::spawn(|| {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         if !SOLO.load(Ordering::Relaxed) {
             hand_over();
         }
+        refresh();
+        let _ = tx.send(());
         let mut last = Instant::now();
         loop {
             std::thread::sleep(Duration::from_secs(3));
+            if refresh() {
+                let held = warm();
+                bus::tell(bus::WALL);
+                std::thread::sleep(Duration::from_millis(800));
+                drop(held);
+            }
             let r = reel();
             if !r.actif {
                 last = Instant::now();
@@ -293,4 +320,5 @@ pub fn watch() {
             }
         }
     });
+    let _ = rx.recv_timeout(Duration::from_millis(1200));
 }

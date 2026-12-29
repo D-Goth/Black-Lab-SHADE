@@ -32,7 +32,11 @@ use shade_win::sys::{reg_text, wide};
 // [SEN-01]
 pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
     let s = snap.clone();
-    thread::spawn(move || watch(&s, &cfg, life));
+    thread::spawn(move || watch(&s, life));
+    let (s, c) = (snap.clone(), cfg.clone());
+    thread::spawn(move || disks(&s, &c, life));
+    let s = snap.clone();
+    thread::spawn(move || graphics(&s, life));
     thread::spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         while life.on() {
@@ -46,13 +50,11 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
 }
 
 // [SEN-02]
-fn watch(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
+fn watch(snap: &Mutex<Snapshot>, life: Life) {
     let (cpu_name, gpu_name, host) = (cpu_name(), gpu_name(), host());
-    let mut gpu = Gpu::open();
     let mut prev = cpu_times();
     let (mut bytes, mut at) = (traffic(), Instant::now());
     let mut hist: VecDeque<(f32, f32)> = VecDeque::from(vec![(0.0, 0.0); 40]);
-    let mut hidden = Vec::new();
     for turn in 0u64.. {
         thread::sleep(Duration::from_millis(if turn == 0 { 250 } else { 1000 }));
         if !life.on() {
@@ -69,13 +71,6 @@ fn watch(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
         hist.pop_front();
         hist.push_back((rx, tx));
         let (ram, ram_text) = memory();
-        let g = gpu.as_ref().and_then(Gpu::read);
-        if turn % 15 == 14 {
-            gpu = Gpu::open();
-        }
-        let hide = cfg.lock().map(|c| c.disques_masques.clone()).unwrap_or_default();
-        let disks = (turn % 15 == 0 || hide != hidden).then(|| drives(&hide));
-        hidden = hide;
         let ip = (turn % 15 == 0).then(local_ip);
         let Ok(mut s) = snap.lock() else { return };
         s.cpu = if total > 0.0 { (1.0 - idle / total).clamp(0.0, 1.0) * 100.0 } else { 0.0 };
@@ -83,16 +78,48 @@ fn watch(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
         s.gpu_name.clone_from(&gpu_name);
         s.host.clone_from(&host);
         (s.ram, s.ram_text) = (ram, ram_text);
-        s.gpu = g;
         (s.net_in, s.net_out) = (rx, tx);
         s.net_hist = hist.iter().copied().collect();
         s.net_when = Some(at);
         s.uptime = uptime();
-        if let Some(d) = disks {
-            s.drives = d;
-        }
         if let Some(i) = ip {
             s.ip_local = i;
+        }
+    }
+}
+
+// [SEN-12]
+fn disks(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
+    let mut hidden = Vec::new();
+    for turn in 0u64.. {
+        if !life.on() {
+            return;
+        }
+        let hide = cfg.lock().map(|c| c.disques_masques.clone()).unwrap_or_default();
+        if turn % 15 == 0 || hide != hidden {
+            let d = drives(&hide);
+            let Ok(mut s) = snap.lock() else { return };
+            s.drives = d;
+        }
+        hidden = hide;
+        thread::sleep(Duration::from_millis(1000));
+    }
+}
+
+// [SEN-13]
+fn graphics(snap: &Mutex<Snapshot>, life: Life) {
+    let mut gpu = Gpu::open();
+    for turn in 1u64.. {
+        thread::sleep(Duration::from_millis(1000));
+        if !life.on() {
+            return;
+        }
+        let g = gpu.as_ref().and_then(Gpu::read);
+        if let Ok(mut s) = snap.lock() {
+            s.gpu = g;
+        }
+        if turn % 15 == 0 {
+            gpu = Gpu::open();
         }
     }
 }

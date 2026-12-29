@@ -18,7 +18,7 @@ use shade_core::ui::{Box2, Brush, Edit};
 use shade_win::audio::{Source, Volume};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
-use shade_win::screen::{self, Monitor, Wallpaper};
+use shade_win::screen::{self, Monitor};
 use shade_win::{assist, bus, image, police, prompt, shell, sys};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmFlush, DwmGetWindowAttribute};
@@ -161,7 +161,6 @@ pub struct Dock {
     path: PathBuf,
     look: PathBuf,
     stamp: Option<SystemTime>,
-    wall: Wallpaper,
     order: Vec<String>,
     tasks: Tasks,
     status_rx: Receiver<Status>,
@@ -382,7 +381,6 @@ impl Dock {
             stamp: stamp(&look),
             path,
             look,
-            wall: Wallpaper::default(),
             order: Vec::new(),
             tasks: Tasks::default(),
             status_rx: status::start(bar.hwnd),
@@ -418,7 +416,6 @@ impl Dock {
     fn place(&mut self) {
         let all = screen::monitors();
         let Some(m) = all.first().cloned() else { return };
-        self.wall = screen::wallpaper(&m);
         self.back = self.glass.actif.then(|| screen::shared(&m, &all, self.glass.flou)).flatten().map(|b| b.0);
         self.dark_text = text_is_dark(&self.glass, self.back.as_deref());
         self.turn += 1;
@@ -569,9 +566,6 @@ impl Dock {
             if self.watch.poll() | (super::bar::clock().0 != self.shown_time) {
                 self.paint_bar();
             }
-        }
-        if self.ticks.is_multiple_of(50) && screen::wallpaper(&self.monitor) != self.wall {
-            self.place();
         }
     }
 

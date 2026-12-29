@@ -398,7 +398,7 @@ impl State {
         ]
     }
 
-    // [CCO-20]
+    // [CCO-25]
     fn snips(&self) -> Vec<Section> {
         let c = &self.cfg.captures;
         let place = capture::folder().map(|d| d.display().to_string()).unwrap_or_default();

@@ -3437,7 +3437,7 @@ definition = "Lecture des compteurs de Windows sur son propre fil."
 titre = "Réglages des captures"
 definition = "Touche, retouche, presse-papiers, fichier et dossier. Si rien n’est enregistré, la copie reste active."
 
-[codes.CCO-20]
+[codes.CCO-25]
 titre = "Page Captures"
 definition = "Réglages de la touche, de la retouche et du dossier."
 

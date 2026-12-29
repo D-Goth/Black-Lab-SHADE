@@ -5,9 +5,10 @@ use serde_json::{Map, Value, json};
 
 pub const RELAY: &str = "--releve-ia";
 const DAY: u64 = 86_400;
-const EVENTS: [(&str, Option<&str>); 9] = [
+const EVENTS: [(&str, Option<&str>); 10] = [
     ("SessionStart", None),
     ("UserPromptSubmit", None),
+    ("PreToolUse", None),
     ("PostToolUse", None),
     ("PostToolUseFailure", None),
     ("PermissionRequest", None),
@@ -35,11 +36,42 @@ pub enum State {
     Attend,
 }
 
+// [IAA-12]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gesture {
+    Lire,
+    Chercher,
+    Ecrire,
+    Noter,
+    Commande,
+    Web,
+    Agents,
+    Outil,
+}
+
+pub fn gesture(tool: &str) -> Gesture {
+    match tool {
+        "Read" | "NotebookRead" | "ReadMcpResourceTool" => Gesture::Lire,
+        "Grep" | "Glob" | "LS" | "ToolSearch" | "LSP" => Gesture::Chercher,
+        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => Gesture::Ecrire,
+        "Bash" | "PowerShell" | "BashOutput" | "Monitor" => Gesture::Commande,
+        "WebFetch" | "WebSearch" => Gesture::Web,
+        "Task" | "Agent" | "SendMessage" => Gesture::Agents,
+        t if t.starts_with("Todo") || t.starts_with("Task") || t.contains("PlanMode") => Gesture::Noter,
+        _ => Gesture::Outil,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Session {
     pub nom: String,
     pub etat: State,
     pub vu: u64,
+    #[serde(default)]
+    pub geste: Option<Gesture>,
+    #[serde(default)]
+    pub apres: bool,
 }
 
 // [IAA-03]
@@ -98,19 +130,20 @@ impl Usage {
                 return;
             }
             "SessionStart" => State::Libre,
-            "UserPromptSubmit" | "PostToolUse" | "PostToolUseFailure" => State::Travaille,
+            "UserPromptSubmit" | "PreToolUse" | "PostToolUse" | "PostToolUseFailure" => State::Travaille,
             "PermissionRequest" | "Notification" => State::Attend,
             "Stop" if !nested => State::Fini,
             "StopFailure" if !nested => State::Erreur,
             _ => return,
         };
+        let geste = v["tool_name"].as_str().filter(|t| etat == State::Travaille && !t.is_empty()).map(gesture);
         let cwd = v["cwd"].as_str().unwrap_or_default().trim_end_matches(['/', '\\']);
         let nom = cwd.rsplit(['/', '\\']).next().unwrap_or_default().chars().filter(|c| !c.is_control()).take(40).collect();
-        self.sessions.insert(id.into(), Session { nom, etat, vu: now });
+        self.sessions.insert(id.into(), Session { nom, etat, vu: now, geste, apres: e != "PreToolUse" });
     }
 
     // [IAA-06]
-    pub fn state(&self, now: u64) -> Option<(State, &str)> {
+    pub fn top(&self, now: u64) -> Option<&Session> {
         let live = |s: &&Session| {
             let age = now.saturating_sub(s.vu);
             match s.etat {
@@ -120,7 +153,11 @@ impl Usage {
                 State::Attend => true,
             }
         };
-        self.sessions.values().filter(live).max_by_key(|s| (s.etat, s.vu)).map(|s| (s.etat, s.nom.as_str()))
+        self.sessions.values().filter(live).max_by_key(|s| (s.etat, s.vu))
+    }
+
+    pub fn state(&self, now: u64) -> Option<(State, &str)> {
+        self.top(now).map(|s| (s.etat, s.nom.as_str()))
     }
 
     pub fn phrase(&self, now: u64) -> Option<String> {
@@ -180,6 +217,12 @@ fn ours(v: &Value) -> bool {
 pub fn linked(v: &Value) -> bool {
     let hook = |g: &Value| g["hooks"].as_array().is_some_and(|h| h.iter().any(ours));
     ours(&v["statusLine"]) || v["hooks"].as_object().is_some_and(|h| h.values().any(|l| l.as_array().is_some_and(|l| l.iter().any(hook))))
+}
+
+// [IAA-13]
+pub fn complete(v: &Value) -> bool {
+    let hook = |g: &Value| g["hooks"].as_array().is_some_and(|h| h.iter().any(ours));
+    EVENTS.iter().all(|(e, _)| v["hooks"][e].as_array().is_some_and(|l| l.iter().any(hook)))
 }
 
 // [IAA-10]
@@ -278,6 +321,10 @@ mod tests {
         let mut v = own.clone();
         assert_eq!(link(&mut v, "C:\\s.exe", "C:/s.exe --releve-ia"), Some(true));
         assert!(linked(&v) && v["hooks"]["Stop"].as_array().unwrap().len() == 2);
+        assert!(complete(&v));
+        let mut part = v.clone();
+        part["hooks"]["PreToolUse"] = json!([]);
+        assert!(linked(&part) && !complete(&part));
         let once = v.clone();
         link(&mut v, "C:\\s.exe", "C:/s.exe --releve-ia");
         assert_eq!(v, once);

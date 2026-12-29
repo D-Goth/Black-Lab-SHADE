@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
+use shade_core::buddy::{self, RATE, Sprites, Sway, sway};
 use shade_core::config::{Config, Kind, Placement, Style};
 use shade_core::feeds::Headline;
 use shade_core::glass::{Backdrop, render, text_is_dark};
@@ -43,6 +44,7 @@ struct Module {
     at: (i32, i32),
     glass: Pixmap,
     shown: Levels,
+    sway: Sway,
 }
 
 // [APP-03]
@@ -76,6 +78,7 @@ struct App {
     want: Arc<AtomicBool>,
     idle: Arc<AtomicBool>,
     drives: usize,
+    still: bool,
     second: u32,
     frame: u64,
     born: Instant,
@@ -189,6 +192,7 @@ impl App {
             want,
             idle: Arc::new(AtomicBool::new(true)),
             drives: 0,
+            still: false,
             second: 99,
             frame: 0,
             born: Instant::now(),
@@ -264,7 +268,7 @@ impl App {
             if n >= self.modules.len() {
                 let Some(hwnd) = window() else { continue };
                 let Some(glass) = Pixmap::new(1, 1) else { continue };
-                self.modules.push(Module { hwnd, index: *index, screen, scale, at, glass, shown: Levels::default() });
+                self.modules.push(Module { hwnd, index: *index, screen, scale, at, glass, shown: Levels::default(), sway: Sway::default() });
             }
             let m = &mut self.modules[n];
             (m.index, m.screen, m.scale, m.at) = (*index, screen, scale, at);
@@ -315,6 +319,11 @@ impl App {
         s.media = self.output.levels(Source::Output, p.variante);
         s.mic = self.input.levels(Source::Input, p.variante);
         m.shown = if p.module == Kind::Mic { s.mic } else { s.media };
+        if p.module == Kind::Buddy {
+            let tall = buddy::tall(self.cfg.style_of(p), p.variante) * m.scale;
+            Sprites::fresh(&mut self.look.buddy, buddy::mood(&s).0, tall.round() as u32);
+            m.sway = self.look.buddy.as_ref().map(|b| sway(b.pose, (s.phase * RATE) as u32)).unwrap_or_default();
+        }
         let mut c = Canvas { pix: &mut pix, font: &mut self.font, t: Transform::from_scale(m.scale, m.scale) };
         draw(&mut c, p.module, self.cfg.style_of(p), p.variante, &s, &self.look);
         let _ = self.surface.present(m.hwnd, &pix, m.at);
@@ -356,6 +365,11 @@ impl App {
                 if show && l != m.shown {
                     self.paint(n);
                 }
+            } else if p.module == Kind::Buddy {
+                let step = (self.born.elapsed().as_secs_f32() % 3600.0 * RATE) as u32;
+                if show && !self.still && self.look.buddy.as_ref().is_some_and(|b| sway(b.pose, step) != m.sway) {
+                    self.paint(n);
+                }
             } else if glide && show && gliding(p.module, self.cfg.style_of(p), p.variante) {
                 self.paint(n);
             }
@@ -369,10 +383,14 @@ impl App {
         let secs = self.born.elapsed().as_secs();
         let out = Volume::read(Source::Output);
         let mic = Volume::read(Source::Input);
+        let still = calm();
+        self.still = still;
         let count = self.snap.lock().map(|mut s| {
             s.now = now;
             s.news_at = (secs / 8) as usize;
             s.clock = assist::now();
+            s.copying = crate::fichiers::copie::busy();
+            s.still = still;
             if self.watch.poll() {
                 s.usage = if self.watch.on { Remote::Ready(self.watch.usage.clone()) } else { Remote::Unset };
             }
@@ -569,7 +587,7 @@ impl App {
                 });
                 link.iter().for_each(|l| sys::open(l));
             }
-            Kind::Usage => sys::open(assist::HOME),
+            Kind::Usage | Kind::Buddy => sys::open(assist::HOME),
             _ => {}
         }
         self.second = 99;
@@ -610,6 +628,13 @@ impl App {
 
 fn stamp(p: &std::path::Path) -> Option<SystemTime> {
     std::fs::metadata(p).and_then(|m| m.modified()).ok()
+}
+
+// [APP-35]
+fn calm() -> bool {
+    let mut on = BOOL(1);
+    let r = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+    r.is_ok() && !on.as_bool()
 }
 
 // [APP-24]

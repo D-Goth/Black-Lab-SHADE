@@ -325,6 +325,16 @@ impl Canvas<'_> {
     }
 }
 
+// [PNT-17]
+impl Canvas<'_> {
+    pub fn sprite(&mut self, img: &Pixmap, x: f32, y: f32, off: (i8, i8), of: f32, glow: u8) {
+        let (k, half, u) = (self.t.sx, img.height() as f32 / 2.0, img.height() as f32 / of);
+        let at = |v: f32, o: i8| (v * k - half + o as f32 * u).round() as i32;
+        let p = PixmapPaint { opacity: glow as f32 / 255.0, ..Default::default() };
+        self.pix.draw_pixmap(at(x, off.0), at(y, off.1), img.as_ref(), &p, Transform::identity(), None);
+    }
+}
+
 // [PNT-12]
 pub fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
     let r = r.min(w / 2.0).min(h / 2.0).max(0.0);

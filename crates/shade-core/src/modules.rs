@@ -3,6 +3,7 @@ use std::time::Instant;
 use tiny_skia::{ColorU8, Pixmap};
 
 use crate::assist::{Gauge, State, Usage, ago, span};
+use crate::buddy::{self, RATE, Sprites, sway};
 use crate::config::{Kind, Style};
 use crate::feeds::{Forecast, Headline, Quote, Sky};
 use crate::glass::Shape;
@@ -85,6 +86,8 @@ pub struct Snapshot {
     pub usage: Remote<Usage>,
     pub sites: Remote<Vec<Site>>,
     pub clock: u64,
+    pub copying: bool,
+    pub still: bool,
     pub media: Levels,
     pub mic: Levels,
 }
@@ -94,6 +97,7 @@ pub struct Look {
     pub fg: Color,
     pub accent: Color,
     pub logos: Option<[Pixmap; 2]>,
+    pub buddy: Option<Sprites>,
 }
 
 impl Look {
@@ -105,7 +109,7 @@ impl Look {
             }
             p
         };
-        Self { fg: Color::WHITE, accent: Color::WHITE, logos: Pixmap::decode_png(png).ok().map(|p| [p.clone(), ink(p)]) }
+        Self { fg: Color::WHITE, accent: Color::WHITE, buddy: None, logos: Pixmap::decode_png(png).ok().map(|p| [p.clone(), ink(p)]) }
     }
 }
 
@@ -140,7 +144,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
                 Kind::Sites => 330.0,
                 Kind::System => 440.0,
                 Kind::Rss => 440.0,
-                Kind::Ip | Kind::Stocks | Kind::Usage => 230.0,
+                Kind::Ip | Kind::Stocks | Kind::Usage | Kind::Buddy => 230.0,
                 _ => 200.0,
             },
             TILE_H,
@@ -566,6 +570,29 @@ impl Pen<'_, '_> {
                     s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
                 }
             }
+            Kind::Buddy => {
+                let (_, what, place) = buddy::mood(d);
+                if self.v == 1 {
+                    self.buddy(m, 106.0);
+                    self.mid(m, 228.0, 15.0, what, true, fg);
+                    self.mid(m, 246.0, 12.0, &clip(&place, 28), false, soft);
+                    return;
+                }
+                self.buddy(m, 86.0);
+                self.mid(m, 185.0, 15.0, what, true, fg);
+                self.mid(m, 201.0, 12.0, &clip(&place, 28), false, soft);
+                let u = if let Remote::Ready(u) = &d.usage { (u.cinq_heures, u.sept_jours) } else { (None, None) };
+                for (i, (n, g)) in [("5 h", u.0), ("7 j", u.1)].into_iter().enumerate() {
+                    let y = 224.0 + i as f32 * 20.0;
+                    let (t, v, col) = self.gauge(g);
+                    self.c.text(20.0, y, 12.0, n, Align::Left, false, soft);
+                    self.c.text(210.0, y, 12.0, &t, Align::Right, true, col);
+                    self.c.rrect(50.0, y - 7.0, 118.0, 5.0, 2.5, fg.alpha(0.12));
+                    if v > 0.0 {
+                        self.c.rrect(50.0, y - 7.0, (118.0 * v).max(5.0), 5.0, 2.5, col);
+                    }
+                }
+            }
             Kind::Usage => {
                 self.title(m, 30.0, "Usage IA");
                 match &d.usage {
@@ -606,7 +633,10 @@ impl Pen<'_, '_> {
                 }
             }
         }
-        if !matches!(k, Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media | Kind::Usage | Kind::Sites) {
+        if !matches!(
+            k,
+            Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media | Kind::Usage | Kind::Sites | Kind::Buddy
+        ) {
             self.logo(w - 20.0, 240.0);
         }
     }
@@ -805,6 +835,16 @@ impl Pen<'_, '_> {
                         s => self.state(80.0, 78.0, "Clic droit, Services", &s.kind()),
                     }
                 }
+                Kind::Buddy => {
+                    if self.v == 0
+                        && let Remote::Ready(u) = &d.usage
+                    {
+                        let (_, v, col) = self.gauge(u.cinq_heures);
+                        self.ring(80.0, 80.0, 75.0, v, 5.0, col);
+                    }
+                    self.buddy(80.0, 70.0);
+                    self.mid(80.0, 137.0, 11.0, buddy::mood(d).1, true, fg);
+                }
                 Kind::Usage => {
                     self.title(80.0, 42.0, ["5 heures", "7 jours"][i]);
                     match &d.usage {
@@ -821,6 +861,14 @@ impl Pen<'_, '_> {
             }
         }
         self.c.t = keep;
+    }
+
+    // [MOD-35]
+    fn buddy(&mut self, x: f32, y: f32) {
+        let l = self.l;
+        let Some(s) = &l.buddy else { return };
+        let w = sway(s.pose, if self.d.still { 0 } else { (self.d.phase * RATE) as u32 });
+        s.draw(self.c, x, y, w);
     }
 
     // [MOD-33]
@@ -929,7 +977,7 @@ mod tests {
     #[test]
     fn chaque_module_se_dessine_meme_vide() {
         let mut f = Font::doto().unwrap();
-        let look = Look { fg: Color::WHITE, accent: Color::GREEN, logos: None };
+        let look = Look { fg: Color::WHITE, accent: Color::GREEN, logos: None, buddy: None };
         for d in [
             Snapshot::default(),
             Snapshot { drives: vec![Drive::default(); 9], news: Remote::Ready(vec![]), quotes: Remote::Ready(vec![]), ..Default::default() },

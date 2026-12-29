@@ -66,6 +66,7 @@ SUR = "Surveillance de services (shade-core)"
 POL = "Polices de Windows"
 FRM = "Saisies des modules"
 CCO = "Centre de commande"
+CPG = "Compagnon (shade-core)"
 
 [codes.CFG-01]
 titre = "Erreur de réglages"
@@ -3068,3 +3069,47 @@ definition = "Transmet une action à la barre, ou l’écrit dans son fichier si
 [codes.ASP-05]
 titre = "Changement avec message"
 definition = "Modifie les réglages et affiche l’erreur éventuelle."
+
+[codes.CPG-01]
+titre = "Pose"
+definition = "Les seize poses du compagnon et leur planche : ombre, corps, accessoires, paupières."
+
+[codes.CPG-02]
+titre = "Humeur"
+definition = "Choisit la pose et le texte : d’abord la session de Claude Code la plus importante, sinon copie, musique, nuit ou repos."
+
+[codes.CPG-03]
+titre = "Mouvement"
+definition = "Décalage du corps et des accessoires, transparence et clignement pour une étape donnée, huit étapes par seconde."
+
+[codes.CPG-04]
+titre = "Images à la bonne taille"
+definition = "Une seule pose en mémoire, relue quand la pose ou la taille change."
+
+[codes.CPG-05]
+titre = "Réduction"
+definition = "Moyenne des points de la planche, pour garder un dessin net à toute taille."
+
+[codes.CPG-06]
+titre = "Dessin du compagnon"
+definition = "Superpose les couches, avec les paupières quand il cligne."
+
+[codes.IAA-12]
+titre = "Geste"
+definition = "Sorte d’outil utilisé par Claude Code, déduite de son seul nom. Ni commande, ni chemin, ni contenu ne sont gardés."
+
+[codes.IAA-13]
+titre = "Lien complet"
+definition = "Vérifie que tous les événements suivis sont présents, pour compléter un lien posé par une version plus ancienne."
+
+[codes.APP-35]
+titre = "Animations de Windows"
+definition = "Respecte le réglage de Windows qui coupe les animations."
+
+[codes.PNT-17]
+titre = "Image posée au point"
+definition = "Dessine une image déjà à la bonne taille, sans la déformer."
+
+[codes.MOD-35]
+titre = "Compagnon"
+definition = "Place le compagnon dans la dalle ou le cercle."

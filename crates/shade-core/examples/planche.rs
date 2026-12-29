@@ -1,6 +1,7 @@
 use std::error::Error;
 
-use shade_core::assist::{Gauge, Session, State, Usage};
+use shade_core::assist::{Gauge, Gesture, Session, State, Usage};
+use shade_core::buddy::{self, Pose, Sprites};
 use shade_core::config::{Config, Kind, Style};
 use shade_core::feeds::{Forecast, Headline, Quote, Sky};
 use shade_core::glass::{Backdrop, render};
@@ -68,7 +69,11 @@ fn sample() -> Snapshot {
             sept_jours: Some(Gauge { pct: 81.0, fin: 1_800_266_400 }),
             releve: 1_799_999_760,
             courbe: [4.0, 9.0, 22.0, 41.0, 63.0, 2.0, 11.0, 24.0, 38.0].iter().enumerate().map(|(i, p)| (1_799_990_000 + i as u64 * 900, *p)).collect(),
-            sessions: [("a".to_string(), Session { nom: "projet".into(), etat: State::Travaille, vu: 1_799_999_990 })].into(),
+            sessions: [(
+                "a".to_string(),
+                Session { nom: "projet".into(), etat: State::Travaille, vu: 1_799_999_990, geste: Some(Gesture::Ecrire), apres: false },
+            )]
+            .into(),
         }),
         sites: Remote::Ready(
             [
@@ -94,7 +99,7 @@ fn sample() -> Snapshot {
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let (Some(wall), Some(out)) = (args.next(), args.next()) else {
-        return Err("usage : planche <fond.png> <sortie.png> [monolith|orbit] [variante] [police]".into());
+        return Err("usage : planche <fond.png> <sortie.png> [monolith|orbit] [variante] [police] [pose]".into());
     };
     let style = if args.next().as_deref() == Some("orbit") { Style::Orbit } else { Style::Monolith };
     let variant: usize = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -106,7 +111,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let q = PixmapPaint { quality: tiny_skia::FilterQuality::Bilinear, ..Default::default() };
     small.draw_pixmap(0, 0, page.as_ref(), &q, Transform::from_scale(1.0 / k as f32, 1.0 / k as f32), None);
     let back = Backdrop::new(small, k, cfg.verre.flou);
-    let look = Look { accent: Color::hex(&cfg.verre.accent).ok_or("accent")?, ..Look::new(include_bytes!("../../../assets/img/fiole.png")) };
+    let pose = args.next().and_then(|n| n.parse::<usize>().ok()).and_then(|n| Pose::ALL.get(n).copied());
+    let mut look = Look { accent: Color::hex(&cfg.verre.accent).ok_or("accent")?, ..Look::new(include_bytes!("../../../assets/img/fiole.png")) };
     let n = snap.drives.len();
     let scale = if style == Style::Monolith { page.width() as f32 / 1920.0 } else { page.height() as f32 / 1200.0 };
     let items: Vec<Item> = Kind::ALL
@@ -121,6 +127,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut p = Pixmap::new(it.w.ceil() as u32, it.h.ceil() as u32).ok_or("taille")?;
         let v = variant.min(it.kind.variants().len().max(1) - 1);
         render(&mut p, Some(&back), (x, y), &shapes(it.kind, style, n, scale), &cfg.verre, scale);
+        if it.kind == Kind::Buddy {
+            Sprites::fresh(&mut look.buddy, pose.unwrap_or(buddy::mood(&snap).0), (buddy::tall(style, v) * scale).round() as u32);
+        }
         draw(&mut Canvas { pix: &mut p, font: &mut font, t: Transform::from_scale(scale, scale) }, it.kind, style, v, &snap, &look);
         page.draw_pixmap(x.round() as i32, y.round() as i32, p.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
     }

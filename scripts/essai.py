@@ -764,10 +764,34 @@ if "statusLine" in linked:
     for w in [w for w in (find("ShadeFichiers"), find("ShadeFichiers")) if w]:
         user.ShowWindow(w, 6)
     c = read("reglages.json")
-    c["modules"] = [{"module": m2, "visible": m2 in ("usage", "clock")} for m2 in ("usage", "clock", "system", "disk", "media", "weather", "network", "ip", "mic", "volume")]
+    c["modules"] = [{"module": m2, "visible": m2 in ("usage", "clock", "buddy")} for m2 in ("usage", "buddy", "clock", "system", "disk", "media", "weather", "network", "ip", "mic", "volume")]
     write("reglages.json", c)
     time.sleep(8)
     shot("9-module-usage")
+    press(0x5B, ord("M"))
+    time.sleep(2)
+
+    def tool(event, name=""):
+        h3 = linked["hooks"][event][-1]["hooks"][0]
+        d3 = {"session_id": "b", "hook_event_name": event, "tool_name": name, "cwd": "C:\\dev\\projet", "tool_input": {"command": "SECRET"}}
+        t3 = time.time()
+        r3 = subprocess.run([h3["command"], *h3["args"]], env=env, input=json.dumps(d3).encode(), capture_output=True)
+        return r3.returncode == 0 and not r3.stdout, (time.time() - t3) * 1000
+
+    tool("Stop")
+    json.load(open(os.path.join(home, "usage-ia.json")))
+    d4 = read("usage-ia.json")
+    d4["sessions"].pop("a", None)
+    write("usage-ia.json", d4)
+    for n3, (event, name) in enumerate((("PreToolUse", "Bash"), ("PreToolUse", "Read"), ("UserPromptSubmit", ""), ("Stop", ""))):
+        ok, ms = tool(event, name)
+        time.sleep(2.2)
+        shot(f"B-compagnon-{n3}")
+        check(f"compagnon : {event} {name}", ok and "SECRET" not in open(os.path.join(home, "usage-ia.json"), encoding="utf-8").read(), f"{ms:.0f} ms")
+    check("compagnon : geste retenu", tool("PreToolUse", "Read")[0] and read("usage-ia.json")["sessions"]["b"]["geste"] == "lire")
+    weigh(p, "compagnon animé")
+    press(0x5B, 0x10, ord("M"))
+    time.sleep(1)
     press(0x5B, ord("M"))
     time.sleep(2)
     h, spot = 0, None

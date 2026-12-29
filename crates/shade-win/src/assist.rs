@@ -146,7 +146,7 @@ pub fn repair() {
     let Some(v) = settings().and_then(|p| read(&p).ok().flatten()).filter(assist::linked) else { return };
     let Some((exe, _)) = command() else { return };
     let quoted = serde_json::to_string(&exe).unwrap_or_default();
-    if !v["hooks"].to_string().contains(&quoted) {
+    if !v["hooks"].to_string().contains(&quoted) || !assist::complete(&v) {
         let _ = follow(true);
     }
 }

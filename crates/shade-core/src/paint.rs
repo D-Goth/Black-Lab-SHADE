@@ -41,7 +41,7 @@ impl Color {
         0.2126 * f(self.r) + 0.7152 * f(self.g) + 0.0722 * f(self.b)
     }
 
-    fn paint(self) -> Paint<'static> {
+    pub(crate) fn paint(self) -> Paint<'static> {
         let mut p = Paint::default();
         p.set_color_rgba8(self.r, self.g, self.b, (self.a.clamp(0.0, 1.0) * 255.0) as u8);
         p

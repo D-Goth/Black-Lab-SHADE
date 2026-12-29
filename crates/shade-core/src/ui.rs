@@ -365,11 +365,15 @@ impl Frame {
     // [UIX-13]
     pub fn image(&mut self, img: &Pixmap, x: f32, y: f32) {
         let [cx, cy, cr, cb] = self.clip;
-        let (x, y, w) = (x.round() as i32, y.round() as i32, img.width() as i32);
-        for (n, p) in img.pixels().iter().enumerate() {
-            let (px, py) = (x + n as i32 % w, y + n as i32 / w);
-            if px >= cx && px < cr && py >= cy && py < cb {
-                let d = &mut self.px[(py * self.w + px) as usize];
+        let (x, y, w, h) = (x.round() as i32, y.round() as i32, img.width() as i32, img.height() as i32);
+        let (i0, i1) = ((cx - x).max(0), (cr - x).min(w));
+        if i1 <= i0 {
+            return;
+        }
+        for j in (cy - y).max(0)..(cb - y).min(h) {
+            let src = &img.pixels()[(j * w + i0) as usize..(j * w + i1) as usize];
+            let o = ((y + j) * self.w + x + i0) as usize;
+            for (d, p) in self.px[o..].iter_mut().zip(src).filter(|(_, p)| p.alpha() != 0) {
                 let i = 255 - p.alpha() as u32;
                 let ch = |s: u32, v: u8| (((*d >> s) & 255) * i / 255 + v as u32).min(255) << s;
                 *d = 0xFF00_0000 | ch(16, p.red()) | ch(8, p.green()) | ch(0, p.blue());

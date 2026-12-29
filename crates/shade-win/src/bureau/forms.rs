@@ -141,3 +141,11 @@ pub fn reel_folder() {
         });
     }
 }
+
+// [FRM-10]
+pub fn snip_folder() {
+    let now = crate::capture::folder().unwrap_or_default();
+    if let Some(d) = choose(true, &now) {
+        look::change(|c| c.captures.dossier = d);
+    }
+}

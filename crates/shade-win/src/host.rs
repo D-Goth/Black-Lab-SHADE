@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, dock, fichiers, images, maj, plan, reglages, session};
+use super::{bureau, capture, dock, fichiers, images, maj, plan, reglages, session};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -31,6 +31,8 @@ const ENDED: u32 = WM_APP + 2;
 const RESIDENT: usize = 10;
 const OPEN: usize = 11;
 const CENTER: usize = 12;
+const SNIP: usize = 13;
+const CAPTURE: &str = "--capture";
 pub const SETTINGS: &str = "--reglages";
 
 static HOST: AtomicIsize = AtomicIsize::new(0);
@@ -152,10 +154,12 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         session::enter();
     }
     let center = args.first().is_some_and(|a| a == SETTINGS);
-    let path = target(&args).filter(|_| !desk && !center);
+    let snip = args.first().is_some_and(|a| a == CAPTURE);
+    let path = target(&args).filter(|_| !desk && !center && !snip);
     if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
         match &path {
             Some(p) => send(h, OPEN, &p.to_string_lossy()),
+            None if snip => send(h, SNIP, ""),
             None => send(h, if center { CENTER } else { RESIDENT }, ""),
         }
         return Ok(());
@@ -179,6 +183,9 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     if center {
         reglages::open();
     }
+    if snip {
+        capture::start(capture::Mode::Choose);
+    }
     adopt();
     maj::watch();
     if desk {
@@ -200,7 +207,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     reglages::close();
     images::close();
     let end = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown() || images::shown()) {
+    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown() || images::shown() || capture::busy()) {
         std::thread::sleep(Duration::from_millis(20));
     }
     if desk {
@@ -225,6 +232,7 @@ fn resident() -> Result<(), Box<dyn std::error::Error>> {
         c.save(&p)?;
     }
     tray(HWND(HOST.load(Ordering::Relaxed) as *mut _), true);
+    capture::watch();
     for part in PARTS {
         if wanted(&c, part) {
             start(part);
@@ -268,6 +276,7 @@ fn tray(h: HWND, on: bool) {
 #[derive(Clone, Copy)]
 enum Act {
     Files,
+    Snip,
     Center,
     Part(Part),
     Look(look::Look),
@@ -284,6 +293,7 @@ fn open_menu() {
     let c = look::config();
     let rows = vec![
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
+        Row::new("Capturer l’écran\tImpr. écran", Act::Snip).icon(icons::CAMERA),
         Row::new("Centre de commande…", Act::Center).icon(icons::SETTINGS),
         Row::Line,
         Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)).when(!session::alone()),
@@ -295,6 +305,7 @@ fn open_menu() {
     ];
     match menu::show(rows, Place::Cursor) {
         Some(Act::Files) => fichiers::win::open(PathBuf::new(), true),
+        Some(Act::Snip) => capture::start(capture::Mode::Choose),
         Some(Act::Center) => reglages::open(),
         Some(Act::Part(p)) => enable(p, !running(p)),
         Some(Act::Look(l)) => look::apply(l),
@@ -314,7 +325,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             _ => {}
         },
         ENDED => {
-            if !PARTS.into_iter().any(running) && fichiers::win::count() == 0 && !reglages::shown() && !images::shown() && !fichiers::copie::busy() {
+            if !PARTS.into_iter().any(running)
+                && fichiers::win::count() == 0
+                && !reglages::shown()
+                && !images::shown()
+                && !capture::busy()
+                && !fichiers::copie::busy()
+            {
                 unsafe { PostQuitMessage(0) };
             }
         }
@@ -329,6 +346,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     let _ = resident();
                 }
                 CENTER => reglages::open(),
+                SNIP => capture::start(capture::Mode::Choose),
                 _ => return LRESULT(0),
             }
             return LRESULT(1);

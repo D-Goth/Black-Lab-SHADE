@@ -590,7 +590,14 @@ impl Dock {
             !f.is_invalid() && unsafe { GetWindowRect(f, &mut r) }.is_ok() && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
         full && !matches!(
             taskbar::class(f).as_str(),
-            "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
+            "Progman"
+                | "WorkerW"
+                | "ShadePlan"
+                | "ShadeCapture"
+                | "XamlExplorerHostIslandWindow"
+                | "MultitaskingViewFrame"
+                | "ForegroundStaging"
+                | "Windows.UI.Core.CoreWindow"
         )
     }
 

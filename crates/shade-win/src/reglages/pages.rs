@@ -7,14 +7,15 @@ use shade_core::wall::{Reel, Wallpaper};
 use shade_win::{assist, fond, look, police, screen, sys};
 
 use crate::fichiers::ops;
-use crate::{host, maj, session, trace};
+use crate::{capture, host, maj, session, trace};
 
-pub const PAGES: [(&str, &str); 8] = [
+pub const PAGES: [(&str, &str); 9] = [
     ("Apparence", icons::PALETTE),
     ("Fond d’écran", icons::IMAGE),
     ("Modules", icons::BLOCKS),
     ("Barre", icons::PANEL),
     ("Explorateur", icons::FOLDER),
+    ("Captures", icons::CAMERA),
     ("Services", icons::RSS),
     ("Système", icons::SETTINGS),
     ("À propos", icons::INFO),
@@ -42,6 +43,10 @@ pub enum Flag {
     Each,
     Actions,
     Default,
+    SnipKey,
+    SnipFix,
+    SnipCopy,
+    SnipSave,
 }
 
 // [CCO-02]
@@ -109,6 +114,9 @@ pub enum Go {
     WallColor,
     Reel,
     NextWall,
+    Snip,
+    SnipFolder,
+    SnipOpen,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -223,8 +231,9 @@ impl State {
             2 => self.pieces(),
             3 => self.bar(),
             4 => self.explorer(),
-            5 => self.services(),
-            6 => self.system(),
+            5 => self.snips(),
+            6 => self.services(),
+            7 => self.system(),
             _ => about(),
         }
     }
@@ -386,6 +395,34 @@ impl State {
                 ],
             },
             Section { title: "Windows", lines: vec![line("Ouvrir les dossiers et Win+E avec SHADE", "", vec![switch(self.default, Flag::Default)])] },
+        ]
+    }
+
+    // [CCO-20]
+    fn snips(&self) -> Vec<Section> {
+        let c = &self.cfg.captures;
+        let place = capture::folder().map(|d| d.display().to_string()).unwrap_or_default();
+        vec![
+            Section {
+                title: "Capture d’écran",
+                lines: vec![
+                    line("Touche Impr. écran", "Avec Alt : la fenêtre active. Avec Windows : tous les écrans.", vec![switch(c.touche, Flag::SnipKey)]),
+                    line(
+                        "Retoucher avant de valider",
+                        "Ajuster la zone, dessiner, masquer. Sinon, la capture part aussitôt.",
+                        vec![switch(c.retouche, Flag::SnipFix)],
+                    ),
+                    line("Capturer maintenant", "", vec![push("Capturer", Go::Snip)]),
+                ],
+            },
+            Section {
+                title: "Ensuite",
+                lines: vec![
+                    line("Copier dans le presse-papiers", "", vec![switch(c.copier, Flag::SnipCopy)]),
+                    line("Enregistrer en PNG", "", vec![switch(c.enregistrer, Flag::SnipSave)]),
+                    line("Dossier", &place, vec![push("Ouvrir", Go::SnipOpen), push("Changer…", Go::SnipFolder)]),
+                ],
+            },
         ]
     }
 

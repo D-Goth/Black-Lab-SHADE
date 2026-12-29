@@ -31,6 +31,7 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 | `shade.exe` | Lancer SHADE |
 | `shade.exe "C:\Dossier"` | Ouvrir un dossier |
 | `shade.exe --fichiers` | Ouvrir l’explorateur |
+| `shade.exe --capture` | Capturer l’écran |
 | `shade.exe --reglages` | Ouvrir le centre de commande |
 | `shade.exe --rendre` | Rétablir la barre de Windows |
 
@@ -124,6 +125,31 @@ Un double-clic sur une image l’ouvre dans SHADE, avec les autres images du dos
 | F5 | Diaporama |
 | Suppr | Corbeille |
 
+## Capture d’écran
+
+![Capture](docs/images/capture.jpg)
+
+Impr. écran fige l’image de tous les écrans. Cliquez sur une fenêtre, ou tracez une zone.
+
+- Retouches : crayon, flèche, cadre, et masque. Le masque remplace les pixels par une couleur unie : le texte caché ne peut pas être retrouvé.
+- L’image est copiée, puis enregistrée en PNG dans « Captures d’écran », ou dans le dossier de votre choix.
+- Une note s’affiche quelques secondes : ouvrir l’image, son dossier, ou la mettre à la corbeille.
+- Rien n’est envoyé sur Internet.
+- Réglages : centre de commande, Captures. Vous pouvez y rendre la touche à Windows.
+
+| Raccourci | Effet |
+|---|---|
+| Impr. écran | Choisir une fenêtre ou une zone |
+| Alt+Impr. écran | Fenêtre active |
+| Windows+Impr. écran | Tous les écrans |
+| Espace / A | Écran sous la souris, tous les écrans |
+| Entrée, Ctrl+C ou double-clic | Valider |
+| Flèches, Maj+flèches | Déplacer la zone, changer sa taille (Ctrl : 10 pixels) |
+| Ctrl+Z | Retirer la dernière retouche |
+| Clic droit, Échap | Recommencer, annuler |
+
+Limite actuelle : sur un écran en HDR, les couleurs peuvent être moins fidèles.
+
 ## Barre des tâches
 
 ![Barre et menu](docs/images/barre.jpg)
@@ -193,8 +219,6 @@ Pour créer un module : [docs/MODULES.md](docs/MODULES.md).
 Centre de commande, Système. La recherche automatique est coupée au départ ; « Chercher maintenant » fait une seule recherche.
 
 Chaque version est signée. SHADE refuse un fichier dont la signature ne correspond pas à sa clé, ou plus ancien que la version en place. La nouvelle version sert au lancement suivant et vos réglages ne changent pas.
-
-Vérifier un fichier à la main : `minisign -Vm shade.exe -P RWT5Mny28NxmxCbsM6rg0rI7uZU4xsez9QaBrlON2hJhVtfs3kDJLBND`
 
 ## Vie privée
 

@@ -16,6 +16,7 @@ pub mod layout;
 pub mod modules;
 pub mod net;
 pub mod paint;
+pub mod snip;
 pub mod spectrum;
 pub mod transfer;
 pub mod tray;

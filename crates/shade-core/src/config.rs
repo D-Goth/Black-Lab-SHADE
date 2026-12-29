@@ -198,6 +198,23 @@ impl Default for Stocks {
     }
 }
 
+// [CFG-18]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Snips {
+    pub touche: bool,
+    pub retouche: bool,
+    pub copier: bool,
+    pub enregistrer: bool,
+    pub dossier: String,
+}
+
+impl Default for Snips {
+    fn default() -> Self {
+        Self { touche: true, retouche: true, copier: true, enregistrer: true, dossier: String::new() }
+    }
+}
+
 // [CFG-09]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -215,6 +232,7 @@ pub struct Config {
     pub rss: Rss,
     pub bourse: Stocks,
     pub sites: Watch,
+    pub captures: Snips,
     pub disques_masques: Vec<String>,
     pub modules: Vec<Placement>,
 }
@@ -236,6 +254,7 @@ impl Default for Config {
             rss: Rss::default(),
             bourse: Stocks::default(),
             sites: Watch::default(),
+            captures: Snips::default(),
             disques_masques: Vec::new(),
             modules: Kind::ALL.iter().map(|k| Placement::new(*k, !hidden.contains(k))).collect(),
         }
@@ -259,6 +278,7 @@ impl Config {
         self.sites.minutes = self.sites.minutes.clamp(1, 1440);
         self.sites.cibles.retain(|t| probe(&t.adresse).is_some());
         self.sites.cibles.truncate(20);
+        self.captures.copier |= !self.captures.enregistrer;
         self.disques_masques.truncate(26);
         self.modules.truncate(64);
         for m in &mut self.modules {

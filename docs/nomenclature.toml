@@ -1,4 +1,8 @@
 [prefixes]
+CPT = "Zones et retouches de capture (shade-core)"
+CAP = "Capture d’écran"
+CAZ = "Choix de la zone à capturer"
+CAN = "Note après une capture"
 CFG = "Réglages (shade-core)"
 PNT = "Dessin et texte (shade-core)"
 GLS = "Verre (shade-core)"
@@ -3428,3 +3432,175 @@ definition = "Sur leur propre fil : un lecteur réseau lent ne retient plus les 
 [codes.SEN-13]
 titre = "Carte graphique"
 definition = "Lecture des compteurs de Windows sur son propre fil."
+
+[codes.CFG-18]
+titre = "Réglages des captures"
+definition = "Touche, retouche, presse-papiers, fichier et dossier. Si rien n’est enregistré, la copie reste active."
+
+[codes.CCO-20]
+titre = "Page Captures"
+definition = "Réglages de la touche, de la retouche et du dossier."
+
+[codes.FRM-10]
+titre = "Dossier des captures"
+definition = "Choix du dossier où les images sont enregistrées."
+
+[codes.CPT-01]
+titre = "Zone"
+definition = "Rectangle en pixels de l’image figée, avec ses calculs."
+
+[codes.CPT-02]
+titre = "Poignées"
+definition = "Huit points autour de la zone ; le centre sert à la déplacer."
+
+[codes.CPT-03]
+titre = "Ajuster la zone"
+definition = "Déplace un bord ou toute la zone, sans sortir de l’image."
+
+[codes.CPT-04]
+titre = "Retouche"
+definition = "Crayon, flèche, cadre ou masque."
+
+[codes.CPT-05]
+titre = "Tracé"
+definition = "Prépare une seule fois le dessin du crayon et de la flèche."
+
+[codes.CPT-06]
+titre = "Dessiner une retouche"
+definition = "Le masque est un aplat de la couleur moyenne : rien ne peut être reconstitué dessous."
+
+[codes.CPT-07]
+titre = "Image capturée"
+definition = "Pixels de tous les écrans."
+
+[codes.CPT-08]
+titre = "Couleur moyenne"
+definition = "Calculée sur environ 4000 points au plus."
+
+[codes.CPT-09]
+titre = "Découper"
+definition = "Garde la zone choisie et y fond les retouches."
+
+[codes.CPT-10]
+titre = "Miniature"
+definition = "Réduction par moyenne, pour la note."
+
+[codes.CPT-11]
+titre = "PNG"
+definition = "Image sans perte pour le fichier."
+
+[codes.CPT-12]
+titre = "Format du presse-papiers"
+definition = "Image Windows non compressée, lue par toutes les applications."
+
+[codes.CPT-13]
+titre = "Place des outils"
+definition = "Sous la zone, au-dessus, ou dedans s’il n’y a pas de place."
+
+[codes.CAP-01]
+titre = "Façons de capturer"
+definition = "Au choix, fenêtre active, ou tous les écrans."
+
+[codes.CAP-02]
+titre = "Écoute de la touche"
+definition = "Fil à part. Le raccourci de Windows complète l’écoute quand une fenêtre d’administrateur est devant."
+
+[codes.CAP-03]
+titre = "Impr. écran"
+definition = "Garde la touche pour SHADE. Ctrl et Maj la laissent aux autres applications."
+
+[codes.CAP-04]
+titre = "Touche neutre"
+definition = "Évite que Windows ouvre son menu, ou celui de la fenêtre, quand Alt ou Windows est relâchée."
+
+[codes.CAP-05]
+titre = "Capturer"
+definition = "Une seule capture à la fois. L’écran est figé avant d’afficher quoi que ce soit."
+
+[codes.CAP-06]
+titre = "Scène"
+definition = "Image de tous les écrans et cadres des fenêtres au même moment."
+
+[codes.CAP-07]
+titre = "Fenêtres à proposer"
+definition = "Écarte les fenêtres cachées, réduites ou traversées par la souris."
+
+[codes.CAP-08]
+titre = "Copie de l’écran"
+definition = "Lecture par Windows, sans rien injecter dans les autres programmes."
+
+[codes.CAP-09]
+titre = "Dossier"
+definition = "Celui des réglages, sinon « Captures d’écran » de Windows."
+
+[codes.CAP-10]
+titre = "Enregistrer"
+definition = "Nom daté ; un fichier existant n’est jamais remplacé."
+
+[codes.CAZ-01]
+titre = "Étapes"
+definition = "Chercher, tracer, garder, ajuster, dessiner."
+
+[codes.CAZ-02]
+titre = "Choisir"
+definition = "Affiche l’image figée sur tous les écrans jusqu’à la validation ou l’annulation."
+
+[codes.CAZ-03]
+titre = "Messages de la fenêtre"
+definition = "Le dessin est demandé après chaque message, une fois l’état rendu."
+
+[codes.CAZ-04]
+titre = "Fenêtre visée"
+definition = "Première fenêtre sous la souris, sinon l’écran entier."
+
+[codes.CAZ-05]
+titre = "Outils"
+definition = "Boutons affichés quand la zone est choisie."
+
+[codes.CAZ-06]
+titre = "Redessiner le nécessaire"
+definition = "Limite le dessin à l’ancienne et à la nouvelle zone."
+
+[codes.CAZ-07]
+titre = "Souris"
+definition = "Suit la zone, le trait ou la poignée."
+
+[codes.CAZ-08]
+titre = "Boutons de la souris"
+definition = "Un clic prend la fenêtre visée, un glissement trace une zone."
+
+[codes.CAZ-09]
+titre = "Clavier"
+definition = "Espace, A, Entrée, Ctrl+C, Ctrl+Z, flèches et Échap."
+
+[codes.CAZ-10]
+titre = "Pointeur"
+definition = "Forme selon ce qui est sous la souris."
+
+[codes.CAZ-11]
+titre = "Affichage"
+definition = "Envoie à l’écran la seule partie redessinée."
+
+[codes.CAZ-12]
+titre = "Dessin"
+definition = "Image assombrie, zone claire, retouches, poignées et outils."
+
+[codes.CAN-01]
+titre = "Cacher la note"
+definition = "Avant une nouvelle capture, pour qu’elle n’y figure pas."
+
+[codes.CAN-02]
+titre = "Copier l’image"
+definition = "Réessaie pendant un court instant si une autre application tient le presse-papiers."
+
+[codes.CAN-03]
+titre = "Terminer"
+definition = "Copie tout de suite, puis enregistre sur un autre fil."
+
+[codes.CAN-04]
+titre = "Messages de la note"
+definition = "Se ferme seule, sauf si la souris est dessus."
+
+[codes.CAN-05]
+titre = "Dessin de la note"
+definition = "Miniature, état et boutons."

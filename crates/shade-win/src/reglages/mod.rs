@@ -25,7 +25,7 @@ use windows::core::{PCWSTR, w};
 use crate::bureau::forms;
 use crate::dock::app::Act;
 use crate::fichiers::ops;
-use crate::{dock, host, maj, session, trace};
+use crate::{capture, dock, host, maj, session, trace};
 use pages::{Cmd, Ctl, Flag, Go, Knob, List, PAGES, Section, State};
 
 const CLASS: PCWSTR = w!("ShadeReglages");
@@ -298,6 +298,16 @@ fn flip(f: Flag) {
         }
         Flag::Mixed => fond::set_reel(|r| r.melange = !r.melange),
         Flag::Each => fond::set_reel(|r| r.par_ecran = !r.par_ecran),
+        Flag::SnipKey => {
+            look::change(|c| c.captures.touche = !c.captures.touche);
+            capture::watch();
+        }
+        Flag::SnipFix => look::change(|c| c.captures.retouche = !c.captures.retouche),
+        Flag::SnipCopy => look::change(|c| {
+            c.captures.copier = !c.captures.copier;
+            c.captures.enregistrer |= !c.captures.copier;
+        }),
+        Flag::SnipSave => look::change(|c| c.captures.enregistrer = !c.captures.enregistrer),
         Flag::Preview => prefs(|c| c.apercu = !c.apercu),
         Flag::Actions => prefs(|c| c.actions = !c.actions),
         Flag::Default => {
@@ -408,6 +418,14 @@ fn go(g: Go) {
             match Color::hex(&format!("#{}", t.trim().trim_start_matches('#').to_lowercase())) {
                 Some(c) => forms::change(None, fond::Change { color: Some(u32::from_le_bytes([c.r, c.g, c.b, 0])), ..Default::default() }),
                 None => sys::alert("Cette couleur n’a pas été comprise : six chiffres ou lettres de 0 à f, par exemple #17b8a6."),
+            }
+        }
+        Go::Snip => capture::start(capture::Mode::Choose),
+        Go::SnipFolder => forms::snip_folder(),
+        Go::SnipOpen => {
+            if let Some(d) = capture::folder() {
+                let _ = std::fs::create_dir_all(&d);
+                crate::fichiers::win::open(d, false);
             }
         }
         Go::Search => maj::search(),

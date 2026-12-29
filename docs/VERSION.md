@@ -1,11 +1,8 @@
-Première version publique de SHADE, pour Windows 10 et 11.
+Capture d’écran.
 
-- Barre des tâches flottante, menu avec recherche et favoris, panneaux son, réseau, Bluetooth et notifications
-- Explorateur de fichiers : cinq vues, onglets, réseau local, copie rapide, archives, corbeille
-- Visionneuse d’images
-- Modules de bureau, dont un compagnon animé
-- Centre de commande pour tous les réglages
-- Essai sans l’Explorateur de Windows, le temps d’une session
-- Mises à jour signées, coupées au départ
+- Impr. écran : une fenêtre au clic, ou une zone tracée ; Alt pour la fenêtre active, Windows pour tous les écrans
+- Retouches : crayon, flèche, cadre et masque, avec annulation
+- Copie dans le presse-papiers et fichier PNG, dossier au choix
+- Page « Captures » dans le centre de commande
 
-Lancez `shade.exe`, sans installation. Le programme n’est pas signé pour Windows : SmartScreen peut afficher un avertissement au premier lancement.
+La touche Impr. écran est prise par SHADE au premier lancement de cette version. Pour la rendre à Windows : centre de commande, Captures.

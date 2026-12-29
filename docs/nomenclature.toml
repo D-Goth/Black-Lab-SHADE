@@ -17,6 +17,8 @@ PRM = "Saisie"
 MNU = "Menu"
 UIX = "Interface des fenêtres (shade-core)"
 FIC = "Fichiers (shade-core)"
+RES = "Adresses réseau (shade-core)"
+PAR = "Machines et partages du réseau"
 EXP = "Lecture des dossiers"
 OPE = "Opérations de Windows"
 ONG = "Onglets"
@@ -2562,3 +2564,87 @@ definition = "Disque dans les vues Liste, Icônes, Tuiles et Galerie."
 [codes.VUE-25]
 titre = "Aperçu d’un disque"
 definition = "Anneau, type, espace utilisé, libre et capacité."
+
+[codes.RES-01]
+titre = "Genre d’un chemin"
+definition = "« Ce PC », réseau, machine ou dossier. Une machine seule n’est pas un dossier pour Windows."
+
+[codes.RES-02]
+titre = "Machine d’un chemin"
+definition = "Nom ou adresse après « \\\\ »."
+
+[codes.RES-03]
+titre = "Chemin du dessus"
+definition = "D’un partage à sa machine, puis au réseau, puis à « Ce PC »."
+
+[codes.RES-04]
+titre = "Fil du chemin"
+definition = "Noms et adresses affichés dans la barre."
+
+[codes.RES-05]
+titre = "Adresse saisie"
+definition = "Accepte « \\\\nas », « smb://nas », « //nas » et une adresse IP seule."
+
+[codes.RES-06]
+titre = "Machines connues"
+definition = "Ajoute une machine déjà ouverte, sans doublon, vingt au plus."
+
+[codes.RES-07]
+titre = "Nom annoncé"
+definition = "Nom utilisable tiré d’une annonce de partage."
+
+[codes.PAR-01]
+titre = "Machines du réseau"
+definition = "Machines connues, puis celles que Windows voit et celles qui annoncent un partage. Dix secondes au plus."
+
+[codes.PAR-02]
+titre = "Voisins de Windows"
+definition = "Contenu du dossier Réseau de Windows, limité aux ordinateurs."
+
+[codes.PAR-03]
+titre = "Annonce reçue"
+definition = "Lit une réponse mDNS et libère sa mémoire."
+
+[codes.PAR-04]
+titre = "Recherche des partages"
+definition = "Demande mDNS de quatre secondes sur le réseau local, à l’ouverture de la page Réseau seulement."
+
+[codes.PAR-05]
+titre = "Partages d’une machine"
+definition = "Dossiers partagés visibles, sans les partages d’administration."
+
+[codes.PAR-06]
+titre = "Identifiant demandé"
+definition = "Erreurs qui se règlent en se connectant."
+
+[codes.PAR-07]
+titre = "Raison d’un échec réseau"
+definition = "Message clair selon l’erreur de Windows."
+
+[codes.PAR-08]
+titre = "Connexion"
+definition = "Windows demande et garde l’identifiant. SHADE ne le voit pas."
+
+[codes.EXP-20]
+titre = "Page sans dossier"
+definition = "« Ce PC », le réseau et une machine ne reçoivent ni fichier ni collage."
+
+[codes.ONG-10]
+titre = "Page sans dossier"
+definition = "Même test pour l’onglet."
+
+[codes.FEN-52]
+titre = "Machine ouverte"
+definition = "Retient une machine dès que ses partages s’affichent."
+
+[codes.VUE-26]
+titre = "Icône et type"
+definition = "Machines et partages ont leur propre nom de type."
+
+[codes.MEN-12]
+titre = "Clic sans activation"
+definition = "Un clic dans un menu ne change pas la fenêtre active."
+
+[codes.MEN-13]
+titre = "Menu au premier plan"
+definition = "Le menu reste ouvert tant que l’un de ses niveaux est actif, bouton enfoncé compris."

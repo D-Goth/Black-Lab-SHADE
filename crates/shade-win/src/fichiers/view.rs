@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use shade_core::files::{Entry, Sort, count, face, place_name, type_name, weight};
 use shade_core::icons;
+use shade_core::net::{self, Spot};
 use shade_core::paint::{Align, Color};
 use shade_core::ui::{Box2, Edit};
 use shade_core::views::{Plan, View, line};
@@ -41,6 +42,7 @@ pub enum Hit {
     Refresh,
     Go(PathBuf),
     PathBox,
+    Login,
     Filter,
     FilterClear,
     Column(Sort),
@@ -209,10 +211,13 @@ impl App {
             let t = self.tabs[i].title();
             let d = if self.tabs[i].search.is_some() {
                 icons::SEARCH
-            } else if self.tabs[i].path.as_os_str().is_empty() {
-                icons::MONITOR
             } else {
-                icons::FOLDER
+                match net::spot(&self.tabs[i].path.to_string_lossy()) {
+                    Spot::Pc => icons::MONITOR,
+                    Spot::Net => icons::NET,
+                    Spot::Host => icons::SERVER,
+                    Spot::Folder => icons::FOLDER,
+                }
             };
             self.icon(d, r.x + 10.0, r.y + 8.5, 15.0, if on { ink.accent } else { ink.soft }, true);
             let room = r.w - if on || hot { 60.0 } else { 40.0 };
@@ -270,16 +275,8 @@ impl App {
 
     // [VUE-08]
     fn crumbs(&mut self, p: Box2, ink: &Ink) {
-        let path = self.tabs[self.tab].path.clone();
-        let mut v: Vec<(String, PathBuf)> = path
-            .ancestors()
-            .filter(|a| !a.as_os_str().is_empty())
-            .map(|a| {
-                (a.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| a.display().to_string().trim_end_matches('\\').into()), a.into())
-            })
-            .collect();
-        v.push(("Ce PC".into(), PathBuf::new()));
-        v.reverse();
+        let path = self.tabs[self.tab].path.to_string_lossy().into_owned();
+        let v: Vec<(String, PathBuf)> = net::crumbs(&path).into_iter().map(|(n, p)| (n, p.into())).collect();
         let size = 14.0;
         let widths: Vec<f32> = v.iter().map(|(t, _)| self.brush.width(t, size, false).min(220.0) + 16.0).collect();
         let mut from = 0;
@@ -340,6 +337,9 @@ impl App {
         y = self.side_rows(ink, y, w, near, &here);
         let far = self.volumes.iter().filter(|v| v.kind == 4).map(|v| (v.title(), icons::SERVER, PathBuf::from(&v.root), Some(v.used()))).collect();
         y = self.side_title(ink, y, w, "Réseau", Some(Hit::Connect));
+        let mut hosts = vec![("Réseau local".into(), icons::NET, PathBuf::from(net::ROOT), None)];
+        hosts.extend(self.cfg.machines.iter().map(|m| (m.clone(), icons::SERVER, PathBuf::from(format!("{}{m}", net::ROOT)), None)));
+        y = self.side_rows(ink, y, w, hosts, &here);
         y = self.side_rows(ink, y, w, far, &here);
         self.side_room = (y + self.side - area.y - area.h + 8.0).max(0.0);
         self.clip(None);
@@ -379,7 +379,7 @@ impl App {
     fn draw_deeds(&mut self, ink: &Ink) {
         let w = self.frame.w as f32 / self.k;
         let t = &self.tabs[self.tab];
-        let home = t.path.as_os_str().is_empty();
+        let (home, pc) = (t.flat(), t.path.as_os_str().is_empty());
         let n = if home { 0 } else { t.picked.len() };
         let here = !home && t.search.is_none();
         let list: [(Deed, &str, &'static str, bool); 9] = [
@@ -389,7 +389,7 @@ impl App {
             (Deed::Paste, "Coller", icons::PASTE, here && ops::can_paste()),
             (Deed::Rename, "Renommer", icons::PENCIL, n == 1),
             (Deed::Trash, "Supprimer", icons::TRASH, n > 0),
-            (Deed::Sort, "Trier", icons::ROWS, !home),
+            (Deed::Sort, "Trier", icons::ROWS, !pc),
             (Deed::View, "Affichage", icons::EYE, t.search.is_none()),
             (Deed::More, "Plus", icons::MORE, true),
         ];
@@ -511,7 +511,7 @@ impl App {
         let base = r.y + rh / 2.0 + size * 0.35;
         let s = (rh * 0.56).clamp(14.0, 26.0);
         let vol = self.drive(e);
-        let (d, col) = vol.as_ref().map(|v| (v.sort().1, None)).unwrap_or_else(|| face(e));
+        let (d, col) = vol.as_ref().map(|v| (v.sort().1, None)).unwrap_or_else(|| self.face(e));
         let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
         let col = if self.dark_text { Color { r: col.r / 2, g: col.g / 2, b: col.b / 2, a: 1.0 } } else { col };
         if !self.own_icon(e, r.x + 10.0, r.y + (rh - s) / 2.0, s) {
@@ -558,7 +558,7 @@ impl App {
             x += cols[0];
         }
         if cols[1] > 0.0 {
-            self.cut(x + 14.0, base, small, &type_name(e), cols[1] - 18.0, false, c);
+            self.cut(x + 14.0, base, small, &self.kind_label(e), cols[1] - 18.0, false, c);
         }
         if cols[2] > 0.0 && !e.dir {
             self.text(l.x + l.w - 24.0, base, small, &weight(e.size), Align::Right, false, c);
@@ -568,7 +568,7 @@ impl App {
     // [VUE-17]
     fn own_icon(&mut self, e: &Entry, x: f32, y: f32, s: f32) -> bool {
         let t = &self.tabs[self.tab];
-        let Some(kind) = kind_of(e, false, false).filter(|_| !t.path.as_os_str().is_empty()) else { return false };
+        let Some(kind) = kind_of(e, false, false).filter(|_| !t.flat()) else { return false };
         let Some(p) = self.thumbs.get(&t.path, e, (s * self.k).round() as u32, kind) else { return false };
         self.frame.image(p, x * self.k, y * self.k);
         true
@@ -588,7 +588,7 @@ impl App {
         } else if aim {
             self.round(z, 9.0, ink.fg.alpha(0.05));
         }
-        let (d, col) = face(e);
+        let (d, col) = self.face(e);
         let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
         let col = if self.dark_text { Color { r: col.r / 2, g: col.g / 2, b: col.b / 2, a: 1.0 } } else { col };
         let (ix, iy, s) = match v {
@@ -598,7 +598,7 @@ impl App {
             _ => (r.x + (r.w - self.cfg.taille_icones) / 2.0, r.y + 8.0, self.cfg.taille_icones),
         };
         let px = (s * self.k).round() as u32;
-        let kind = kind_of(e, v != View::Liste, v == View::Galerie);
+        let kind = kind_of(e, v != View::Liste, v == View::Galerie).filter(|_| !self.tabs[self.tab].flat());
         let px = if kind == Some(Kind::Icon) && v == View::Galerie { px / 2 } else { px };
         let mut framed = false;
         let pic = kind.and_then(|m| self.thumbs.get(&self.tabs[self.tab].path, e, px, m));
@@ -637,7 +637,7 @@ impl App {
             View::Tuiles => {
                 let (x, room) = (ix + s + 12.0, r.w - s - 36.0);
                 self.cut(x, r.y + 24.0, size, &e.name, room, false, fg);
-                self.cut(x, r.y + 41.0, 12.0, &type_name(e), room, false, ink.soft.alpha(dim * 0.7));
+                self.cut(x, r.y + 41.0, 12.0, &self.kind_label(e), room, false, ink.soft.alpha(dim * 0.7));
                 if !e.dir {
                     self.cut(x, r.y + 56.0, 12.0, &weight(e.size), room, false, ink.soft.alpha(dim * 0.7));
                 }
@@ -649,6 +649,22 @@ impl App {
                 self.text(r.x + r.w / 2.0, y, size - 0.5, &a, Align::Center, false, fg);
                 self.text(r.x + r.w / 2.0, y + line(size), size - 0.5, &b, Align::Center, false, fg);
             }
+        }
+    }
+
+    // [VUE-26]
+    fn face(&self, e: &Entry) -> (&'static str, Option<[u8; 3]>) {
+        match net::spot(&self.tabs[self.tab].path.to_string_lossy()) {
+            Spot::Net => (icons::SERVER, None),
+            _ => face(e),
+        }
+    }
+
+    fn kind_label(&self, e: &Entry) -> String {
+        match net::spot(&self.tabs[self.tab].path.to_string_lossy()) {
+            Spot::Net => "Ordinateur".into(),
+            Spot::Host => "Dossier partagé".into(),
+            _ => type_name(e),
         }
     }
 
@@ -760,16 +776,31 @@ impl App {
     // [VUE-12]
     fn notice(&mut self, ink: &Ink, l: Box2, total: usize) {
         let t = &self.tabs[self.tab];
+        let spot = net::spot(&t.path.to_string_lossy());
+        let login = matches!(&t.state, State::Failed(_, true)) || spot == Spot::Host && t.state == State::Ready && t.all.is_empty();
         let m = match &t.state {
-            State::Failed(e) => e.clone(),
+            State::Failed(e, _) => e.clone(),
             _ if total > 0 => return,
             State::Loading if t.search.is_some() => "Recherche en cours…".into(),
+            State::Loading if spot == Spot::Net => "Recherche des machines du réseau…".into(),
+            State::Loading if spot == Spot::Host => "Connexion…".into(),
             State::Loading => return,
             State::Ready if t.search.is_some() => "Aucun résultat dans ce dossier et ses sous-dossiers.".into(),
             State::Ready if !t.filter.is_empty() => "Aucun élément ici. Entrée pour chercher dans les sous-dossiers.".into(),
+            State::Ready if spot == Spot::Net => "Aucune machine trouvée. Tapez son adresse dans la barre : \\\\nom ou \\\\192.168.1.10".into(),
+            State::Ready if spot == Spot::Host => "Aucun dossier partagé visible avec ce compte.".into(),
             State::Ready => "Ce dossier est vide.".into(),
         };
-        self.text(l.x + l.w / 2.0, l.y + (l.h * 0.4).min(180.0), 15.0, &m, Align::Center, false, ink.soft);
+        let y = l.y + (l.h * 0.4).min(180.0);
+        let (a, b) = self.brush.wrap(&m, 15.0, l.w - 40.0);
+        self.text(l.x + l.w / 2.0, y, 15.0, &a, Align::Center, false, ink.soft);
+        self.text(l.x + l.w / 2.0, y + 21.0, 15.0, &b, Align::Center, false, ink.soft);
+        if login {
+            let r = Box2::new(l.x + l.w / 2.0 - 75.0, y + 40.0, 150.0, 36.0);
+            let hot = self.zone(r, Hit::Login);
+            self.round(r, 10.0, ink.accent.alpha(if hot { 0.75 } else { 0.55 }));
+            self.text(r.x + r.w / 2.0, r.y + 23.0, 14.0, "Se connecter…", Align::Center, true, ink.fg);
+        }
     }
 
     // [VUE-13]
@@ -800,7 +831,7 @@ impl App {
             self.preview.image = Some(i);
             y += ih + 12.0;
         } else {
-            let (d, col) = face(&e);
+            let (d, col) = self.face(&e);
             let col = col.map(|[r, g, b]| Color { r, g, b, a: 1.0 }).unwrap_or(ink.accent);
             self.icon(d, r.x + r.w / 2.0 - 32.0, y + 12.0, 64.0, col, true);
             y += 96.0;
@@ -808,7 +839,7 @@ impl App {
         let name = e.name.rsplit('\\').next().unwrap_or(&e.name).to_string();
         self.cut(x, y + 14.0, 15.0, &name, w, true, ink.fg);
         y += 26.0;
-        let mut facts = vec![("Type", type_name(&e)), ("Modifié", date(e.time))];
+        let mut facts = vec![("Type", self.kind_label(&e)), ("Modifié", date(e.time))];
         if !e.dir {
             facts.push(("Taille", weight(e.size)));
         }

@@ -51,6 +51,7 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 - Glisser-déposer et presse-papiers compatibles avec les autres applications.
 - **Barre d’actions** en haut des dossiers : nouveau, couper, copier, coller, renommer, supprimer, trier, affichage. Elle peut être masquée.
 - **Favoris et réseau** dans le volet de gauche : glissez un dossier, ou saisissez une adresse `\\serveur\partage`. Les lecteurs réseau ont leur propre rubrique.
+- **Réseau local** : machines visibles, dossiers partagés d’un NAS ou d’un PC. Tapez `\\nom`, une adresse IP ou `smb://nom`. Si un identifiant est nécessaire, c’est Windows qui le demande et le garde.
 - **Actions au clic droit** selon le fichier : fond d’écran (un écran ou tous), impression, administrateur, raccourci. Tout ce qu’ajoutent vos autres applications reste dans « Options des applications… ».
 - **Archives** au clic droit : compresser en ZIP, extraire ici ou dans un dossier (ZIP avec ou sans mot de passe, 7z, RAR, tar). Rien n’est écrasé, et l’aperçu montre le contenu d’un ZIP.
 - Même verre, même teinte et même accent que le reste de SHADE.
@@ -143,6 +144,8 @@ Aucune télémétrie, aucune publicité, aucun compte. **Par défaut, SHADE n’
 | Flux RSS | Les sites que vous ajoutez | Une simple lecture du flux |
 | Bourse | Yahoo Finance | Les codes des valeurs suivies |
 | IP externe | api.ipify.org | Rien d’autre que la requête |
+
+La page « Réseau local » interroge votre réseau local, à son ouverture seulement, pour trouver les machines qui partagent des dossiers. Rien ne sort sur Internet.
 
 Le son est analysé en mémoire, jamais enregistré ni transmis. Quand le module Micro est affiché, Windows indique que le micro est utilisé : masquez le module pour le libérer.
 

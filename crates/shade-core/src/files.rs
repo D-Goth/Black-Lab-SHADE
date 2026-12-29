@@ -287,6 +287,7 @@ pub struct FilesConfig {
     pub tri: Sort,
     pub decroissant: bool,
     pub favoris: Vec<String>,
+    pub machines: Vec<String>,
     pub fenetre: Option<[i32; 4]>,
     pub agrandie: bool,
     pub vue: View,
@@ -305,6 +306,7 @@ impl Default for FilesConfig {
             tri: Sort::Nom,
             decroissant: false,
             favoris: Vec::new(),
+            machines: Vec::new(),
             fenetre: None,
             agrandie: false,
             vue: View::Details,
@@ -322,6 +324,7 @@ impl FilesConfig {
         c.texte = if c.texte.is_finite() { c.texte.clamp(11.0, 24.0) } else { 14.0 };
         c.taille_icones = if c.taille_icones.is_finite() { c.taille_icones.clamp(40.0, 256.0) } else { 96.0 };
         c.favoris.truncate(60);
+        c.machines.truncate(20);
         c
     }
 

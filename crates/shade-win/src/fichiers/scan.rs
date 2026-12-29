@@ -9,6 +9,7 @@ use shade_core::archive::{self, ArchiveError, Kind, kind};
 use shade_core::files::{Entry, Family, count, extension, family, fold, place_name, weight};
 use shade_core::glass::Backdrop;
 use shade_core::icons;
+use shade_core::net::{self, Spot};
 use shade_win::{screen, sys};
 use tiny_skia::Pixmap;
 use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HWND, LPARAM, SYSTEMTIME, WAIT_OBJECT_0, WPARAM};
@@ -21,6 +22,7 @@ use windows::Win32::System::WindowsProgramming::{DRIVE_CDROM, DRIVE_REMOTE, DRIV
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 use windows::core::{HSTRING, PWSTR, Result};
 
+use super::reseau;
 use super::thumbs::online_only;
 
 pub const WAKE: u32 = WM_APP + 7;
@@ -71,7 +73,7 @@ pub struct Preview {
 // [EXP-03]
 pub enum News {
     Batch(u64, Vec<Entry>),
-    Done(u64, std::result::Result<(), String>),
+    Done(u64, std::result::Result<(), (String, bool)>),
     Changed(PathBuf),
     Volumes(Vec<Volume>),
     Preview(u64, Preview),
@@ -100,6 +102,11 @@ impl Post {
         }
         ok
     }
+}
+
+// [EXP-20]
+pub fn flat(p: &Path) -> bool {
+    net::spot(&p.to_string_lossy()) != Spot::Folder
 }
 
 // [EXP-05]
@@ -145,20 +152,33 @@ fn each(dir: &Path, mut f: impl FnMut(Entry) -> bool) -> Result<()> {
 }
 
 // [EXP-07]
-pub fn list(post: Post, id: u64, live: Arc<AtomicU64>, dir: PathBuf) {
+pub fn list(post: Post, id: u64, live: Arc<AtomicU64>, dir: PathBuf, known: Vec<String>) {
     thread::spawn(move || {
         let mut v = Vec::with_capacity(512);
         let mut at = Instant::now();
-        let r = each(&dir, |e| {
+        let s = dir.to_string_lossy().into_owned();
+        let slow = net::spot(&s) == Spot::Net;
+        let mut add = |e| {
             v.push(e);
-            if v.len() >= 256 && at.elapsed() > Duration::from_millis(60) {
+            if slow || v.len() >= 256 && at.elapsed() > Duration::from_millis(60) {
                 post.send(News::Batch(id, std::mem::take(&mut v)));
                 at = Instant::now();
             }
             live.load(Ordering::Relaxed) == id
-        });
+        };
+        let r = match (net::spot(&s), net::host(&s)) {
+            (Spot::Net, _) => reseau::machines(&known, &mut add),
+            (Spot::Host, Some(h)) => reseau::shares(h, &mut add),
+            _ => each(&dir, &mut add),
+        };
         post.send(News::Batch(id, v));
-        post.send(News::Done(id, r.map_err(|e| reason(&e))));
+        post.send(News::Done(
+            id,
+            r.map_err(|e| {
+                let code = e.code().0 as u32 & 0xFFFF;
+                (reseau::reason(&dir, code).unwrap_or_else(|| reason(&e)), reseau::locked(&dir, code))
+            }),
+        ));
     });
 }
 
@@ -253,7 +273,7 @@ pub fn watch(post: Post) -> Sender<PathBuf> {
             | FILE_NOTIFY_CHANGE_ATTRIBUTES;
         let Ok(mut path) = rx.recv() else { return };
         loop {
-            let h = if path.as_os_str().is_empty() { None } else { unsafe { FindFirstChangeNotificationW(&long(&path), false, what) }.ok() };
+            let h = if flat(&path) { None } else { unsafe { FindFirstChangeNotificationW(&long(&path), false, what) }.ok() };
             let next = loop {
                 match rx.recv_timeout(Duration::from_millis(if h.is_some() { 1 } else { 400 })) {
                     Ok(p) => break p,

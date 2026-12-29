@@ -12,6 +12,7 @@ use shade_core::dock::{reorder, slot};
 use shade_core::files::{Entry, FilesConfig, Sort, extension, fold, shift, valid_name};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
+use shade_core::net::{self, Spot};
 use shade_core::paint::{Color, Font};
 use shade_core::ui::{Box2, Brush, Edit, Frame};
 use shade_core::views::{Step, View};
@@ -34,6 +35,7 @@ use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 use super::ops::{self, Job};
 use super::outils::{self, Tool};
+use super::reseau;
 use super::scan::{self, Ask, News, Post, Preview, Volume};
 use super::tab::{State, Tab};
 use super::thumbs::Thumbs;
@@ -471,7 +473,7 @@ impl App {
 
     // [FEN-13]
     fn go(&mut self, p: PathBuf, keep: bool) {
-        let (dir, want) = if !p.as_os_str().is_empty() && p.is_file() {
+        let (dir, want) = if !p.as_os_str().is_empty() && !p.to_string_lossy().starts_with(net::ROOT) && p.is_file() {
             (p.parent().map(Path::to_path_buf).unwrap_or_default(), p.file_name().map(|n| n.to_string_lossy().into_owned()))
         } else {
             (p, None)
@@ -479,7 +481,12 @@ impl App {
         let t = &mut self.tabs[self.tab];
         let old = std::mem::replace(&mut t.path, dir);
         if keep && (old != t.path || t.search.is_some()) {
-            t.wanted = old.strip_prefix(&t.path).ok().and_then(|r| r.components().next()).map(|c| c.as_os_str().to_string_lossy().into_owned());
+            let from = old.to_string_lossy();
+            t.wanted = match net::parent(&from) {
+                Some(up) if up == t.path.to_string_lossy() => Some(net::last(&from).to_string()),
+                _ => old.strip_prefix(&t.path).ok().and_then(|r| r.components().next()).map(|c| c.as_os_str().to_string_lossy().into_owned()),
+            };
+            drop(from);
             t.back.push(old);
             t.next.clear();
         }
@@ -521,7 +528,11 @@ impl App {
             t.fresh = None;
             self.home();
         } else {
-            scan::list(self.post.clone(), id, self.live.clone(), p);
+            let mut known = self.cfg.machines.clone();
+            let near = self.volumes.iter().filter_map(|v| v.label.rsplit_once('(')).map(|(_, h)| h.trim_end_matches(')').to_string());
+            let fav = self.cfg.favoris.iter().filter_map(|f| net::host(f)).map(String::from);
+            known.extend(fav.chain(near.filter(|h| self.volumes.iter().any(|v| v.kind == 4 && v.label.ends_with(&format!("({h})"))))));
+            scan::list(self.post.clone(), id, self.live.clone(), p, known);
         }
         self.dirty();
     }
@@ -573,13 +584,18 @@ impl App {
                         if let Some(f) = t.fresh.take() {
                             t.replace(f);
                         }
+                        let ok = r.is_ok();
                         t.state = match r {
                             Ok(()) => State::Ready,
-                            Err(e) => {
+                            Err((e, locked)) => {
                                 t.replace(Vec::new());
-                                State::Failed(e)
+                                State::Failed(e, locked)
                             }
                         };
+                        let p = t.path.to_string_lossy().into_owned();
+                        if let Some(h) = net::host(&p).filter(|_| ok && t.search.is_none()) {
+                            self.meet(h);
+                        }
                         sort = true;
                     }
                 }
@@ -631,7 +647,7 @@ impl App {
         }
         let t = &self.tabs[self.tab];
         let cur = t.current().filter(|e| t.picked.len() == 1 && t.picked.contains(&e.name));
-        let want = cur.map(|e| t.full(e)).filter(|_| !t.path.as_os_str().is_empty());
+        let want = cur.map(|e| t.full(e)).filter(|_| !t.flat());
         if want == self.peeked {
             return;
         }
@@ -721,7 +737,7 @@ impl App {
     fn search(&mut self) {
         let t = &mut self.tabs[self.tab];
         let q = t.filter.text();
-        if q.trim().is_empty() || t.path.as_os_str().is_empty() {
+        if q.trim().is_empty() || t.flat() {
             return;
         }
         t.clear();
@@ -744,7 +760,7 @@ impl App {
     // [FEN-20]
     fn rename(&mut self) {
         let t = &self.tabs[self.tab];
-        let Some(e) = t.current().filter(|_| !t.path.as_os_str().is_empty()) else { return };
+        let Some(e) = t.current().filter(|_| !t.flat()) else { return };
         let name = e.name.rsplit('\\').next().unwrap_or(&e.name).to_string();
         let mut ed = Edit::new(&name);
         let x = if e.dir { 0 } else { extension(&name).chars().count() };
@@ -774,7 +790,7 @@ impl App {
     // [FEN-21]
     fn create(&mut self, dir: bool) {
         let t = &mut self.tabs[self.tab];
-        if t.path.as_os_str().is_empty() || t.search.is_some() {
+        if t.flat() || t.search.is_some() {
             return;
         }
         let (stem, ext) = if dir { ("Nouveau dossier", "") } else { ("Nouveau fichier", ".txt") };
@@ -798,7 +814,7 @@ impl App {
 
     fn copy(&mut self, cut: bool) {
         let v = self.tabs[self.tab].chosen();
-        if !v.is_empty() && !self.tabs[self.tab].path.as_os_str().is_empty() && ops::copy(self.hwnd, &v, cut).is_ok() {
+        if !v.is_empty() && !self.tabs[self.tab].flat() && ops::copy(self.hwnd, &v, cut).is_ok() {
             self.cut_paths = if cut { v.into_iter().collect() } else { HashSet::new() };
             self.dirty();
         }
@@ -806,7 +822,7 @@ impl App {
 
     fn paste(&mut self) {
         let p = self.tabs[self.tab].path.clone();
-        if !p.as_os_str().is_empty() {
+        if !scan::flat(&p) {
             self.cut_paths.clear();
             ops::paste(self.hwnd, &p);
         }
@@ -814,14 +830,14 @@ impl App {
 
     fn remove(&mut self, forever: bool) {
         let v = self.tabs[self.tab].chosen();
-        if !v.is_empty() && !self.tabs[self.tab].path.as_os_str().is_empty() {
+        if !v.is_empty() && !self.tabs[self.tab].flat() {
             ops::run(self.hwnd, if forever { Job::Erase(v) } else { Job::Trash(v) });
         }
     }
 
     fn terminal(&self) {
         let p = &self.tabs[self.tab].path;
-        if !p.as_os_str().is_empty() {
+        if !scan::flat(p) {
             ops::launch(self.hwnd, Path::new("cmd.exe"), PCWSTR::null(), None, Some(p));
         }
     }
@@ -829,10 +845,10 @@ impl App {
     // [FEN-22]
     fn typed_path(&mut self) {
         let t = self.path_edit.text();
-        let t = t.trim().trim_matches('"');
+        let t = net::typed(&t);
         self.focus = Focus::List;
         let mut full = String::new();
-        let mut rest = t;
+        let mut rest = t.as_str();
         while let Some(a) = rest.find('%') {
             let Some(b) = rest[a + 1..].find('%') else { break };
             full += &rest[..a];
@@ -889,6 +905,7 @@ impl App {
             }
             Hit::Go(p) => self.go(p, true),
             Hit::PathBox => self.edit_path(),
+            Hit::Login => self.login(),
             Hit::Filter => {
                 self.focus = Focus::Filter;
                 self.tabs[self.tab].filter.all();
@@ -1070,7 +1087,7 @@ impl App {
         self.dirty();
         if let Some((a, b, ..)) = self.press
             && (x - a).hypot(y - b) > 6.0
-            && !self.tabs[self.tab].path.as_os_str().is_empty()
+            && !self.tabs[self.tab].flat()
         {
             self.press = None;
             return Then::Drag(self.tabs[self.tab].chosen());
@@ -1334,7 +1351,7 @@ impl App {
             _ => {}
         }
         let v: Vec<PathBuf> = v.into_iter().filter(|p| p.parent() != Some(&to) && *p != to).collect();
-        if v.is_empty() || to.as_os_str().is_empty() {
+        if v.is_empty() || scan::flat(&to) {
             return;
         }
         let same = v.iter().all(|p| p.components().next() == to.components().next());
@@ -1360,6 +1377,19 @@ impl App {
         });
     }
 
+    // [FEN-52]
+    fn meet(&mut self, h: &str) {
+        self.recall();
+        if net::remember(&mut self.cfg.machines, h) {
+            self.save();
+            bus::tell(bus::LOOK);
+        }
+    }
+
+    pub fn login(&self) {
+        reseau::login(self.post.clone(), self.hwnd.0 as isize, self.tabs[self.tab].path.clone());
+    }
+
     // [FEN-49]
     fn favourites(&mut self, f: impl FnOnce(&mut Vec<String>)) {
         self.recall();
@@ -1371,7 +1401,8 @@ impl App {
 
     fn recall(&mut self) {
         if let Some(p) = self.config.as_deref().filter(|p| p.exists()) {
-            self.cfg.favoris = FilesConfig::load(p).favoris;
+            let c = FilesConfig::load(p);
+            (self.cfg.favoris, self.cfg.machines) = (c.favoris, c.machines);
         }
     }
 
@@ -1468,7 +1499,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
         a.after();
         let t = &a.tabs[a.tab];
         let (n, dir) = (t.picked.len(), t.current().is_some_and(|e| e.dir));
-        let (home, one) = (t.path.as_os_str().is_empty(), n == 1);
+        let (home, one, pc) = (t.flat(), n == 1, t.path.as_os_str().is_empty());
         let v = if home || n > 200 { Vec::new() } else { t.chosen() };
         let arch = work::archives(&v);
         let chosen = v.clone();
@@ -1500,7 +1531,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
                 outils::links(&chosen, Act::Tool).when(!chosen.is_empty()),
                 Row::Line,
             ]);
-            if dir && one && !home {
+            if dir && one && !pc {
                 v.push(Row::new("Ajouter aux favoris", Act::Favourite).icon(icons::STAR));
             }
             if !arch {
@@ -1513,7 +1544,7 @@ fn context(hwnd: HWND, row: Option<usize>) {
         let ok = !home && t.search.is_none();
         vec![
             Row::sub("Affichage", views(a)).icon(icons::EYE).when(t.search.is_none()),
-            sorts(a).icon(icons::ROWS).when(!home),
+            sorts(a).icon(icons::ROWS).when(!pc),
             Row::new("Actualiser\tF5", Act::Reload).icon(icons::REFRESH),
             Row::Line,
             Row::new("Nouveau dossier\tCtrl+Maj+N", Act::Folder).icon(icons::FOLDER_NEW).when(ok),
@@ -1675,7 +1706,7 @@ fn deed(hwnd: HWND, d: Deed) {
         Deed::Rename => act(hwnd, Act::Rename),
         Deed::Trash => act(hwnd, Act::Trash),
         Deed::New => {
-            let ok = with(|a| !a.tabs[a.tab].path.as_os_str().is_empty() && a.tabs[a.tab].search.is_none()).unwrap_or(false);
+            let ok = with(|a| !a.tabs[a.tab].flat() && a.tabs[a.tab].search.is_none()).unwrap_or(false);
             if ok {
                 let rows =
                     vec![Row::new("Dossier\tCtrl+Maj+N", Act::Folder).icon(icons::FOLDER_NEW), Row::new("Fichier texte", Act::File).icon(icons::FILE_NEW)];
@@ -1697,7 +1728,7 @@ fn deed(hwnd: HWND, d: Deed) {
 
 fn more(a: &mut App) -> Vec<Row<Act>> {
     let t = &a.tabs[a.tab];
-    let home = t.path.as_os_str().is_empty();
+    let home = t.flat();
     let v = if home || t.picked.len() > 200 { Vec::new() } else { t.chosen() };
     let (some, arch) = (!home && !t.picked.is_empty(), work::archives(&v));
     vec![
@@ -1722,6 +1753,7 @@ fn more(a: &mut App) -> Vec<Row<Act>> {
 // [FEN-47]
 #[derive(Clone, Copy)]
 enum Side {
+    Forget,
     Open,
     Tab,
     Window,
@@ -1737,6 +1769,7 @@ fn side(hwnd: HWND, p: PathBuf) {
     let s = p.display().to_string();
     let rows = with(|a| {
         let fav = a.cfg.favoris.iter().position(|f| *f == s);
+        let known = net::spot(&s) == Spot::Host && net::host(&s).is_some_and(|h| a.cfg.machines.iter().any(|m| fold(m) == fold(h)));
         let far = a.volumes.iter().any(|v| v.kind == 4 && p.as_os_str() == v.root.as_str());
         let mut v = vec![
             Row::new("Ouvrir", Side::Open).icon(icons::EXTERNAL),
@@ -1750,13 +1783,16 @@ fn side(hwnd: HWND, p: PathBuf) {
                 Row::new("Descendre", Side::Down).when(i + 1 < a.cfg.favoris.len()),
                 Row::new("Retirer des favoris", Side::Drop).icon(icons::CLOSE),
             ]),
-            None if !s.is_empty() => v.push(Row::new("Ajouter aux favoris", Side::Keep).icon(icons::STAR)),
+            None if !matches!(net::spot(&s), Spot::Pc | Spot::Net) => v.push(Row::new("Ajouter aux favoris", Side::Keep).icon(icons::STAR)),
             None => {}
+        }
+        if known {
+            v.push(Row::new("Retirer de la liste", Side::Forget).icon(icons::CLOSE));
         }
         if far {
             v.push(Row::new("Déconnecter…", Side::Unplug).icon(icons::OFFLINE));
         }
-        if !s.is_empty() {
+        if !matches!(net::spot(&s), Spot::Pc | Spot::Net | Spot::Host) {
             v.extend([Row::Line, Row::new("Propriétés", Side::Properties).icon(icons::INFO)]);
         }
         v
@@ -1773,6 +1809,13 @@ fn side(hwnd: HWND, p: PathBuf) {
                 Side::Open => a.go(p, true),
                 Side::Tab => a.open_tab(p),
                 Side::Keep => a.keep(vec![p]),
+                Side::Forget => {
+                    let h = net::host(&s).map(fold).unwrap_or_default();
+                    a.recall();
+                    a.cfg.machines.retain(|m| fold(m) != h);
+                    a.save();
+                    a.dirty();
+                }
                 Side::Drop => a.favourites(|v| v.retain(|f| *f != s)),
                 _ => a.favourites(|v| {
                     shift(v, &s, matches!(x, Side::Up));

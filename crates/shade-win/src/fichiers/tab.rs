@@ -1,16 +1,19 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use shade_core::files::{Entry, Sort, fold, sort};
+use shade_core::files::{Entry, Sort, fold, place_name, sort};
+use shade_core::net::{self, Spot};
 use shade_core::ui::Edit;
 use shade_core::views::View;
+
+use super::scan::flat;
 
 // [ONG-01]
 #[derive(Debug, Clone, PartialEq)]
 pub enum State {
     Loading,
     Ready,
-    Failed(String),
+    Failed(String, bool),
 }
 
 // [ONG-02]
@@ -67,7 +70,11 @@ impl Tab {
         if self.path.as_os_str().is_empty() {
             return "Ce PC".into();
         }
-        self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| self.path.display().to_string())
+        let p = self.path.to_string_lossy();
+        match net::spot(&p) {
+            Spot::Net => "Réseau".into(),
+            _ => self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| place_name(&p)),
+        }
     }
 
     // [ONG-04]
@@ -180,11 +187,12 @@ impl Tab {
         if self.search.is_some() {
             return Some(self.path.clone());
         }
-        if self.path.as_os_str().is_empty() {
-            return None;
-        }
-        let up = self.path.parent().filter(|p| !p.as_os_str().is_empty());
-        Some(up.map(Path::to_path_buf).unwrap_or_default())
+        net::parent(&self.path.to_string_lossy()).map(PathBuf::from)
+    }
+
+    // [ONG-10]
+    pub fn flat(&self) -> bool {
+        flat(&self.path)
     }
 }
 

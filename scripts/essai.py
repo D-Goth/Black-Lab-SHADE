@@ -1,4 +1,5 @@
 import ctypes
+import ctypes.wintypes
 import json
 import os
 import subprocess
@@ -72,7 +73,8 @@ def click(x, y, right=False):
     time.sleep(0.15)
     for f in (0x8, 0x10) if right else (0x2, 0x4):
         user.mouse_event(f, 0, 0, 0, 0)
-    time.sleep(0.5)
+        time.sleep(0.12)
+    time.sleep(0.4)
 
 
 def shot(name):
@@ -269,6 +271,39 @@ check("trier par date", got == ["date", True], got)
 sort_by(0)
 got = [read("fichiers.json")[k] for k in ("tri", "decroissant")]
 check("trier par nom, de A à Z", got == ["nom", False], got)
+
+
+def accent(row, slow=True):
+    """Réglages, « Apparence », « Accent », puis une couleur, à la souris."""
+    x1 = rect(find("ShadeFichiers"))[2]
+    click(x1 - 27, y + 65)
+    time.sleep(0.3)
+    m = menus()[0]
+    at, seen = (m[0] + 90, m[1] + 223), [m]
+    user.SetCursorPos(*at)
+    for r2 in (0, row):
+        time.sleep(0.5)
+        new = [v for v in menus() if v not in seen]
+        if not new:
+            return
+        seen += new
+        to = (new[0][0] + 70, new[0][1] + 6 + 32 * r2 + 16)
+        if slow:
+            glide(at, to)
+        at = to
+        user.SetCursorPos(*at)
+    shot(f"2f-accent-{row}")
+    click(*at)
+    time.sleep(1.5)
+
+
+accent(6)
+check("accent bleu à la souris", read("reglages.json").get("verre", {}).get("accent") == "#3fa9ff", read("reglages.json").get("verre"))
+shot("2f-accent-bleu")
+accent(4, False)
+check("accent vert à la souris", read("reglages.json").get("verre", {}).get("accent") == "#2fd08a", read("reglages.json").get("verre"))
+shot("2f-accent-vert")
+accent(0)
 favs = [os.path.join(folder, "barre"), photos, big]
 c = read("fichiers.json") | {"favoris": favs}
 write("fichiers.json", c)
@@ -315,6 +350,47 @@ for n, v in enumerate(("details", "liste", "icones", "tuiles", "galerie")):
     shot(f"4b-ce-pc-{v}")
     check(f"« Ce PC » en {v}", read("fichiers.json")["vues"].get("") == v, read("fichiers.json")["vues"])
 press(0x12, 0x25)
+time.sleep(1)
+
+
+def address(t):
+    press(0x11, ord("L"))
+    for c in t:
+        press(0xDC if c == "\\" else 0xBD if c == "-" else ord(c.upper()))
+    press(0x0D)
+
+
+subprocess.run(f'net share SHADE-essai="{folder}"', shell=True)
+subprocess.run(f'net share SHADE-ferme="{big}" /grant:Guest,READ', shell=True)
+press(0x11, ord("T"))
+time.sleep(1)
+address("\\\\localhost")
+check("réseau : partages d’une machine", until(lambda: "localhost" in read("fichiers.json").get("machines", []), 15), read("fichiers.json").get("machines"))
+time.sleep(1)
+shot("4c-reseau-machine")
+press(0x24)
+press(0x0D)
+time.sleep(3)
+shot("4c-reseau-partage")
+check("réseau : partage ouvert", "essai" in title(f).lower(), title(f))
+press(0x12, 0x26)
+time.sleep(2)
+check("réseau : retour à la machine", title(f).lower().startswith("localhost"), title(f))
+press(0x24)
+press(0x28)
+press(0x0D)
+time.sleep(3)
+shot("4c-reseau-ferme")
+address("\\\\inconnue")
+t0 = time.time()
+press(0x74)
+check("réseau : fenêtre libre pendant l’attente", time.time() - t0 < 1 and user.SendMessageTimeoutW(f, 0, 0, 0, 2, 1000, None))
+time.sleep(12)
+shot("4c-reseau-inconnue")
+address("\\\\")
+time.sleep(12)
+shot("4c-reseau-local")
+press(0x11, ord("W"))
 time.sleep(1)
 press(0x11, 0x10, ord("1"))
 press(0x24)
@@ -555,6 +631,33 @@ if "statusLine" in linked:
     write("reglages.json", c)
     time.sleep(8)
     shot("9-module-usage")
+    press(0x5B, ord("M"))
+    time.sleep(2)
+    h, spot = 0, None
+    user.WindowFromPoint.argtypes = [ctypes.wintypes.POINT]
+    while not spot and (h := user.FindWindowExW(None, h, "ShadeModule", None)):
+        a, b2, c2, d2 = rect(h)
+        for px, py in ((a + 25, b2 + 25), (c2 - 25, d2 - 25), ((a + c2) // 2, (b2 + d2) // 2)):
+            if user.WindowFromPoint(ctypes.wintypes.POINT(px, py)) == h:
+                spot = (px, py)
+    check("module atteignable", bool(spot))
+    if spot:
+        click(*spot, True)
+        m = menus()[0]
+        glide(spot, (m[0] + 60, m[1] + 255))
+        time.sleep(0.5)
+        shot("9-services")
+        new = [v for v in menus() if v != m]
+        if new:
+            to = (new[0][0] + 80, new[0][1] + 86)
+            glide((m[0] + 60, m[1] + 255), to)
+            click(*to)
+        check("services : saisie de la bourse", until(lambda: bool(find("ShadeSaisie")), 3))
+        shot("9-services-saisie")
+        press(0x1B)
+        time.sleep(0.5)
+    press(0x5B, 0x10, ord("M"))
+    time.sleep(1)
     follow()
     check("suivi retiré sans trace", until(lambda: json.load(open(sett)) == own, 5), open(sett).read()[:300])
 c = read("reglages.json")

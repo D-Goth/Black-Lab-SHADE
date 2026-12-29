@@ -155,8 +155,12 @@ fn toward(from: (i32, i32), to: (i32, i32), edge: i32, side: (i32, i32)) -> bool
     y > side.0 as f32 - 60.0 && y < side.1 as f32 + 60.0
 }
 
+// [MEN-12]
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    unsafe { DefWindowProcW(h, m, w, l) }
+    match m {
+        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        _ => unsafe { DefWindowProcW(h, m, w, l) },
+    }
 }
 
 fn cursor() -> POINT {
@@ -213,7 +217,7 @@ fn run(cells: Vec<Cell>, place: Place) -> Option<usize> {
         Place::Below(x, y) => (x - w, y, 0),
     });
     let r = c.pump();
-    let own = c.levels.first().is_some_and(|l| unsafe { GetForegroundWindow() } == l.panel.hwnd);
+    let own = c.front();
     for l in c.levels.drain(..) {
         let _ = unsafe { DestroyWindow(l.panel.hwnd) };
     }
@@ -335,6 +339,12 @@ impl Context {
         });
     }
 
+    // [MEN-13]
+    fn front(&self) -> bool {
+        let f = unsafe { GetForegroundWindow() };
+        self.levels.iter().any(|l| l.panel.hwnd == f)
+    }
+
     // [MEN-10]
     fn heading(&self, n: usize, from: POINT, to: POINT) -> bool {
         let Some(next) = self.levels.get(n + 1) else { return false };
@@ -409,7 +419,7 @@ impl Context {
                         let [x, y, w, h] = l.panel.at;
                         p.x >= x && p.y >= y && p.x < x + w && p.y < y + h
                     });
-                    let lost = born.elapsed().as_millis() > 400 && unsafe { GetForegroundWindow() } != root;
+                    let lost = born.elapsed().as_millis() > 400 && !self.front();
                     if lost || pressed && free && !inside {
                         unsafe {
                             let _ = PeekMessageW(&mut m, None, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE);

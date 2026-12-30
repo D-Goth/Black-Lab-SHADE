@@ -4330,7 +4330,7 @@ definition = "Moyenne de l’image derrière un rectangle de l’écran."
 
 [codes.LAY-07]
 titre = "Colonnes"
-definition = "Modules empilés depuis un bord, avec une nouvelle colonne quand la hauteur manque."
+definition = "Modules empilés depuis un bord, avec une nouvelle colonne quand la hauteur manque. Le style Filament laisse la place des icônes du bureau à gauche."
 
 [codes.LAY-08]
 titre = "Placement Capsule"

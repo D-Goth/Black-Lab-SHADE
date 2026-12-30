@@ -1,4 +1,5 @@
 use crate::config::{Kind, Style};
+use crate::modules::size;
 
 // [LAY-01]
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -25,7 +26,8 @@ pub fn arrange(area: Area, items: &[Item]) -> Vec<(f32, f32)> {
     monolith(area, items, &of(Style::Pellicule), &mut out);
     let left = |i: &usize| matches!(items[*i].kind, Kind::Clock | Kind::System | Kind::Disk | Kind::Usage | Kind::Sites);
     let (a, b): (Vec<usize>, Vec<usize>) = of(Style::Filament).into_iter().partition(left);
-    columns(area, items, &a, (40.0, 24.0, 22.0), false, &mut out);
+    let icons = 116.0 * a.first().map_or(1.0, |i| (items[*i].w / size(items[*i].kind, Style::Filament, 1).0).max(1.0));
+    columns(area, items, &a, (icons, 24.0, 22.0), false, &mut out);
     columns(area, items, &b, (40.0, 24.0, 22.0), true, &mut out);
     capsule(area, items, &of(Style::Capsule), &mut out);
     out
@@ -151,7 +153,6 @@ pub fn snap(v: f32, size: f32, limit: f32, others: &[(f32, f32)]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::size;
 
     #[test]
     fn rien_ne_se_chevauche() {

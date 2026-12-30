@@ -5310,7 +5310,7 @@ Placement (shade-core)
 
 Surface disponible sur un écran, hors barre des tâches.
 
-`crates/shade-core/src/layout.rs` ligne 3
+`crates/shade-core/src/layout.rs` ligne 4
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -5324,7 +5324,7 @@ pub struct Area {
 
 Module à placer, avec son style et sa taille.
 
-`crates/shade-core/src/layout.rs` ligne 10
+`crates/shade-core/src/layout.rs` ligne 11
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -5340,7 +5340,7 @@ pub struct Item {
 
 Place les modules sans position choisie.
 
-`crates/shade-core/src/layout.rs` ligne 19
+`crates/shade-core/src/layout.rs` ligne 20
 
 ```rust
 pub fn arrange(area: Area, items: &[Item]) -> Vec<(f32, f32)> {
@@ -5351,10 +5351,10 @@ pub fn arrange(area: Area, items: &[Item]) -> Vec<(f32, f32)> {
     monolith(area, items, &of(Style::Pellicule), &mut out);
     let left = |i: &usize| matches!(items[*i].kind, Kind::Clock | Kind::System | Kind::Disk | Kind::Usage | Kind::Sites);
     let (a, b): (Vec<usize>, Vec<usize>) = of(Style::Filament).into_iter().partition(left);
-    columns(area, items, &a, (40.0, 24.0, 22.0), false, &mut out);
+    let icons = 116.0 * a.first().map_or(1.0, |i| (items[*i].w / size(items[*i].kind, Style::Filament, 1).0).max(1.0));
+    columns(area, items, &a, (icons, 24.0, 22.0), false, &mut out);
     columns(area, items, &b, (40.0, 24.0, 22.0), true, &mut out);
     capsule(area, items, &of(Style::Capsule), &mut out);
-    out
 …
 ```
 
@@ -5362,7 +5362,7 @@ pub fn arrange(area: Area, items: &[Item]) -> Vec<(f32, f32)> {
 
 Dalles jointives en bas de l’écran, sur plusieurs rangées si besoin ; micro à gauche et volume à droite.
 
-`crates/shade-core/src/layout.rs` ligne 34
+`crates/shade-core/src/layout.rs` ligne 36
 
 ```rust
 fn monolith(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
@@ -5384,7 +5384,7 @@ fn monolith(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
 
 Cercles le long des bords de l’écran.
 
-`crates/shade-core/src/layout.rs` ligne 66
+`crates/shade-core/src/layout.rs` ligne 68
 
 ```rust
 fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
@@ -5406,7 +5406,7 @@ fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
 
 Colle un module au bord de l’écran ou d’un autre module proche.
 
-`crates/shade-core/src/layout.rs` ligne 132
+`crates/shade-core/src/layout.rs` ligne 134
 
 ```rust
 pub fn snap(v: f32, size: f32, limit: f32, others: &[(f32, f32)]) -> f32 {
@@ -5426,9 +5426,9 @@ pub fn snap(v: f32, size: f32, limit: f32, others: &[(f32, f32)]) -> f32 {
 
 ### [LAY-07] Colonnes
 
-Modules empilés depuis un bord, avec une nouvelle colonne quand la hauteur manque.
+Modules empilés depuis un bord, avec une nouvelle colonne quand la hauteur manque. Le style Filament laisse la place des icônes du bureau à gauche.
 
-`crates/shade-core/src/layout.rs` ligne 93
+`crates/shade-core/src/layout.rs` ligne 95
 
 ```rust
 fn columns(area: Area, items: &[Item], ids: &[usize], (margin, top, gap): (f32, f32, f32), right: bool, out: &mut [(f32, f32)]) {
@@ -5448,7 +5448,7 @@ fn columns(area: Area, items: &[Item], ids: &[usize], (margin, top, gap): (f32, 
 
 Une rangée centrée en haut, le reste en colonne à droite.
 
-`crates/shade-core/src/layout.rs` ligne 106
+`crates/shade-core/src/layout.rs` ligne 108
 
 ```rust
 fn capsule(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {

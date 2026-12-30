@@ -1,4 +1,9 @@
 [prefixes]
+CLP = "Historique du presse-papiers (shade-core)"
+ENS = "Placement des fenêtres (shade-core)"
+CLA = "Clavier des panneaux"
+PRS = "Presse-papiers"
+VUF = "Vue des fenêtres"
 GDT = "Tâches (shade-core)"
 HIS = "Historique des mesures (shade-core)"
 MES = "Mesures du PC"
@@ -4163,3 +4168,123 @@ definition = "Courbe, événements, et programmes au moment choisi."
 [codes.GED-15]
 titre = "Ce PC"
 definition = "Cartes réparties sur deux colonnes."
+
+[codes.CLP-01]
+titre = "Copie gardée"
+definition = "Texte, image ou fichiers, dans les formats d’origine."
+
+[codes.CLP-02]
+titre = "Description courte"
+definition = "Nombre de caractères ou de fichiers, taille d’une image."
+
+[codes.CLP-03]
+titre = "Historique"
+definition = "En mémoire seulement, jamais sur le disque."
+
+[codes.CLP-04]
+titre = "Ajout"
+definition = "Une copie déjà présente remonte en tête. 50 copies et 96 Mo au plus, sans compter les épinglées pour le nombre."
+
+[codes.CLP-05]
+titre = "Recherche"
+definition = "Les épinglées d’abord, puis les plus récentes."
+
+[codes.CLP-06]
+titre = "Lecture d’une image"
+definition = "Refuse toute image incomplète ou de taille anormale."
+
+[codes.CLP-07]
+titre = "Ancienneté"
+definition = "Temps écoulé en mots."
+
+[codes.ENS-01]
+titre = "Rangées"
+definition = "Répartit les fenêtres en rangées de largeur proche."
+
+[codes.ENS-02]
+titre = "Placement"
+definition = "Garde la répartition qui montre les plus grandes images. Une petite fenêtre n’est jamais agrandie."
+
+[codes.ENS-03]
+titre = "Flèches"
+definition = "Trouve la fenêtre la plus proche dans la direction demandée."
+
+[codes.CLA-01]
+titre = "Prise du clavier"
+definition = "Pour un panneau ouvert par un raccourci. Windows peut refuser au premier essai."
+
+[codes.CLA-02]
+titre = "Fermeture"
+definition = "Au clic à côté ou au changement de fenêtre."
+
+[codes.PRS-01]
+titre = "Veille"
+definition = "Windows prévient SHADE à chaque copie. Active seulement si l’historique l’est."
+
+[codes.PRS-02]
+titre = "Arrêt"
+definition = "Efface tout l’historique."
+
+[codes.PRS-03]
+titre = "Copies privées"
+definition = "Ignore ce que l’application d’origine demande de ne pas garder, comme les mots de passe."
+
+[codes.PRS-04]
+titre = "Lecture d’une copie"
+definition = "Attend que l’application ait fini de copier."
+
+[codes.PRS-05]
+titre = "Remise en place"
+definition = "Rend la copie dans ses formats d’origine."
+
+[codes.PRS-06]
+titre = "Ouverture"
+definition = "Une seconde demande ferme le panneau."
+
+[codes.PRS-07]
+titre = "Messages du panneau"
+definition = "Souris, clavier et nouvelles copies."
+
+[codes.PRS-08]
+titre = "Collage"
+definition = "Rend la main à l’application, puis envoie Ctrl+V. Abandonne si elle n’est pas revenue devant."
+
+[codes.PRS-09]
+titre = "Place du panneau"
+definition = "Sous le curseur de texte quand il est connu, sinon au centre."
+
+[codes.PRS-10]
+titre = "Touches"
+definition = "Flèches, Suppr et Ctrl+P pour épingler."
+
+[codes.PRS-11]
+titre = "Dessin du panneau"
+definition = "Seules les copies visibles sont dessinées."
+
+[codes.VUF-01]
+titre = "Un panneau par écran"
+definition = "Chaque fenêtre reste sur son écran."
+
+[codes.VUF-02]
+titre = "Ouverture"
+definition = "Une seconde demande referme la vue."
+
+[codes.VUF-03]
+titre = "Messages de la vue"
+definition = "Clic, clic du milieu pour fermer, clavier."
+
+[codes.VUF-04]
+titre = "Fenêtres suivies"
+definition = "L’ordre reste stable quand une fenêtre s’ouvre ou se ferme."
+
+[codes.VUF-05]
+titre = "Images en direct"
+definition = "Dessinées par Windows, sans copie d’écran."
+
+[codes.VUF-06]
+titre = "Touches"
+definition = "Flèches, Tab, Suppr et recherche."
+
+[codes.VUF-07]
+titre = "Dessin de la vue"
+definition = "Fond flouté, titre et icône. Les fenêtres réduites sont montrées par leur icône."

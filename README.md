@@ -67,6 +67,15 @@ Clic droit sur la barre, puis « Gestionnaire des tâches ». Celui de Windows r
 
 L’historique reste sur votre PC, dans `%LOCALAPPDATA%\SHADE\historique`. Il s’efface d’un clic et n’est jamais envoyé.
 
+## Fenêtres et presse-papiers
+
+- **Toutes les fenêtres** (Win+Tab) : images en direct, chaque fenêtre sur son écran. Écrivez pour chercher, flèches et Entrée pour choisir, clic du milieu pour fermer.
+- **Historique du presse-papiers** (Win+V) : textes, images et fichiers copiés, avec recherche et épingles. Coupé au départ.
+
+L’historique du presse-papiers reste en mémoire : rien n’est écrit sur le disque ni envoyé, et tout s’efface à la fermeture de SHADE. Les copies que l’application d’origine demande de ne pas garder, comme celles des gestionnaires de mots de passe, sont ignorées.
+
+Win+Tab demande le mode sans l’Explorateur, Win+V que l’historique soit activé. Dans les autres cas, ces raccourcis restent ceux de Windows : les deux fonctions s’ouvrent alors d’un clic droit sur la barre.
+
 ## Sans l’Explorateur de Windows (essai)
 
 Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». SHADE ferme `explorer.exe` et prend toute sa place : bureau et icônes, barre, icônes de notification, menus, fichiers et raccourcis (Win+E, R, S, I, X, D et flèches).

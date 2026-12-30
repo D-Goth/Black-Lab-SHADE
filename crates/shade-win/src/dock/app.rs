@@ -41,15 +41,14 @@ use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::Tasks;
 use super::tray::{self, Zone};
-use crate::{fichiers, host, maj, reglages, session, taches, trace};
+use crate::{fichiers, host, maj, presse, reglages, session, taches, trace, vue};
 use shade_win::panel::Panel;
 
 pub const WAKE: u32 = WM_APP + 1;
 const NEXT: u32 = WM_APP + 2;
 const OPEN: u32 = WM_APP + 3;
 const HEARD: u32 = WM_APP + 4;
-const SHUT: u32 = WM_APP + 5;
-const KEYS: [VIRTUAL_KEY; 12] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S, VK_A, VK_N];
+const KEYS: [VIRTUAL_KEY; 14] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S, VK_A, VK_N, VK_V, VK_TAB];
 pub const HERE: &str = "shade:fichiers";
 const TRASH: &str = "shade:corbeille";
 const TICK: usize = 1;
@@ -88,6 +87,8 @@ pub enum Act {
     Say(String, String),
     Center,
     Tasks,
+    Clips,
+    Windows,
     Show(isize),
     Launch(String),
     Bin,
@@ -268,12 +269,15 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     if n == HC_ACTION as i32 && KEY.load(Ordering::Relaxed) && i.dwExtraInfo != OURS {
         let menu = MENU.load(Ordering::Relaxed);
         if menu != 0 && i.vkCode == VK_ESCAPE.0 as u32 && w.0 as u32 == WM_KEYDOWN && unsafe { GetForegroundWindow() }.0 as isize != menu {
-            bus::post(ROOT.load(Ordering::Relaxed), SHUT, 0, 0);
+            bus::post(menu, bus::SHUT, 0, 0);
             return LRESULT(1);
         }
         let win = matches!(VIRTUAL_KEY(i.vkCode as u16), VK_LWIN | VK_RWIN);
         let press = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-        let key = KEYS.iter().position(|k| k.0 as u32 == i.vkCode).filter(|_| session::alone() && TAP.with_borrow(WinTap::held));
+        let key = KEYS
+            .iter()
+            .position(|k| k.0 as u32 == i.vkCode)
+            .filter(|n| (session::alone() || KEYS[*n] == VK_V && presse::on()) && TAP.with_borrow(WinTap::held));
         let lone = TAP.with_borrow_mut(|t| t.key(win, press));
         if let Some(n) = key {
             if press {
@@ -289,6 +293,14 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         }
     }
     unsafe { CallNextHookEx(None, n, w, l) }
+}
+
+pub fn guard(h: HWND) {
+    MENU.store(h.0 as isize, Ordering::Relaxed);
+}
+
+pub fn unguard(h: HWND) {
+    let _ = MENU.compare_exchange(h.0 as isize, 0, Ordering::Relaxed, Ordering::Relaxed);
 }
 
 // [DAP-08]
@@ -441,7 +453,7 @@ impl Dock {
         self.monitor = m;
         self.tries.clear();
         LONE.store(self.replacing() && self.cfg.touche_windows, Ordering::Relaxed);
-        watch_key(session::alone() || self.replacing() && self.cfg.touche_windows);
+        self.keys();
         self.notify();
         self.keep();
         self.refresh();
@@ -595,12 +607,17 @@ impl Dock {
         let s = stamp(&self.look);
         if s != self.stamp {
             self.stamp = s;
+            self.keys();
             let g = look::config().verre;
             if police::refresh(&mut self.brush) | (g != self.glass) {
                 self.glass = g;
                 self.place();
             }
         }
+    }
+
+    fn keys(&self) {
+        watch_key(session::alone() || look::config().presse_papiers || self.replacing() && self.cfg.touche_windows);
     }
 
     // [DAP-17]
@@ -915,6 +932,8 @@ impl Dock {
             Row::sub("Taille des icônes", sizes.iter().map(|s| Row::new(&format!("{s:.0} px"), Act::Size(*s)).check(self.cfg.taille == *s)).collect()),
             Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
             Row::Line,
+            Row::new("Toutes les fenêtres\tWin+Tab", Act::Windows).icon(icons::TILES),
+            Row::new("Presse-papiers\tWin+V", Act::Clips).icon(icons::COPY),
             Row::new("Gestionnaire des tâches", Act::Tasks).icon(icons::TREND),
             Row::new("Paramètres de Windows", Act::Launch("ms-settings:".into())).icon(icons::SETTINGS),
             windows_tools(),
@@ -948,7 +967,7 @@ impl Dock {
         self.refresh_apps();
         self.search();
         self.start.show(true);
-        MENU.store(self.start.hwnd.0 as isize, Ordering::Relaxed);
+        guard(self.start.hwnd);
         self.held = 0;
         unsafe {
             GetAsyncKeyState(VK_LBUTTON.0 as i32);
@@ -1001,7 +1020,7 @@ impl Dock {
     fn close_start(&mut self) {
         if self.open {
             self.open = false;
-            MENU.store(0, Ordering::Relaxed);
+            unguard(self.start.hwnd);
             self.closed = Instant::now();
             self.start.show(false);
             self.paint_bar();
@@ -1172,7 +1191,7 @@ fn command(t: &str) {
 }
 
 // [DAP-33]
-fn reveal(h: isize) {
+pub fn reveal(h: isize) {
     let h = HWND(h as *mut _);
     unsafe {
         if IsIconic(h).as_bool() {
@@ -1216,6 +1235,8 @@ fn perform(a: Act) {
         }
         Act::Center => reglages::open(),
         Act::Tasks => taches::open(),
+        Act::Clips => presse::open(),
+        Act::Windows => vue::open(),
         Act::Say(title, text) => {
             with(|d| {
                 d.bubble = Some((Bubble { hwnd: 0, uid: 0, title, text }, Instant::now()));
@@ -1358,6 +1379,9 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
     let (x, y) = point(l);
     match m {
         WM_ACTIVATE if w.0 & 0xFFFF == 0 && taskbar::class(HWND(l.0 as *mut _)) != "ShadeMenu" => {
+            with(Dock::close_start);
+        }
+        bus::SHUT => {
             with(Dock::close_start);
         }
         WM_KEYDOWN => then(with(|d| d.launcher_key(VIRTUAL_KEY(w.0 as u16)))),
@@ -1539,6 +1563,8 @@ fn shortcut(k: VIRTUAL_KEY) {
         VK_N => {
             with(|d| d.show_center(Some(Page::Notes)));
         }
+        VK_V => presse::open(),
+        VK_TAB => vue::open(),
         k => snap(k),
     }
 }
@@ -1628,9 +1654,6 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         OPEN => {
             with(Dock::toggle);
-        }
-        SHUT => {
-            with(Dock::close_start);
         }
         WM_MOUSEMOVE => {
             let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: h, dwHoverTime: 0 };

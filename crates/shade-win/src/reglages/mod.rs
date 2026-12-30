@@ -25,7 +25,7 @@ use windows::core::{PCWSTR, w};
 use crate::bureau::forms;
 use crate::dock::app::Act;
 use crate::fichiers::ops;
-use crate::{capture, depart, dock, host, maj, session, taches, trace};
+use crate::{capture, depart, dock, host, maj, presse, session, taches, trace};
 use pages::{Cmd, Ctl, Flag, Go, Knob, List, PAGES, Section, State};
 
 const CLASS: PCWSTR = w!("ShadeReglages");
@@ -279,6 +279,10 @@ fn flip(f: Flag) {
         Flag::Replace => dock::app::send(Act::Replace),
         Flag::WinKey => dock::app::send(Act::WinKey),
         Flag::Bin => dock::app::send(Act::Bin),
+        Flag::Clips => {
+            look::change(|c| c.presse_papiers = !c.presse_papiers);
+            presse::apply();
+        }
         Flag::Level => dock::app::send(Act::Level),
         Flag::Depart => depart::choose(),
         Flag::Auto => sys::set_autostart("SHADE", !sys::autostart("SHADE")),

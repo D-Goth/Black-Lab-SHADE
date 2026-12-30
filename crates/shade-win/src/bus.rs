@@ -10,6 +10,7 @@ pub const FILES: u32 = WM_APP + 43;
 pub const PREFS: u32 = WM_APP + 44;
 pub const ACT: u32 = WM_APP + 45;
 pub const WALL: u32 = WM_APP + 46;
+pub const SHUT: u32 = WM_APP + 47;
 
 static MEMBERS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 

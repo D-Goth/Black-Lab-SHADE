@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, capture, depart, dock, fichiers, images, maj, plan, reglages, session, taches};
+use super::{bureau, capture, depart, dock, fichiers, images, maj, plan, presse, reglages, session, taches, vue};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -224,11 +224,21 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     fichiers::win::close_all();
     reglages::close();
     taches::close();
+    presse::close();
+    presse::stop();
+    vue::close();
     taches::journal::stop();
     images::close();
     let end = Instant::now() + Duration::from_secs(8);
     while Instant::now() < end
-        && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown() || taches::shown() || images::shown() || capture::busy())
+        && (PARTS.into_iter().any(running)
+            || fichiers::win::count() > 0
+            || reglages::shown()
+            || taches::shown()
+            || presse::shown()
+            || vue::shown()
+            || images::shown()
+            || capture::busy())
     {
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -256,6 +266,7 @@ fn resident() -> Result<(), Box<dyn std::error::Error>> {
     tray(HWND(HOST.load(Ordering::Relaxed) as *mut _), true);
     capture::watch();
     taches::journal::start();
+    presse::start();
     for part in PARTS {
         if wanted(&c, part) {
             start(part);

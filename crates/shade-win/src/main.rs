@@ -11,6 +11,8 @@ mod dock;
 #[cfg(windows)]
 mod fichiers;
 #[cfg(windows)]
+mod focus;
+#[cfg(windows)]
 mod host;
 #[cfg(windows)]
 mod images;
@@ -19,6 +21,8 @@ mod maj;
 #[cfg(windows)]
 mod plan;
 #[cfg(windows)]
+mod presse;
+#[cfg(windows)]
 mod reglages;
 #[cfg(windows)]
 mod session;
@@ -26,6 +30,8 @@ mod session;
 mod taches;
 #[cfg(windows)]
 mod trace;
+#[cfg(windows)]
+mod vue;
 
 // [HOT-01]
 #[cfg(windows)]

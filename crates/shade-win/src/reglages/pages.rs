@@ -49,6 +49,7 @@ pub enum Flag {
     SnipFix,
     SnipCopy,
     SnipSave,
+    Clips,
 }
 
 // [CCO-02]
@@ -378,6 +379,11 @@ impl State {
                     line("Taille des icônes", "", vec![self.slider(Knob::Bar)]),
                     line("Corbeille", "", vec![switch(self.dock.corbeille, Flag::Bin)]),
                     line("Bulle du volume", "Affiche le niveau quand le son change.", vec![switch(self.dock.bulle_son, Flag::Level)]),
+                    line(
+                        "Historique du presse-papiers",
+                        "Win+V. En mémoire seulement, effacé à la fermeture de SHADE.",
+                        vec![switch(self.cfg.presse_papiers, Flag::Clips)],
+                    ),
                     line("Assistants IA", "Liens ouverts par le bouton IA.", vec![push("Modifier…", Go::Ai)]),
                 ],
             },

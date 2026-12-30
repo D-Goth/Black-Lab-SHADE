@@ -1,4 +1,5 @@
 pub mod annuler;
+mod biblio;
 pub mod copie;
 pub mod corbeille;
 pub mod ops;

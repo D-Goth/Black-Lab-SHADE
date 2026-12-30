@@ -92,15 +92,15 @@ pub enum Answer {
 // [PRM-03]
 pub fn ask(title: &str, help: &str, value: &str, lines: bool) -> Option<String> {
     let edit = if lines { Edit::lines(value) } else { Edit::new(value) };
-    single(title, help, icons::PENCIL, Field::Text { label: String::new(), hint: String::new(), hide: false, edit })
+    single(title, help, icons::PENCIL, Field::Text { label: String::new(), hint: String::new(), hide: false, edit }, "Enregistrer")
 }
 
-pub fn secret(title: &str, help: &str) -> Option<String> {
-    single(title, help, icons::LOCK, Field::Text { label: String::new(), hint: String::new(), hide: true, edit: Edit::new("") })
+pub fn secret(title: &str, help: &str, yes: &str) -> Option<String> {
+    single(title, help, icons::LOCK, Field::Text { label: String::new(), hint: String::new(), hide: true, edit: Edit::new("") }, yes)
 }
 
-fn single(title: &str, help: &str, icon: &'static str, field: Field) -> Option<String> {
-    match form(Form { title, help, icon, fields: vec![field], yes: "Enregistrer", no: Some("Annuler"), careful: false }) {
+fn single(title: &str, help: &str, icon: &'static str, field: Field, yes: &str) -> Option<String> {
+    match form(Form { title, help, icon, fields: vec![field], yes, no: Some("Annuler"), careful: false }) {
         Answer::Yes(v) => v.first().map(Field::value),
         _ => None,
     }

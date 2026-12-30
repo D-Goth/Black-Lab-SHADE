@@ -17,6 +17,7 @@ use super::win::{App, Focus};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Deed {
     New,
+    Extract,
     Cut,
     Copy,
     Paste,
@@ -52,6 +53,9 @@ pub enum Hit {
     Blank,
     Bar,
     Panel,
+    Twin,
+    Shut,
+    Cut,
     Views,
     Stop,
     Menu,
@@ -66,6 +70,7 @@ const TOOLS: f32 = 46.0;
 pub const DEEDS: f32 = 40.0;
 const HEAD: f32 = 30.0;
 const FOOT: f32 = 28.0;
+const PATH: f32 = 34.0;
 
 struct Ink {
     fg: Color,
@@ -81,12 +86,33 @@ impl App {
     }
 
     // [VUE-02]
-    pub fn list_box(&self) -> Box2 {
+    pub fn ground(&self) -> Box2 {
         let (w, h) = (self.frame.w as f32 / self.k, self.frame.h as f32 / self.k);
         let left = if w > 660.0 { 206.0 } else { 0.0 };
-        let right = if self.cfg.apercu && w > 900.0 { 290.0 } else { 0.0 };
+        let right = if self.cfg.apercu && w > if self.double() { 1400.0 } else { 900.0 } { 290.0 } else { 0.0 };
         let top = self.roof() + HEAD;
         Box2::new(left, top, (w - left - right).max(50.0), (h - top - FOOT).max(20.0))
+    }
+
+    // [VUE-28]
+    pub fn list_box(&self) -> Box2 {
+        if self.double() { self.half(self.tabs[self.tab].right) } else { self.ground() }
+    }
+
+    fn cut_at(&self) -> f32 {
+        let f = self.ground();
+        (f.w * self.cfg.partage).min(f.w - 160.0).max(160.0).min(f.w * 0.8).round()
+    }
+
+    fn half(&self, right: bool) -> Box2 {
+        let (f, c) = (self.ground(), self.cut_at());
+        let (x, w) = if right { (f.x + c + 4.0, f.w - c - 4.0) } else { (f.x, c - 4.0) };
+        Box2::new(x, f.y + PATH, w.max(40.0), (f.h - PATH).max(20.0))
+    }
+
+    pub fn far_box(&self, right: bool) -> Box2 {
+        let l = self.half(right);
+        Box2::new(l.x, l.y - HEAD - PATH, l.w, l.h + HEAD + PATH)
     }
 
     pub fn tab_width(&self) -> f32 {
@@ -176,7 +202,7 @@ impl App {
         let fg = if self.dark_text { Color::INK } else { Color::WHITE };
         let accent = Color::hex(&self.glass.accent).unwrap_or(Color::GREEN);
         let ink = Ink { fg, soft: fg.alpha(0.72), faint: fg.alpha(0.4), hover: fg.alpha(0.09), accent };
-        let l = self.list_box();
+        let l = self.ground();
         let tint = Color::hex(&self.glass.teinte).unwrap_or(Color::INK);
         self.fill(Box2::new(l.x, l.y - HEAD, l.w, l.h + HEAD), tint.alpha(0.42));
         self.draw_tabs(&ink);
@@ -187,16 +213,57 @@ impl App {
         if l.x > 0.0 {
             self.draw_side(&ink, l.x);
         }
-        self.draw_list(&ink, l);
+        if self.double() {
+            self.draw_far(&ink);
+            self.draw_near(&ink, l);
+        } else {
+            self.draw_list(&ink, l);
+        }
         let w = self.frame.w as f32 / self.k;
         if l.x + l.w < w - 1.0 {
             self.draw_panel(&ink, Box2::new(l.x + l.w, l.y - HEAD, w - l.x - l.w, l.h + HEAD));
         }
         self.draw_foot(&ink);
+        if let Some(n) = self.carry {
+            let t = format!("Extraire {}", count(n, "élément", "éléments"));
+            let b = Box2::new(self.mouse.0 + 14.0, self.mouse.1 - 6.0, self.brush.width(&t, 13.0, true) + 24.0, 28.0);
+            self.round(b, 8.0, ink.accent.alpha(0.9));
+            self.text(b.x + 12.0, b.y + 19.0, 13.0, &t, Align::Left, true, Color::WHITE);
+        }
         self.thumbs.flush();
         let r = if self.maxed { 0.0 } else { self.glass.arrondi.min(32.0) * self.k };
         let line = if self.maxed { 0.0 } else { 1.0 };
         self.frame.outline(r, line, fg.alpha(0.2));
+    }
+
+    // [VUE-29]
+    fn draw_far(&mut self, ink: &Ink) {
+        let own = std::mem::take(&mut self.hits);
+        let (band, bar, active) = (self.band.take(), self.bar.take(), std::mem::replace(&mut self.active, false));
+        self.across(|a| {
+            let l = a.list_box();
+            a.draw_head(ink, l, false);
+            a.draw_list(ink, l);
+        });
+        (self.band, self.bar, self.active, self.hits) = (band, bar, active, own);
+    }
+
+    fn draw_near(&mut self, ink: &Ink, f: Box2) {
+        let l = self.list_box();
+        self.draw_head(ink, l, true);
+        self.draw_list(ink, l);
+        let z = Box2::new(f.x + self.cut_at() - 4.0, f.y - HEAD, 8.0, f.h + HEAD);
+        let hot = self.zone(z, Hit::Cut) || self.cutting;
+        self.fill(Box2::new(z.x + 3.5, z.y, if hot { 2.0 } else { 1.0 }, z.h), if hot { ink.accent } else { ink.fg.alpha(0.14) });
+    }
+
+    // [VUE-30]
+    fn draw_head(&mut self, ink: &Ink, l: Box2, live: bool) {
+        let r = Box2::new(l.x, l.y - HEAD - PATH, l.w, PATH);
+        self.fill(r, ink.fg.alpha(if live { 0.07 } else { 0.02 }));
+        self.fill(Box2::new(r.x, r.y, r.w, 2.0), if live { ink.accent } else { ink.fg.alpha(0.08) });
+        self.crumbs(Box2::new(r.x + 4.0, r.y + 1.0, r.w - 40.0, 34.0), ink);
+        self.button(Box2::new(r.x + r.w - 32.0, r.y + 6.0, 24.0, 24.0), icons::CLOSE, Hit::Shut, true, ink);
     }
 
     // [VUE-06]
@@ -210,9 +277,13 @@ impl App {
             if on || hot {
                 self.round(r, 9.0, ink.fg.alpha(if on { 0.14 } else { 0.07 }));
             }
-            let t = self.tabs[i].title();
+            let t = self.tabs[i].label();
             let d = if self.tabs[i].search.is_some() {
                 icons::SEARCH
+            } else if self.tabs[i].twin.is_some() {
+                icons::SPLIT
+            } else if self.tabs[i].zip.is_some() {
+                icons::ARCHIVE
             } else {
                 match net::spot(&self.tabs[i].path.to_string_lossy()) {
                     Spot::Pc => icons::MONITOR,
@@ -249,7 +320,7 @@ impl App {
             self.button(Box2::new(8.0 + i as f32 * 36.0, y, 34.0, 34.0), d, h, on, ink);
         }
         let fw = (w * 0.24).clamp(120.0, 260.0);
-        let p = Box2::new(158.0, y, (w - 158.0 - fw - 136.0).max(60.0), 34.0);
+        let p = Box2::new(158.0, y, (w - 158.0 - fw - 172.0).max(60.0), 34.0);
         let live = self.focus == Focus::Path;
         self.round(p, 10.0, ink.fg.alpha(if live { 0.15 } else { 0.08 }));
         self.zone(p, if live { Hit::Field } else { Hit::PathBox });
@@ -269,6 +340,10 @@ impl App {
         self.field(Box2::new(f.x + 33.0, f.y, f.w - 64.0, f.h), &e, 14.0, hint, live, ink);
         if !e.is_empty() || self.tabs[self.tab].search.is_some() {
             self.button(Box2::new(f.x + f.w - 29.0, f.y + 5.0, 24.0, 24.0), icons::CLOSE, Hit::FilterClear, true, ink);
+        }
+        self.button(Box2::new(w - 154.0, y, 34.0, 34.0), icons::SPLIT, Hit::Twin, true, ink);
+        if self.double() {
+            self.round(Box2::new(w - 146.0, y + 31.0, 18.0, 2.5), 1.2, ink.accent);
         }
         let d = self.plan().view.icon();
         self.button(Box2::new(w - 118.0, y, 34.0, 34.0), d, Hit::Views, true, ink);
@@ -397,6 +472,11 @@ impl App {
             (Deed::More, "Plus", icons::MORE, true),
         ];
         let mut lines = [1, 6];
+        if t.zip.is_some() {
+            let on = !t.picked.is_empty();
+            list.splice(..6, [(Deed::Extract, "Extraire", icons::ARCHIVE, true), (Deed::Copy, "Copier", icons::COPY, on)]);
+            lines = [2, 2];
+        }
         if self.bin() {
             let n = t.picked.len();
             let own = [
@@ -826,12 +906,14 @@ impl App {
             State::Loading if t.search.is_some() => "Recherche en cours…".into(),
             State::Loading if spot == Spot::Net => "Recherche des machines du réseau…".into(),
             State::Loading if spot == Spot::Host => "Connexion…".into(),
+            State::Loading if t.zip.is_some() => "Lecture de l’archive…".into(),
             State::Loading => return,
             State::Ready if t.search.is_some() => "Aucun résultat dans ce dossier et ses sous-dossiers.".into(),
             State::Ready if !t.filter.is_empty() => "Aucun élément ici. Entrée pour chercher dans les sous-dossiers.".into(),
             State::Ready if spot == Spot::Bin => "La corbeille est vide.".into(),
             State::Ready if spot == Spot::Net => "Aucune machine trouvée. Tapez son adresse dans la barre : \\\\nom ou \\\\192.168.1.10".into(),
             State::Ready if spot == Spot::Host => "Aucun dossier partagé visible avec ce compte.".into(),
+            State::Ready if t.zip.as_ref().is_some_and(|z| z.1.is_empty()) => "Cette archive est vide.".into(),
             State::Ready => "Ce dossier est vide.".into(),
         };
         let y = l.y + (l.h * 0.4).min(180.0);
@@ -917,7 +999,7 @@ impl App {
     // [VUE-14]
     fn draw_foot(&mut self, ink: &Ink) {
         let (w, h) = (self.frame.w as f32 / self.k, self.frame.h as f32 / self.k);
-        let left = self.list_box().x + 14.0;
+        let left = self.ground().x + 14.0;
         if let Some((label, part)) = self.work.as_ref().map(|(l, m)| (l.clone(), m.part())) {
             let t = part.map(|p| format!("{label}  ·  {:.0} %", p * 100.0)).unwrap_or(format!("{label}…"));
             let t = self.brush.elide(&t, 13.0, false, (w - left - 230.0).max(60.0));
@@ -930,6 +1012,10 @@ impl App {
             self.button(Box2::new(x + 146.0, h - 25.0, 22.0, 22.0), icons::CLOSE, Hit::Stop, true, ink);
             return;
         }
+        if let Some(t) = self.said.clone() {
+            let t = self.brush.elide(&t, 13.0, false, (w - left - 20.0).max(60.0));
+            return self.text(left, h - 9.0, 13.0, &t, Align::Left, false, ink.fg);
+        }
         let t = &self.tabs[self.tab];
         let (n, size) = t.weigh();
         let mut s = count(t.view.len(), if t.search.is_some() { "résultat" } else { "élément" }, if t.search.is_some() { "résultats" } else { "éléments" });
@@ -938,6 +1024,9 @@ impl App {
             if size > 0 {
                 s += &format!(", {}", weight(size));
             }
+        }
+        if t.zip.is_some() {
+            s += "  ·  archive, lecture seule";
         }
         if t.state == State::Loading {
             s += "  ·  lecture…";

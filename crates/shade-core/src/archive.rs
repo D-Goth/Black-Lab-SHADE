@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use thiserror::Error;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
-use crate::files::{extension, valid_name};
+use crate::files::{Entry, extension, fold, valid_name};
 
 // [ARC-01]
 #[derive(Debug, Error)]
@@ -57,7 +57,7 @@ impl Meter {
         (t > 0).then(|| (self.done.load(Ordering::Relaxed) as f32 / t as f32).min(1.0))
     }
 
-    fn check(&self) -> Result<()> {
+    pub fn check(&self) -> Result<()> {
         if self.stop.load(Ordering::Relaxed) { Err(ArchiveError::Stopped) } else { Ok(()) }
     }
 }
@@ -231,58 +231,44 @@ fn write(all: &[(PathBuf, String, bool, u64)], to: &Path, offset: i64, m: &Meter
 
 // [ARC-09]
 pub fn unpack(zip: &Path, to: &Path, password: Option<&str>, offset: i64, room: u64, m: &Meter) -> Result<Vec<PathBuf>> {
+    pull(zip, &Want::default(), to, password, offset, room, m)
+}
+
+pub fn pull(zip: &Path, want: &Want, to: &Path, password: Option<&str>, offset: i64, room: u64, m: &Meter) -> Result<Vec<PathBuf>> {
     let mut z = ZipArchive::new(BufReader::new(File::open(zip).map_err(at(zip))?)).map_err(broken)?;
-    let need: u64 = (0..z.len()).filter_map(|i| z.by_index_raw(i).ok().map(|f| f.size())).fold(0, u64::saturating_add);
+    let mut need = 0u64;
+    for i in 0..z.len() {
+        if let Ok(f) = z.by_index_raw(i)
+            && f.name().ok().and_then(|n| parts(&n)).is_some_and(|v| want.cut(&v).is_some())
+        {
+            need = need.saturating_add(f.size());
+        }
+    }
     if need > room {
         return Err(ArchiveError::Room);
     }
     m.total.store(need, Ordering::Relaxed);
-    let mut roots: HashMap<String, PathBuf> = HashMap::new();
-    let made = !to.exists();
-    let r = fs::create_dir_all(to).map_err(at(to)).and_then(|_| read(&mut z, zip, to, password, offset, m, &mut roots));
-    let mut v: Vec<PathBuf> = roots.into_values().collect();
-    v.sort();
-    if let Err(e) = r {
-        for p in &v {
-            let _ = if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) };
-        }
-        if made {
-            let _ = fs::remove_dir(to);
-        }
-        return Err(e);
-    }
-    Ok(v)
+    let mut sink = Sink::new(to)?;
+    let r = read(&mut z, zip, want, password, offset, m, &mut sink);
+    sink.finish(r)
 }
 
-fn read(
-    z: &mut ZipArchive<BufReader<File>>,
-    zip: &Path,
-    to: &Path,
-    password: Option<&str>,
-    offset: i64,
-    m: &Meter,
-    roots: &mut HashMap<String, PathBuf>,
-) -> Result<()> {
+fn read(z: &mut ZipArchive<BufReader<File>>, zip: &Path, want: &Want, password: Option<&str>, offset: i64, m: &Meter, sink: &mut Sink) -> Result<()> {
     for i in 0..z.len() {
         m.check()?;
+        let Some((v, dir)) = z.by_index_raw(i).ok().filter(|f| !f.is_symlink()).and_then(|f| Some((parts(&f.name().ok()?)?, f.is_dir()))) else { continue };
+        let Some(from) = want.cut(&v) else { continue };
+        if dir {
+            sink.place(&v[from..], true)?;
+            continue;
+        }
         let mut f = match password {
             Some(p) => z.by_index_decrypt(i, p.as_bytes()),
             None => z.by_index(i),
         }
         .map_err(broken)?;
-        let Some(v) = f.name().ok().and_then(|n| parts(&n)).filter(|_| !f.is_symlink()) else { continue };
-        let root = roots.entry(v[0].to_lowercase()).or_insert_with(|| free(to, &v[0]));
-        let p = v[1..].iter().fold(root.clone(), |p, c| p.join(c));
-        if f.is_dir() {
-            fs::create_dir_all(&p).map_err(at(&p))?;
-            continue;
-        }
-        if let Some(d) = p.parent() {
-            fs::create_dir_all(d).map_err(at(d))?;
-        }
-        let mut o = File::create(&p).map_err(at(&p))?;
         let (size, when) = (f.size(), f.last_modified());
-        let r = pump(&mut (&mut f).take(size.saturating_add(1)), &mut o, zip, &p, m);
+        let r = sink.write(&v[from..], &mut (&mut f).take(size.saturating_add(1)), zip, when.map(|w| instant(w, offset)), m);
         let n = match r {
             Err(ArchiveError::File(_, e)) if e.kind() == std::io::ErrorKind::InvalidData || e.kind() == std::io::ErrorKind::InvalidInput => {
                 return Err(if password.is_some() { ArchiveError::Password } else { ArchiveError::Broken(e.to_string()) });
@@ -292,11 +278,173 @@ fn read(
         if n > size {
             return Err(ArchiveError::Broken("taille annoncée fausse".into()));
         }
-        if let Some(w) = when {
-            let _ = o.set_modified(instant(w, offset));
-        }
     }
     Ok(())
+}
+
+// [ARC-11]
+#[derive(Debug, Clone, Default)]
+pub struct Want(HashSet<String>);
+
+fn join(v: &[String]) -> String {
+    fold(&v.join("\\"))
+}
+
+impl Want {
+    pub fn new(picks: &[Vec<String>]) -> Self {
+        Self(picks.iter().map(|p| join(p)).collect())
+    }
+
+    pub fn cut(&self, v: &[String]) -> Option<usize> {
+        if self.0.is_empty() {
+            return Some(0);
+        }
+        (1..=v.len()).find(|n| self.0.contains(&join(&v[..*n]))).map(|n| n - 1)
+    }
+}
+
+// [ARC-12]
+pub struct Sink {
+    to: PathBuf,
+    made: bool,
+    roots: HashMap<String, PathBuf>,
+}
+
+impl Sink {
+    pub fn new(to: &Path) -> Result<Self> {
+        let made = !to.exists();
+        fs::create_dir_all(to).map_err(at(to))?;
+        Ok(Self { to: to.into(), made, roots: HashMap::new() })
+    }
+
+    pub fn place(&mut self, v: &[String], dir: bool) -> Result<PathBuf> {
+        let to = &self.to;
+        let root = self.roots.entry(v[0].to_lowercase()).or_insert_with(|| free(to, &v[0]));
+        let p = v[1..].iter().fold(root.clone(), |p, c| p.join(c));
+        if let Some(d) = if dir { Some(p.as_path()) } else { p.parent() } {
+            fs::create_dir_all(d).map_err(at(d))?;
+        }
+        Ok(p)
+    }
+
+    pub fn write(&mut self, v: &[String], r: &mut impl Read, from: &Path, when: Option<SystemTime>, m: &Meter) -> Result<u64> {
+        let p = self.place(v, false)?;
+        let mut o = File::create(&p).map_err(at(&p))?;
+        let n = pump(r, &mut o, from, &p, m)?;
+        if let Some(w) = when {
+            let _ = o.set_modified(w);
+        }
+        Ok(n)
+    }
+
+    pub fn finish(self, r: Result<()>) -> Result<Vec<PathBuf>> {
+        let mut v: Vec<PathBuf> = self.roots.into_values().collect();
+        v.sort();
+        if let Err(e) = r {
+            for p in &v {
+                let _ = if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) };
+            }
+            if self.made {
+                let _ = fs::remove_dir(&self.to);
+            }
+            return Err(e);
+        }
+        Ok(v)
+    }
+}
+
+// [ARC-13]
+pub fn inside(path: &str, file: impl Fn(&str) -> bool) -> Option<(String, String)> {
+    let ends = path.char_indices().filter(|c| c.1 == '\\').map(|c| c.0).chain([path.len()]);
+    for i in ends {
+        let p = &path[..i];
+        let name = p.rsplit('\\').next().unwrap_or(p);
+        if kind(name).is_some() && file(p) {
+            return Some((p.into(), path[i..].trim_matches('\\').into()));
+        }
+    }
+    None
+}
+
+pub fn steps(inner: &str) -> Vec<String> {
+    inner.split('\\').filter(|c| !c.is_empty()).map(String::from).collect()
+}
+
+// [ARC-14]
+#[derive(Debug, Clone)]
+pub struct Item {
+    pub at: Vec<String>,
+    pub dir: bool,
+    pub size: u64,
+    pub time: Option<SystemTime>,
+}
+
+#[derive(Debug, Default)]
+pub struct Catalogue(pub Vec<Item>);
+
+fn stamp(t: Option<SystemTime>) -> u64 {
+    t.and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| (d.as_secs() + 11_644_473_600) * 10_000_000)
+}
+
+impl Catalogue {
+    // [ARC-15]
+    pub fn level(&self, inner: &str) -> Option<Vec<Entry>> {
+        let base: Vec<String> = steps(inner).iter().map(|c| fold(c)).collect();
+        let n = base.len();
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        let mut v: Vec<Entry> = Vec::new();
+        let mut here = n == 0;
+        for i in self.0.iter().filter(|i| i.at.len() >= n && i.at.iter().zip(&base).all(|(a, b)| fold(a) == *b)) {
+            let Some(name) = i.at.get(n) else {
+                here |= i.dir;
+                continue;
+            };
+            here = true;
+            let last = i.at.len() == n + 1;
+            let dir = !last || i.dir;
+            let mut e = Entry::new(name, if dir { 0 } else { i.size }, if last { stamp(i.time) } else { 0 }, dir, false, false);
+            match seen.get(&fold(name)) {
+                Some(k) if last => {
+                    e.dir |= v[*k].dir;
+                    v[*k] = e;
+                }
+                Some(_) => {}
+                None => {
+                    seen.insert(fold(name), v.len());
+                    v.push(e);
+                }
+            }
+        }
+        here.then_some(v)
+    }
+
+    // [ARC-16]
+    pub fn search(&self, inner: &str, want: &str, max: usize) -> Vec<Entry> {
+        let n = steps(inner).len();
+        let under = Want::new(&[steps(inner)]);
+        self.0
+            .iter()
+            .filter(|i| i.at.len() > n && (n == 0 || under.cut(&i.at).is_some()) && i.at.last().is_some_and(|l| fold(l).contains(want)))
+            .take(max)
+            .map(|i| Entry::new(&i.at[n..].join("\\"), i.size, stamp(i.time), i.dir, false, false))
+            .collect()
+    }
+
+    pub fn weigh(&self, w: &Want) -> u64 {
+        self.0.iter().filter(|i| w.cut(&i.at).is_some()).fold(0, |n, i| n.saturating_add(i.size))
+    }
+}
+
+pub fn catalogue(zip: &Path, offset: i64) -> Result<Catalogue> {
+    let mut z = ZipArchive::new(BufReader::new(File::open(zip).map_err(at(zip))?)).map_err(broken)?;
+    let mut v = Vec::with_capacity(z.len());
+    for i in 0..z.len() {
+        let Ok(f) = z.by_index_raw(i) else { continue };
+        if let Some(at) = f.name().ok().and_then(|n| parts(&n)).filter(|_| !f.is_symlink()) {
+            v.push(Item { at, dir: f.is_dir(), size: f.size(), time: f.last_modified().map(|w| instant(w, offset)) });
+        }
+    }
+    Ok(Catalogue(v))
 }
 
 // [ARC-10]
@@ -393,6 +541,48 @@ mod tests {
         fs::write(&z, b"PK pas une archive").unwrap();
         assert!(matches!(go(None, 99, &Meter::default()), Err(ArchiveError::Broken(_))));
         fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn parcourir_comme_un_dossier() {
+        let d = dir("parcours");
+        let z = d.join("a.zip");
+        make(&z, &[("Notes/été.txt", b"abc"), ("notes/sous/B.md", b"12345"), ("racine.txt", b"x"), ("../dehors", b"y")], None);
+        let c = catalogue(&z, 0).unwrap();
+        let names = |i: &str| c.level(i).map(|v| v.iter().map(|e| (e.name.to_string(), e.dir, e.size)).collect::<Vec<_>>());
+        assert_eq!(names(""), Some(vec![("Notes".into(), true, 0), ("racine.txt".into(), false, 1)]));
+        assert_eq!(names("NOTES"), Some(vec![("été.txt".into(), false, 3), ("sous".into(), true, 0)]));
+        assert_eq!((names("absent"), names("racine.txt")), (None, None));
+        let found = c.search("Notes", "b", 10);
+        assert_eq!(found.iter().map(|e| &*e.name).collect::<Vec<_>>(), ["sous\\B.md"]);
+        assert!(c.level("").unwrap().iter().any(|e| !e.dir && e.time > 0));
+        assert_eq!(Catalogue::default().level("").map(|v| v.len()), Some(0));
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn extraire_une_partie() {
+        let d = dir("partie");
+        let z = d.join("a.zip");
+        make(&z, &[("a/b/un.txt", b"1"), ("a/b/c/deux.txt", b"22"), ("a/bis.txt", b"333"), ("seul.txt", b"4444")], None);
+        let pick = |v: &[&str]| Want::new(&v.iter().map(|p| steps(p)).collect::<Vec<_>>());
+        let m = Meter::default();
+        let v = pull(&z, &pick(&["a\\B", "seul.txt"]), &d.join("s"), None, 0, 7, &m).unwrap();
+        assert_eq!((v.len(), m.part()), (2, Some(1.0)));
+        assert_eq!(fs::read(d.join("s/b/c/deux.txt")).unwrap(), b"22");
+        assert!(d.join("s/seul.txt").exists() && !d.join("s/a").exists() && !d.join("s/bis.txt").exists());
+        assert!(matches!(pull(&z, &pick(&["seul.txt"]), &d.join("t"), None, 0, 3, &Meter::default()), Err(ArchiveError::Room)));
+        assert_eq!(catalogue(&z, 0).unwrap().weigh(&pick(&["a"])), 6);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn chemin_dans_une_archive() {
+        let go = |p: &str, f: &str| inside(p, |x| x == f).map(|(a, b)| format!("{a}|{b}"));
+        assert_eq!(go(r"C:\é\a.zip\b\c", r"C:\é\a.zip").as_deref(), Some(r"C:\é\a.zip|b\c"));
+        assert_eq!(go(r"C:\a.zip", r"C:\a.zip").as_deref(), Some(r"C:\a.zip|"));
+        assert_eq!(go(r"C:\dossier.zip\b.7z\x", r"C:\dossier.zip\b.7z").as_deref(), Some(r"C:\dossier.zip\b.7z|x"), "un dossier nommé comme une archive");
+        assert_eq!((go(r"C:\a\b", ""), go("", "")), (None, None));
     }
 
     #[test]

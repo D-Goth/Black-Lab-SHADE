@@ -40,6 +40,7 @@ jobs:
           python scripts/essai.py target/release/shade.exe essai
           python scripts/essai_menu.py target/release/shade.exe menu
           python scripts/essai_styles.py target/release/shade.exe styles
+          python scripts/essai_volets.py target/release/shade.exe volets
           python scripts/essai_depart.py target/release/shade.exe depart
           python scripts/essai_taches.py target/release/shade.exe taches
       - uses: actions/upload-artifact@v4
@@ -50,5 +51,6 @@ jobs:
             target/release/shade.exe
             essai/*.png
             styles/*.png
+            volets/*.png
             depart/*.png
             taches/*.png

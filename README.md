@@ -129,7 +129,14 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 - **Copie rapide** : SHADE copie et déplace lui-même les fichiers, plusieurs à la fois. Débit, temps restant, pause et arrêt. En cas de conflit : remplacer, garder les deux ou ignorer. Un fichier remplacé ne l’est qu’une fois la copie complète, et l’original d’un déplacement ne part qu’après vérification.
 - **Réseau local** : machines visibles, dossiers partagés d’un NAS ou d’un PC. Tapez `\\nom`, une adresse IP ou `smb://nom`. Si un identifiant est nécessaire, c’est Windows qui le demande et le garde.
 - **Actions au clic droit** selon le fichier : fond d’écran (un écran ou tous), impression, administrateur, raccourci. Tout ce qu’ajoutent vos autres applications reste dans « Options des applications… ».
-- **Archives** au clic droit : compresser en ZIP, extraire ici ou dans un dossier (ZIP avec ou sans mot de passe, 7z, RAR, tar). Rien n’est écrasé, et l’aperçu montre le contenu d’un ZIP.
+- **Archives ouvertes comme des dossiers** : ZIP, 7z, RAR, tar et cab. Parcourez, cherchez, copiez ou glissez ce qui vous intéresse, sans tout extraire.
+  - Lecture seule : l’archive n’est jamais modifiée, et rien n’est écrasé à l’extraction.
+  - Un fichier ouvert depuis une archive est une copie temporaire en lecture seule, effacée au lancement suivant de SHADE.
+  - La marque « vient d’Internet » est recopiée sur les fichiers extraits.
+  - Mot de passe : ZIP uniquement. Il est demandé à chaque extraction et n’est pas gardé.
+  - Pour garder votre logiciel habituel : centre de commande, Explorateur, « Ouvrir les archives comme des dossiers ».
+- **Archives au clic droit** : compresser en ZIP, extraire ici ou dans un dossier.
+- **Double volet** (F3) : deux dossiers côte à côte dans un onglet. Glissez d’un volet à l’autre, ou utilisez F7 et F8. La séparation se déplace à la souris, un double-clic la recentre.
 - Même verre, même teinte et même accent que le reste de SHADE.
 
 | Raccourci | Effet |
@@ -139,6 +146,8 @@ En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage
 | Alt+← / → / ↑, Retour arrière | Précédent, suivant, dossier parent |
 | Ctrl+L ou F4 | Saisir un chemin |
 | Ctrl+F, puis Entrée | Filtrer, puis chercher dans les sous-dossiers |
+| F3, Tab | Double volet, changer de volet |
+| F7, F8 | Copier ou déplacer vers l’autre volet (extraire, depuis une archive) |
 | F2, Suppr, Maj+Suppr | Renommer, corbeille, suppression définitive |
 | Ctrl+Maj+N | Nouveau dossier |
 | Ctrl+Maj+1 à 5 | Changer de vue |

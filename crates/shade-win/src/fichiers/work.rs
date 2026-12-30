@@ -1,20 +1,17 @@
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
-use shade_core::archive::{ArchiveError, Kind, Meter, free, kind, pack, stem, unpack};
+use shade_core::archive::{self, ArchiveError, Catalogue, Item, Kind, Meter, Sink, Want, free, kind, pack, stem};
 use shade_core::undo::Deed;
 use shade_win::prompt;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::Storage::FileSystem::{FileTimeToLocalFileTime, GetDiskFreeSpaceExW};
 use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
-use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows::core::HSTRING;
 
-use super::annuler;
+use super::{annuler, biblio};
 
 type Done = Result<Vec<PathBuf>, ArchiveError>;
 
@@ -24,6 +21,7 @@ pub enum Task {
     Pack(Vec<PathBuf>),
     Here(Vec<PathBuf>),
     Folder(Vec<PathBuf>),
+    Pull(PathBuf, Vec<Vec<String>>, PathBuf),
 }
 
 impl Task {
@@ -35,6 +33,7 @@ impl Task {
         match self {
             Task::Pack(v) => format!("Compression : {}", name(v)),
             Task::Here(v) | Task::Folder(v) => format!("Extraction : {}", name(v)),
+            Task::Pull(z, ..) => format!("Extraction : {}", name(std::slice::from_ref(z))),
         }
     }
 }
@@ -44,11 +43,23 @@ pub fn archives(v: &[PathBuf]) -> bool {
 }
 
 // [TRV-02]
+pub fn now(z: &Path, picks: &[Vec<String>]) -> Done {
+    let (want, to) = (Want::new(picks), scratch());
+    let got = if kind(&z.to_string_lossy()) == Some(Kind::Zip) {
+        archive::pull(z, &want, &to, None, offset(), room(&std::env::temp_dir()), &Meter::default())?
+    } else {
+        foreign(z, &want, &to, &Meter::default())?
+    };
+    mark(z, &got);
+    Ok(got)
+}
+
 pub fn start(t: Task, meter: Arc<Meter>, done: impl FnOnce(Done) + Send + 'static) {
     std::thread::spawn(move || {
         let r = run(&t, &meter);
         if let Ok(v) = &r
             && !v.is_empty()
+            && !lent(&v[0])
         {
             let name = t.label().replacen(" :", " de", 1);
             if matches!(t, Task::Pack(_)) {
@@ -99,85 +110,112 @@ fn run(t: &Task, m: &Meter) -> Done {
                 let (dir, name) = (home(p), p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
                 let own = free(&dir, stem(&name));
                 let into = matches!(t, Task::Folder(_));
-                let got = if kind(&name) == Some(Kind::Zip) { open(p, if into { &own } else { &dir }, &name, m)? } else { foreign(p, &own, into, m)? };
-                mark(p, &got);
+                let got = take(p, &Want::default(), if into { &own } else { &dir }, m)?;
                 out.extend(if into { vec![own] } else { got });
             }
             Ok(out)
         }
+        Task::Pull(z, picks, to) => take(z, &Want::new(picks), to, m),
     }
 }
 
 // [TRV-04]
-fn open(p: &Path, to: &Path, name: &str, m: &Meter) -> Done {
+fn open(p: &Path, want: &Want, to: &Path, name: &str, m: &Meter) -> Done {
     let mut key: Option<String> = None;
     loop {
-        let help = match unpack(p, to, key.as_deref(), offset(), room(p.parent().unwrap_or(p)), m) {
+        let help = match archive::pull(p, want, to, key.as_deref(), offset(), room(p.parent().unwrap_or(p)), m) {
             Err(ArchiveError::Locked) => format!("{name}\nCette archive est protégée. Le mot de passe n’est pas enregistré."),
             Err(ArchiveError::Password) => format!("{name}\nMot de passe incorrect. Réessayez."),
             r => return r,
         };
-        key = Some(prompt::secret("Mot de passe", &help).ok_or(ArchiveError::Stopped)?);
+        key = Some(prompt::secret("Mot de passe", &help, "Extraire").ok_or(ArchiveError::Stopped)?);
     }
 }
 
 // [TRV-05]
-fn foreign(p: &Path, own: &Path, into: bool, m: &Meter) -> Done {
-    let io = |e: std::io::Error| ArchiveError::File(p.display().to_string(), e);
-    let dir = if into { own.to_path_buf() } else { free(own.parent().unwrap_or(own), ".shade-extraction") };
-    std::fs::create_dir(&dir).map_err(io)?;
-    let clean = |e| {
-        let _ = std::fs::remove_dir_all(&dir);
-        e
-    };
-    let tar = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| "C:\\Windows".into()).join("System32\\tar.exe");
-    let mut c = Command::new(tar)
-        .arg("-xf")
-        .arg(p)
-        .arg("-C")
-        .arg(&dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW.0)
-        .spawn()
-        .map_err(|e| clean(io(e)))?;
-    let err = c.stderr.take().map(|mut s| {
-        std::thread::spawn(move || {
-            let mut b = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut s, &mut b);
-            String::from_utf8_lossy(&b).lines().next().unwrap_or("").trim_start_matches("tar.exe: ").to_string()
-        })
+fn foreign(p: &Path, want: &Want, to: &Path, m: &Meter) -> Done {
+    let mut sink = Sink::new(to)?;
+    let r = biblio::walk(p, m, |h, r: &mut dyn std::io::Read| {
+        let Some(from) = want.cut(&h.at) else { return Ok(()) };
+        let v = &h.at[from..];
+        if h.dir {
+            return sink.place(v, true).map(|_| ());
+        }
+        if let Some(l) = &h.link {
+            let Some(n) = want.cut(l) else { return Ok(()) };
+            let (a, b) = (sink.place(&l[n..], false)?, sink.place(v, false)?);
+            return std::fs::copy(&a, &b).map(|_| ()).map_err(|e| ArchiveError::File(b.display().to_string(), e));
+        }
+        sink.write(v, &mut { r }, p, h.time, &Meter::default()).map(|_| ())
     });
-    let ok = loop {
-        if m.stop.load(Ordering::Relaxed) {
-            let _ = c.kill();
-            let _ = c.wait();
-            return Err(clean(ArchiveError::Stopped));
-        }
-        match c.try_wait() {
-            Ok(Some(s)) => break s.success(),
-            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-            Err(e) => return Err(clean(io(e))),
-        }
+    sink.finish(r)
+}
+
+// [TRV-07]
+fn take(p: &Path, want: &Want, to: &Path, m: &Meter) -> Done {
+    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let got = if kind(&name) == Some(Kind::Zip) { open(p, want, to, &name, m)? } else { foreign(p, want, to, m)? };
+    mark(p, &got);
+    Ok(got)
+}
+
+// [TRV-08]
+type Kept = (PathBuf, u64, Option<SystemTime>, Arc<Catalogue>);
+
+pub fn catalogue(p: &Path) -> Result<Arc<Catalogue>, ArchiveError> {
+    static KEPT: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
+    let d = std::fs::metadata(p).map_err(|e| ArchiveError::File(p.display().to_string(), e))?;
+    let (len, when) = (d.len(), d.modified().ok());
+    if let Ok(v) = KEPT.lock()
+        && let Some(k) = v.iter().find(|k| k.0 == p && k.1 == len && k.2 == when)
+    {
+        return Ok(k.3.clone());
+    }
+    let c = if kind(&p.to_string_lossy()) == Some(Kind::Zip) {
+        archive::catalogue(p, offset())?
+    } else {
+        let mut v = Vec::new();
+        biblio::walk(p, &Meter::default(), |h, _| {
+            v.push(Item { at: h.at, dir: h.dir, size: h.size, time: h.time });
+            Ok(())
+        })?;
+        Catalogue(v)
     };
-    if !ok {
-        let t = err.and_then(|e| e.join().ok()).unwrap_or_default();
-        return Err(clean(ArchiveError::Broken(t)));
+    let c = Arc::new(c);
+    if let Ok(mut v) = KEPT.lock() {
+        v.retain(|k| k.0 != p);
+        v.insert(0, (p.into(), len, when, c.clone()));
+        v.truncate(4);
     }
-    let v: Vec<PathBuf> = std::fs::read_dir(&dir).map_err(io)?.flatten().map(|e| e.path()).collect();
-    if into {
-        return Ok(v);
+    Ok(c)
+}
+
+// [TRV-09]
+pub fn inside(p: &Path) -> Option<(PathBuf, String)> {
+    archive::inside(&p.to_string_lossy(), |f| Path::new(f).is_file()).map(|(a, b)| (a.into(), b))
+}
+
+// [TRV-10]
+fn shelf() -> PathBuf {
+    std::env::temp_dir().join("SHADE-archives")
+}
+
+pub fn scratch() -> PathBuf {
+    static N: AtomicU64 = AtomicU64::new(0);
+    shelf().join(format!("{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)))
+}
+
+pub fn lent(p: &Path) -> bool {
+    p.starts_with(shelf())
+}
+
+pub fn sweep() {
+    let mine = format!("{}-", std::process::id());
+    for e in std::fs::read_dir(shelf()).into_iter().flatten().flatten() {
+        if !e.file_name().to_string_lossy().starts_with(&mine) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
     }
-    let base = dir.parent().unwrap_or(&dir);
-    let mut out = Vec::new();
-    for f in v {
-        let to = free(base, &f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
-        std::fs::rename(&f, &to).map_err(io)?;
-        out.push(to);
-    }
-    let _ = std::fs::remove_dir(&dir);
-    Ok(out)
 }
 
 // [TRV-06]

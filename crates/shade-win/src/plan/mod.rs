@@ -391,6 +391,9 @@ fn open(h: HWND, v: Vec<Item>) {
             fichiers::win::open(i.path.clone(), false);
         } else {
             if work::archives(std::slice::from_ref(&i.path)) {
+                if fichiers::win::enter(&i.path) {
+                    continue;
+                }
                 act(h, Act::Unpack);
                 continue;
             }

@@ -282,6 +282,9 @@ pub struct FilesConfig {
     pub caches: bool,
     pub apercu: bool,
     pub visionneuse: bool,
+    pub archives: bool,
+    pub double: bool,
+    pub partage: f32,
     pub actions: bool,
     pub hauteur_ligne: f32,
     pub texte: f32,
@@ -302,6 +305,9 @@ impl Default for FilesConfig {
             caches: false,
             apercu: true,
             visionneuse: true,
+            archives: true,
+            double: false,
+            partage: 0.5,
             actions: true,
             hauteur_ligne: 32.0,
             texte: 14.0,
@@ -325,6 +331,7 @@ impl FilesConfig {
         c.hauteur_ligne = if c.hauteur_ligne.is_finite() { c.hauteur_ligne.clamp(22.0, 64.0) } else { 32.0 };
         c.texte = if c.texte.is_finite() { c.texte.clamp(11.0, 24.0) } else { 14.0 };
         c.taille_icones = if c.taille_icones.is_finite() { c.taille_icones.clamp(40.0, 256.0) } else { 96.0 };
+        c.partage = if c.partage.is_finite() { c.partage.clamp(0.2, 0.8) } else { 0.5 };
         c.favoris.truncate(60);
         c.machines.truncate(20);
         c

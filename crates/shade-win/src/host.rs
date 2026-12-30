@@ -180,6 +180,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     }
     tempo::unbridle();
     std::thread::spawn(assist::repair);
+    std::thread::spawn(fichiers::work::sweep);
     sys::dark_menus();
     let hwnd = unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);

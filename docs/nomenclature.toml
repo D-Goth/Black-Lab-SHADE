@@ -51,6 +51,7 @@ TRF = "Transfert de fichiers (shade-core)"
 CPI = "Copie sous Windows et sa fenêtre"
 PAR = "Machines et partages du réseau"
 EXP = "Lecture des dossiers"
+BIB = "Archives lues par Windows"
 OPE = "Opérations de Windows"
 ONG = "Onglets"
 VUE = "Dessin de l’explorateur"
@@ -4435,3 +4436,163 @@ definition = "Retient l’emplacement du style quitté et reprend celui du style
 [codes.CFG-24]
 titre = "Style et emplacement d’un module"
 definition = "Changement de style d’un seul module, et remise en place automatique pour le style en cours."
+
+[codes.ARC-11]
+titre = "Partie voulue d’une archive"
+definition = "Chemins choisis dans l’archive. Rien de choisi : tout est extrait."
+
+[codes.ARC-12]
+titre = "Sortie d’une extraction"
+definition = "Crée les fichiers sans rien écraser, et efface ce qui a été extrait en cas d’échec."
+
+[codes.ARC-13]
+titre = "Chemin dans une archive"
+definition = "Sépare le fichier d’archive du chemin à l’intérieur. Un vrai dossier nommé « .zip » reste un dossier."
+
+[codes.ARC-14]
+titre = "Catalogue d’une archive"
+definition = "Liste des éléments, lue une fois, sans rien extraire."
+
+[codes.ARC-15]
+titre = "Un dossier de l’archive"
+definition = "Contenu d’un niveau, y compris les dossiers sous-entendus par les chemins."
+
+[codes.ARC-16]
+titre = "Recherche dans une archive"
+definition = "Noms trouvés sous le dossier affiché."
+
+[codes.BIB-01]
+titre = "Fonctions de la bibliothèque"
+definition = "Lecture par archiveint.dll, la bibliothèque livrée avec Windows."
+
+[codes.BIB-02]
+titre = "Chargement de la bibliothèque"
+definition = "Prise seulement dans le dossier système, à la première archive ouverte."
+
+[codes.BIB-03]
+titre = "Contenu d’un élément"
+definition = "Lecture suivie, avec avancement et arrêt."
+
+[codes.BIB-04]
+titre = "En-tête d’un élément"
+definition = "Nom, taille et date. Les liens symboliques et les périphériques sont ignorés."
+
+[codes.BIB-05]
+titre = "Parcours d’une archive"
+definition = "7z, RAR, tar et cab, un élément après l’autre."
+
+[codes.TRV-07]
+titre = "Extraction d’une partie"
+definition = "Même suite pour tous les formats, avec la marque « vient d’Internet » recopiée."
+
+[codes.TRV-08]
+titre = "Catalogues gardés"
+definition = "Les quatre dernières archives lues, tant que le fichier ne change pas."
+
+[codes.TRV-09]
+titre = "Dossier ou archive"
+definition = "Vérifie que le chemin passe par un vrai fichier d’archive."
+
+[codes.TRV-10]
+titre = "Copies temporaires"
+definition = "Fichiers ouverts depuis une archive. Effacés au lancement suivant de SHADE."
+
+[codes.EXP-21]
+titre = "Lecture d’une archive"
+definition = "Un niveau ou une recherche, envoyés comme un dossier ordinaire."
+
+[codes.ONG-11]
+titre = "Titre d’un onglet"
+definition = "Les deux dossiers, de gauche à droite, en double volet."
+
+[codes.ONG-12]
+titre = "Échange des volets"
+definition = "Le volet actif est toujours celui de l’onglet, l’autre est rangé à côté."
+
+[codes.ONG-13]
+titre = "Choix dans une archive"
+definition = "Archive et chemins choisis. Rien de choisi : tout ce qui est affiché."
+
+[codes.FEN-56]
+titre = "Suite d’une extraction"
+definition = "Rien, entrer, presse-papiers, ouvrir ou « Ouvrir avec »."
+
+[codes.FEN-57]
+titre = "Échange des volets de la fenêtre"
+definition = "Échange aussi la lecture en cours et la surveillance de chaque dossier."
+
+[codes.FEN-58]
+titre = "Action dans l’autre volet"
+definition = "Fait le travail dans l’autre volet, puis rend la main au volet actif."
+
+[codes.FEN-59]
+titre = "Changer de volet"
+definition = "Changer de volet."
+
+[codes.FEN-60]
+titre = "Volet sous la souris"
+definition = "Un clic, un dépôt ou un clic droit active d’abord le volet visé."
+
+[codes.FEN-61]
+titre = "Double volet"
+definition = "Ouvre le même dossier à droite, ou ne garde que le volet actif."
+
+[codes.FEN-62]
+titre = "Envoi dans l’autre volet"
+definition = "Copie, déplacement, ou extraction depuis une archive."
+
+[codes.FEN-63]
+titre = "Extraction demandée"
+definition = "Extraction demandée."
+
+[codes.FEN-64]
+titre = "Extraction à côté de l’archive"
+definition = "Toute l’archive va dans un nouveau dossier, une sélection va directement à côté."
+
+[codes.FEN-65]
+titre = "Cible d’un glisser d’archive"
+definition = "Cible d’un glisser d’archive."
+
+[codes.FEN-66]
+titre = "Arrivée sur un chemin"
+definition = "Un fichier ouvre son dossier et y est choisi."
+
+[codes.FEN-67]
+titre = "Une nouvelle reçue"
+definition = "Vrai si la liste doit être triée."
+
+[codes.FEN-68]
+titre = "Prêt d’un fichier d’archive"
+definition = "Extrait la sélection dans une copie temporaire."
+
+[codes.FEN-69]
+titre = "Message en bas de fenêtre"
+definition = "Six secondes."
+
+[codes.FEN-70]
+titre = "Extraction vers un dossier choisi"
+definition = "Extraction vers un dossier choisi."
+
+[codes.FEN-71]
+titre = "Menus d’une archive"
+definition = "Menus d’une archive."
+
+[codes.FEN-72]
+titre = "Ouvrir une archive depuis le bureau"
+definition = "Ouvrir une archive depuis le bureau."
+
+[codes.VUE-28]
+titre = "Place des volets"
+definition = "Place des volets."
+
+[codes.VUE-29]
+titre = "Dessin des deux volets"
+definition = "L’autre volet est dessiné sans sélection au clavier ni zone de clic."
+
+[codes.VUE-30]
+titre = "En-tête d’un volet"
+definition = "Chemin cliquable, trait d’accent sur le volet actif, fermeture."
+
+[codes.BIB-06]
+titre = "Noms bruts d’un tar"
+definition = "Les tar écrits en UTF-8 sans le dire gardent leurs accents."

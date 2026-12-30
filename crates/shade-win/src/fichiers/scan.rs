@@ -25,6 +25,7 @@ use windows::core::{HSTRING, PWSTR, Result};
 use super::corbeille;
 use super::reseau;
 use super::thumbs::online_only;
+use super::work;
 
 pub const WAKE: u32 = WM_APP + 7;
 
@@ -108,7 +109,25 @@ impl Post {
 
 // [EXP-20]
 pub fn flat(p: &Path) -> bool {
-    net::spot(&p.to_string_lossy()) != Spot::Folder
+    net::spot(&p.to_string_lossy()) != Spot::Folder || work::inside(p).is_some()
+}
+
+// [EXP-21]
+fn packed(post: &Post, id: u64, zip: &Path, inner: &str, find: Option<&str>) {
+    let gone = || ("Ce dossier n’est plus dans l’archive.".to_string(), false);
+    let r = match work::catalogue(zip) {
+        Ok(c) => match find {
+            Some(w) => Ok(c.search(inner, w, 100_000)),
+            None => c.level(inner).ok_or_else(gone),
+        },
+        Err(e) => Err((e.to_string(), false)),
+    };
+    let (v, r) = match r {
+        Ok(v) => (v, Ok(())),
+        Err(e) => (Vec::new(), Err(e)),
+    };
+    post.send(News::Batch(id, v));
+    post.send(News::Done(id, r));
 }
 
 // [EXP-05]
@@ -156,6 +175,9 @@ fn each(dir: &Path, mut f: impl FnMut(Entry) -> bool) -> Result<()> {
 // [EXP-07]
 pub fn list(post: Post, id: u64, live: Arc<AtomicU64>, dir: PathBuf, known: Vec<String>) {
     thread::spawn(move || {
+        if let Some((zip, inner)) = work::inside(&dir) {
+            return packed(&post, id, &zip, &inner, None);
+        }
         let mut v = Vec::with_capacity(512);
         let mut at = Instant::now();
         let s = dir.to_string_lossy().into_owned();
@@ -205,8 +227,11 @@ pub fn reason(e: &windows::core::Error) -> String {
 
 // [EXP-09]
 pub fn search(post: Post, id: u64, live: Arc<AtomicU64>, dir: PathBuf, what: String) {
-    let want = fold(&what);
+    let want = fold(what.trim());
     thread::spawn(move || {
+        if let Some((zip, inner)) = work::inside(&dir) {
+            return packed(&post, id, &zip, &inner, Some(&want));
+        }
         let queue = Arc::new((Mutex::new((vec![PathBuf::new()], 0usize)), std::sync::Condvar::new()));
         let n = thread::available_parallelism().map(|n| n.get().clamp(2, 8)).unwrap_or(4);
         let total = Arc::new(AtomicU64::new(0));

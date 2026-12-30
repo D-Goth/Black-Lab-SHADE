@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
+use shade_core::archive::steps;
 use shade_core::files::{Entry, Sort, fold, place_name, sort};
 use shade_core::net::{self, Spot};
 use shade_core::ui::Edit;
@@ -35,6 +36,9 @@ pub struct Tab {
     pub fresh: Option<Vec<Entry>>,
     pub wanted: Option<String>,
     pub show: Option<View>,
+    pub zip: Option<(PathBuf, String)>,
+    pub twin: Option<Box<Tab>>,
+    pub right: bool,
     kept: Option<Box<str>>,
 }
 
@@ -58,6 +62,9 @@ impl Tab {
             fresh: None,
             wanted: None,
             show: None,
+            zip: None,
+            twin: None,
+            right: false,
             kept: None,
         }
     }
@@ -76,6 +83,36 @@ impl Tab {
             Spot::Bin => "Corbeille".into(),
             _ => self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| place_name(&p)),
         }
+    }
+
+    // [ONG-11]
+    pub fn label(&self) -> String {
+        match &self.twin {
+            Some(t) if self.right => format!("{}  |  {}", t.title(), self.title()),
+            Some(t) => format!("{}  |  {}", self.title(), t.title()),
+            None => self.title(),
+        }
+    }
+
+    // [ONG-12]
+    pub fn flip(&mut self) -> bool {
+        let Some(mut t) = self.twin.take() else { return false };
+        t.right = !self.right;
+        std::mem::swap(self, &mut t);
+        self.twin = Some(t);
+        true
+    }
+
+    // [ONG-13]
+    pub fn picks(&self) -> Option<(PathBuf, Vec<Vec<String>>)> {
+        let (zip, inner) = self.zip.as_ref()?;
+        let base = steps(inner);
+        let some = !self.picked.is_empty();
+        if !some && base.is_empty() && self.filter.is_empty() && self.search.is_none() {
+            return Some((zip.clone(), Vec::new()));
+        }
+        let v = self.view.iter().map(|i| &self.all[*i as usize]).filter(|e| !some || self.picked.contains(&e.name));
+        Some((zip.clone(), v.map(|e| base.iter().cloned().chain(steps(&e.name)).collect()).collect()))
     }
 
     // [ONG-04]
@@ -193,7 +230,7 @@ impl Tab {
 
     // [ONG-10]
     pub fn flat(&self) -> bool {
-        flat(&self.path)
+        self.zip.is_some() || flat(&self.path)
     }
 }
 
@@ -221,6 +258,31 @@ mod tests {
         t.replace(Vec::new());
         t.arrange(Sort::Nom, false, false);
         assert!(t.current().is_none() && t.picked.is_empty() && t.focus == 0);
+    }
+
+    #[test]
+    fn deux_volets_dans_un_onglet() {
+        let mut t = tab();
+        assert!(!t.flip());
+        t.twin = Some(Box::new(Tab { right: true, ..Tab::new("D:\\y".into()) }));
+        assert_eq!(t.label(), "x  |  y");
+        assert!(t.flip());
+        assert_eq!((t.title().as_str(), t.label().as_str(), t.right, t.twin.as_ref().unwrap().right), ("y", "x  |  y", true, false));
+        t.flip();
+        assert_eq!((t.title().as_str(), t.right, t.view.len()), ("x", false, 3));
+    }
+
+    #[test]
+    fn choix_dans_une_archive() {
+        let mut t = tab();
+        assert_eq!(t.picks(), None);
+        t.zip = Some(("C:\\a.zip".into(), String::new()));
+        assert_eq!(t.picks().unwrap().1.len(), 0, "rien de choisi à la racine : toute l’archive");
+        t.zip = Some(("C:\\a.zip".into(), "été".into()));
+        assert_eq!(t.picks().unwrap().1.len(), 3);
+        t.only(0);
+        assert_eq!(t.picks().unwrap().1, [["été".to_string(), "a.txt".into()]]);
+        assert!(t.flat());
     }
 
     #[test]

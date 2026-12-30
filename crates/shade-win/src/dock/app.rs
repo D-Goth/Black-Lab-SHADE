@@ -1342,9 +1342,11 @@ fn then(t: Option<Then>) {
             with(Dock::close_start);
         }
         Then::Key(s) => {
-            if let Some(k) =
-                prompt::secret("Connexion Wi-Fi", &format!("Clé de sécurité du réseau « {s} ».\nElle est confiée à Windows, SHADE ne la garde pas."))
-            {
+            if let Some(k) = prompt::secret(
+                "Connexion Wi-Fi",
+                &format!("Clé de sécurité du réseau « {s} ».\nElle est confiée à Windows, SHADE ne la garde pas."),
+                "Se connecter",
+            ) {
                 with(|d| d.join(s, Some(k)));
             }
         }

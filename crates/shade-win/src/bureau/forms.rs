@@ -90,7 +90,7 @@ pub fn disks() {
 }
 
 // [FRM-07]
-fn choose(folder: bool, from: &std::path::Path) -> Option<String> {
+pub fn choose(folder: bool, from: &std::path::Path) -> Option<String> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;

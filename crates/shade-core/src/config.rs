@@ -296,6 +296,7 @@ impl Config {
         self.bourse.minutes = self.bourse.minutes.clamp(5, 1440);
         self.rss.flux.retain(|u| is_web_url(u));
         self.rss.flux.truncate(20);
+        self.bourse.valeurs.iter_mut().for_each(|s| *s = to_symbol(s));
         self.bourse.valeurs.retain(|s| is_symbol(s));
         self.bourse.valeurs.truncate(20);
         self.sites.minutes = self.sites.minutes.clamp(1, 1440);
@@ -370,6 +371,31 @@ pub fn is_web_url(u: &str) -> bool {
     rest.is_some_and(|r| !r.is_empty() && !r.starts_with('/')) && u.len() < 2048 && u.chars().all(|c| !c.is_control() && c != ' ' && c != '"')
 }
 
+// [CFG-21]
+pub fn to_symbol(s: &str) -> String {
+    let t = s.trim().to_uppercase();
+    let code = |p: &str| {
+        let p = p.trim();
+        match p {
+            "€" => "EUR".to_string(),
+            "$" | "$US" | "US$" | "$ US" | "US $" => "USD".to_string(),
+            "£" => "GBP".to_string(),
+            "ZŁ" | "ZŁOTY" | "ZLOTY" => "PLN".to_string(),
+            _ => p.to_string(),
+        }
+    };
+    let Some((a, b)) = t.split_once('/').map(|(a, b)| (code(a), code(b))) else { return t };
+    if [&a, &b].iter().all(|c| c.len() == 3 && c.chars().all(|c| c.is_ascii_alphabetic())) { format!("{a}{b}=X") } else { t }
+}
+
+pub fn from_symbol(s: &str) -> String {
+    match s.strip_suffix("=X").filter(|p| p.chars().all(|c| c.is_ascii_alphabetic())) {
+        Some(p) if p.len() == 6 => format!("{}/{}", &p[..3], &p[3..]),
+        Some(p) if p.len() == 3 => format!("USD/{p}"),
+        _ => s.to_string(),
+    }
+}
+
 // [CFG-14]
 pub fn is_symbol(s: &str) -> bool {
     !s.is_empty() && s.len() <= 24 && s.chars().all(|c| c.is_ascii_alphanumeric() || ".-=^".contains(c))
@@ -418,6 +444,14 @@ mod tests {
         assert!(!c.bare(&c.modules[0]));
         c.modules[0].fond = Some(false);
         assert!(c.bare(&c.modules[0]) && !c.bare(&c.modules[1]));
+    }
+
+    #[test]
+    fn devises_ecrites_simplement() {
+        let v = ["EUR/USD", " eur / pln ", "€/$ US", "€/zł", "AIR.PA", "BTC-EUR", "EURUSD=X"].map(to_symbol);
+        assert_eq!(v, ["EURUSD=X", "EURPLN=X", "EURUSD=X", "EURPLN=X", "AIR.PA", "BTC-EUR", "EURUSD=X"]);
+        assert_eq!(["EURPLN=X", "EUR=X", "^FCHI", "€€=X"].map(from_symbol), ["EUR/PLN", "USD/EUR", "^FCHI", "€€=X"]);
+        assert!(!is_symbol(&to_symbol("A/B")));
     }
 
     #[test]

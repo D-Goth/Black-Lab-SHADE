@@ -319,6 +319,9 @@ mod tests {
         );
         println!("{:?}", feeds::parse_forecast(&get(&u).unwrap()).unwrap());
         println!("{:?}", feeds::parse_feed(&get("https://blog.rust-lang.org/feed.xml").unwrap(), 2).unwrap());
-        println!("{:?}", feeds::parse_quote(&get("https://query1.finance.yahoo.com/v8/finance/chart/%5EFCHI?range=1d&interval=15m").unwrap()).unwrap());
+        for s in ["^FCHI", "EURUSD=X", "EURPLN=X", "USDEUR=X"] {
+            let u = format!("https://query1.finance.yahoo.com/v8/finance/chart/{}?range=1d&interval=15m", encode(s));
+            println!("{s} {:?}", get(&u).ok().and_then(|b| feeds::parse_quote(&b).ok()).map(|q| (q.symbol, q.price, q.currency, q.change)));
+        }
     }
 }

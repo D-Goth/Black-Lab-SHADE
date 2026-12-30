@@ -412,8 +412,13 @@ fn sky_icon(s: Sky) -> &'static str {
     }
 }
 
-fn price(v: f64) -> String {
-    let s = if v >= 1000.0 { format!("{v:.0}") } else { format!("{v:.2}") };
+fn price(q: &Quote) -> String {
+    let v = q.price;
+    let s = match v {
+        1000.0.. => format!("{v:.0}"),
+        _ if v < 1.0 || v < 100.0 && q.symbol.contains('/') => format!("{v:.4}"),
+        _ => format!("{v:.2}"),
+    };
     s.replace('.', ",")
 }
 
@@ -674,7 +679,7 @@ impl Pen<'_, '_> {
                             let q = &v[(d.news_at + i) % v.len()];
                             let (y, col) = (72.0 + i as f32 * 48.0, if q.change >= 0.0 { Color::GREEN } else { ac });
                             self.c.text(16.0, y, 14.0, &clip(&q.symbol, 9), Align::Left, true, fg);
-                            self.c.text(16.0, y + 18.0, 13.0, &format!("{} {}", price(q.price), q.currency), Align::Left, false, soft);
+                            self.c.text(16.0, y + 18.0, 13.0, &format!("{} {}", price(q), q.currency), Align::Left, false, soft);
                             let lo = q.trend.iter().cloned().fold(f32::MAX, f32::min);
                             self.spark(112.0, y - 8.0, 46.0, 24.0, &q.trend, 1.6, col, if q.trend.is_empty() { 0.0 } else { lo });
                             self.c.text(216.0, y + 8.0, 14.0, &change(q.change), Align::Right, true, col);
@@ -943,7 +948,7 @@ impl Pen<'_, '_> {
                         let q = &v[d.news_at % v.len()];
                         let col = if q.change >= 0.0 { Color::GREEN } else { ac };
                         self.title(80.0, 36.0, &clip(&q.symbol, 10));
-                        self.mid(80.0, 78.0, 26.0, &price(q.price), true, fg);
+                        self.mid(80.0, 78.0, 26.0, &price(q), true, fg);
                         let lo = q.trend.iter().cloned().fold(f32::MAX, f32::min);
                         self.spark(45.0, 88.0, 70.0, 22.0, &q.trend, 1.8, col, if q.trend.is_empty() { 0.0 } else { lo });
                         self.mid(80.0, 132.0, 16.0, &change(q.change), true, col);

@@ -328,7 +328,7 @@ pub fn parse_quote(json: &[u8]) -> Result<Quote, FeedError> {
     let base = r.meta.chart_previous_close.filter(|b| *b > 0.0).unwrap_or(r.meta.regular_market_price);
     Ok(Quote {
         change: if base > 0.0 { (r.meta.regular_market_price / base - 1.0) * 100.0 } else { 0.0 },
-        symbol: r.meta.symbol,
+        symbol: crate::config::from_symbol(&r.meta.symbol),
         price: r.meta.regular_market_price,
         currency: r.meta.currency.unwrap_or_default(),
         trend: r.indicators.quote.into_iter().next().map(|q| q.close.into_iter().flatten().collect()).unwrap_or_default(),

@@ -150,7 +150,7 @@ impl Pen<'_, '_> {
                         let q = &v[(d.news_at + i) % v.len()];
                         let (y, col) = (20.0 + i as f32 * 52.0, if q.change >= 0.0 { fg } else { ac });
                         self.ink(0.0, y, 18.0, &clip(&q.symbol, 10), Left, true, fg);
-                        self.ink(0.0, y + 21.0, 15.0, &format!("{} {}", price(q.price), q.currency), Left, false, soft);
+                        self.ink(0.0, y + 21.0, 15.0, &format!("{} {}", price(q), q.currency), Left, false, soft);
                         self.spark(152.0, y - 9.0, 108.0, 28.0, &q.trend, 2.4, col, lowest(&q.trend));
                         self.ink(w, y + 9.0, 22.0, &change(q.change), Right, false, col);
                     }

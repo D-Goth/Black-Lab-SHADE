@@ -49,7 +49,7 @@ ne pas le modifier à la main.
 | [`CAP`](#cap) | Capture d’écran | 10 |
 | [`CAZ`](#caz) | Choix de la zone à capturer | 12 |
 | [`CAN`](#can) | Note après une capture | 5 |
-| [`CFG`](#cfg) | Réglages (shade-core) | 19 |
+| [`CFG`](#cfg) | Réglages (shade-core) | 20 |
 | [`PNT`](#pnt) | Dessin et texte (shade-core) | 17 |
 | [`GLS`](#gls) | Verre (shade-core) | 10 |
 | [`SPC`](#spc) | Analyse du son (shade-core) | 7 |
@@ -4370,8 +4370,8 @@ pub fn sanitize(mut self) -> Self {
     self.bourse.minutes = self.bourse.minutes.clamp(5, 1440);
     self.rss.flux.retain(|u| is_web_url(u));
     self.rss.flux.truncate(20);
+    self.bourse.valeurs.iter_mut().for_each(|s| *s = to_symbol(s));
     self.bourse.valeurs.retain(|s| is_symbol(s));
-    self.bourse.valeurs.truncate(20);
 …
 ```
 
@@ -4379,7 +4379,7 @@ pub fn sanitize(mut self) -> Self {
 
 Lit les réglages ; un fichier absent donne les valeurs par défaut.
 
-`crates/shade-core/src/config.rs` ligne 323
+`crates/shade-core/src/config.rs` ligne 324
 
 ```rust
 pub fn load(path: &Path) -> Result<Self, ConfigError> {
@@ -4395,7 +4395,7 @@ pub fn load(path: &Path) -> Result<Self, ConfigError> {
 
 Écrit dans un fichier temporaire puis le renomme, pour ne jamais laisser un fichier à moitié écrit.
 
-`crates/shade-core/src/config.rs` ligne 332
+`crates/shade-core/src/config.rs` ligne 333
 
 ```rust
 pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
@@ -4407,7 +4407,7 @@ pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
 
 N’accepte que http et https, sans espace ni caractère de contrôle.
 
-`crates/shade-core/src/config.rs` ligne 367
+`crates/shade-core/src/config.rs` ligne 368
 
 ```rust
 pub fn is_web_url(u: &str) -> bool {
@@ -4420,7 +4420,7 @@ pub fn is_web_url(u: &str) -> bool {
 
 N’accepte que les caractères d’un code boursier.
 
-`crates/shade-core/src/config.rs` ligne 373
+`crates/shade-core/src/config.rs` ligne 399
 
 ```rust
 pub fn is_symbol(s: &str) -> bool {
@@ -4452,7 +4452,7 @@ pub const ACCENTS: [(&str, &str); 9] = [
 
 Écrit un fichier temporaire puis le renomme, pour ne jamais laisser de réglages à moitié écrits.
 
-`crates/shade-core/src/config.rs` ligne 356
+`crates/shade-core/src/config.rs` ligne 357
 
 ```rust
 pub fn write_json<T: Serialize>(v: &T, path: &Path) -> Result<(), ConfigError> {
@@ -4488,7 +4488,7 @@ pub struct Snips {
 
 Remet les modules en place et apporte la police du style, sauf si l’utilisateur en a choisi une autre.
 
-`crates/shade-core/src/config.rs` ligne 346
+`crates/shade-core/src/config.rs` ligne 347
 
 ```rust
 pub fn wear(&mut self, s: Style) {
@@ -4504,12 +4504,34 @@ pub fn wear(&mut self, s: Style) {
 
 Le choix du module passe avant le choix général, qui passe avant celui du style.
 
-`crates/shade-core/src/config.rs` ligne 341
+`crates/shade-core/src/config.rs` ligne 342
 
 ```rust
 pub fn bare(&self, p: &Placement) -> bool {
     !p.fond.or(self.fond).unwrap_or(self.style_of(p) != Style::Filament)
 }
+```
+
+### [CFG-21] Devises en clair
+
+EUR/PLN, ou les signes des monnaies, traduits vers le code attendu par la source des cours, et l’inverse à l’affichage.
+
+`crates/shade-core/src/config.rs` ligne 374
+
+```rust
+pub fn to_symbol(s: &str) -> String {
+    let t = s.trim().to_uppercase();
+    let code = |p: &str| {
+        let p = p.trim();
+        match p {
+            "€" => "EUR".to_string(),
+            "$" | "$US" | "US$" | "$ US" | "US $" => "USD".to_string(),
+            "£" => "GBP".to_string(),
+            "ZŁ" | "ZŁOTY" | "ZLOTY" => "PLN".to_string(),
+            _ => p.to_string(),
+        }
+    };
+…
 ```
 
 
@@ -5320,7 +5342,7 @@ pub fn parse_quote(json: &[u8]) -> Result<Quote, FeedError> {
     let base = r.meta.chart_previous_close.filter(|b| *b > 0.0).unwrap_or(r.meta.regular_market_price);
     Ok(Quote {
         change: if base > 0.0 { (r.meta.regular_market_price / base - 1.0) * 100.0 } else { 0.0 },
-        symbol: r.meta.symbol,
+        symbol: crate::config::from_symbol(&r.meta.symbol),
         price: r.meta.regular_market_price,
         currency: r.meta.currency.unwrap_or_default(),
         trend: r.indicators.quote.into_iter().next().map(|q| q.close.into_iter().flatten().collect()).unwrap_or_default(),
@@ -5770,7 +5792,7 @@ pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
 
 Titre d’un module et son trait d’accent.
 
-`crates/shade-core/src/modules.rs` ligne 429
+`crates/shade-core/src/modules.rs` ligne 434
 
 ```rust
 fn title(&mut self, x: f32, y: f32, t: &str) {
@@ -5784,7 +5806,7 @@ fn title(&mut self, x: f32, y: f32, t: &str) {
 
 Jauge en anneau.
 
-`crates/shade-core/src/modules.rs` ligne 436
+`crates/shade-core/src/modules.rs` ligne 441
 
 ```rust
 fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
@@ -5797,7 +5819,7 @@ fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
 
 Six anneaux qui s’ouvrent depuis le bas, ou depuis le haut en variante inversée.
 
-`crates/shade-core/src/modules.rs` ligne 442
+`crates/shade-core/src/modules.rs` ligne 447
 
 ```rust
 fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
@@ -5814,7 +5836,7 @@ fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
 
 Cinq colonnes en miroir sur neuf niveaux (Vox Box).
 
-`crates/shade-core/src/modules.rs` ligne 452
+`crates/shade-core/src/modules.rs` ligne 457
 
 ```rust
 fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) {
@@ -5836,7 +5858,7 @@ fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) 
 
 Message affiché quand une donnée distante manque.
 
-`crates/shade-core/src/modules.rs` ligne 470
+`crates/shade-core/src/modules.rs` ligne 475
 
 ```rust
 fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
@@ -5857,7 +5879,7 @@ fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
 
 Dessin d’un module en style Monolith.
 
-`crates/shade-core/src/modules.rs` ligne 497
+`crates/shade-core/src/modules.rs` ligne 502
 
 ```rust
 fn tile(&mut self, k: Kind) {
@@ -5879,7 +5901,7 @@ fn tile(&mut self, k: Kind) {
 
 Avancement, anneaux sonores et bouton de lecture.
 
-`crates/shade-core/src/modules.rs` ligne 776
+`crates/shade-core/src/modules.rs` ligne 781
 
 ```rust
 fn target(&mut self, x: f32, y: f32, t: &Track) {
@@ -5899,7 +5921,7 @@ fn target(&mut self, x: f32, y: f32, t: &Track) {
 
 Petite courbe d’historique.
 
-`crates/shade-core/src/modules.rs` ligne 789
+`crates/shade-core/src/modules.rs` ligne 794
 
 ```rust
 fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: Color, floor: f32) {
@@ -5918,7 +5940,7 @@ fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: C
 
 Dessin d’un module en style Orbit.
 
-`crates/shade-core/src/modules.rs` ligne 830
+`crates/shade-core/src/modules.rs` ligne 835
 
 ```rust
 fn orbit(&mut self, k: Kind) {
@@ -5940,7 +5962,7 @@ fn orbit(&mut self, k: Kind) {
 
 État d’une donnée distante, sans son contenu.
 
-`crates/shade-core/src/modules.rs` ligne 1041
+`crates/shade-core/src/modules.rs` ligne 1046
 
 ```rust
 pub fn kind(&self) -> Remote<()> {
@@ -5987,7 +6009,7 @@ pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
 
 Courbe du réseau qui glisse entre deux mesures.
 
-`crates/shade-core/src/modules.rs` ligne 801
+`crates/shade-core/src/modules.rs` ligne 806
 
 ```rust
 fn flow(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], col: Color) {
@@ -6039,7 +6061,7 @@ pub fn beat(hz: u32) -> u32 {
 
 Pourcentage, ou un tiret si aucun relevé n’est valable.
 
-`crates/shade-core/src/modules.rs` ligne 1031
+`crates/shade-core/src/modules.rs` ligne 1036
 
 ```rust
 fn gauge(&self, g: Option<Gauge>) -> (String, f32, Color) {
@@ -6054,7 +6076,7 @@ fn gauge(&self, g: Option<Gauge>) -> (String, f32, Color) {
 
 Accent, orange dès 75 %, rouge dès 90 %.
 
-`crates/shade-core/src/modules.rs` ligne 1052
+`crates/shade-core/src/modules.rs` ligne 1057
 
 ```rust
 pub fn level(p: f32, accent: Color) -> Color {
@@ -6070,7 +6092,7 @@ pub fn level(p: f32, accent: Color) -> Color {
 
 Niveau d’un disque, plein ou découpé.
 
-`crates/shade-core/src/modules.rs` ligne 1006
+`crates/shade-core/src/modules.rs` ligne 1011
 
 ```rust
 fn meter(&mut self, x: f32, y: f32, w: f32, v: f32, col: Color) {
@@ -6092,7 +6114,7 @@ fn meter(&mut self, x: f32, y: f32, w: f32, v: f32, col: Color) {
 
 Vert, ambre, rouge ou gris selon l’état d’un service.
 
-`crates/shade-core/src/modules.rs` ligne 1021
+`crates/shade-core/src/modules.rs` ligne 1026
 
 ```rust
 fn health(&self, h: Health) -> Color {
@@ -6109,7 +6131,7 @@ fn health(&self, h: Health) -> Color {
 
 Place le compagnon dans la dalle ou le cercle.
 
-`crates/shade-core/src/modules.rs` ligne 998
+`crates/shade-core/src/modules.rs` ligne 1003
 
 ```rust
 fn buddy(&mut self, x: f32, y: f32) {
@@ -18937,10 +18959,13 @@ Codes de bourse.
 
 ```rust
 pub fn stocks() {
-    let help = "Un code par ligne, au format Yahoo Finance.\nExemples : ^FCHI (CAC 40), AIR.PA (Airbus), BTC-EUR.";
-    if let Some(t) = prompt::ask("Bourse", help, &look::config().bourse.valeurs.join("\n"), true) {
+    let help = "Un code par ligne.\n\
+        Devises : EUR/USD, EUR/PLN, EUR/GBP, EUR/CHF (codes à trois lettres).\n\
+        Actions et indices : AIR.PA (Airbus), ^FCHI (CAC 40), BTC-EUR (Bitcoin).\n\
+        Autres codes : cherchez un nom sur finance.yahoo.com, le code est affiché à côté.";
+    if let Some(t) = prompt::ask("Bourse", help, &look::config().bourse.valeurs.iter().map(|s| from_symbol(s)).collect::<Vec<_>>().join("\n"), true) {
         look::change(|c| {
-            c.bourse.valeurs = lines(&t.to_uppercase());
+            c.bourse.valeurs = lines(&t).iter().map(|s| to_symbol(s)).collect();
             reveal(c, Kind::Stocks);
         });
     }
@@ -18951,7 +18976,7 @@ pub fn stocks() {
 
 Adresses à surveiller, avec la liste des lignes incomprises.
 
-`crates/shade-win/src/bureau/forms.rs` ligne 58
+`crates/shade-win/src/bureau/forms.rs` ligne 61
 
 ```rust
 pub fn sites() {
@@ -18973,7 +18998,7 @@ pub fn sites() {
 
 Une case par disque trouvé. Les disques décochés sont retenus même débranchés.
 
-`crates/shade-win/src/bureau/forms.rs` ligne 74
+`crates/shade-win/src/bureau/forms.rs` ligne 77
 
 ```rust
 pub fn disks() {
@@ -18995,7 +19020,7 @@ pub fn disks() {
 
 Fenêtre de Windows pour une image ou un dossier.
 
-`crates/shade-win/src/bureau/forms.rs` ligne 89
+`crates/shade-win/src/bureau/forms.rs` ligne 92
 
 ```rust
 fn choose(folder: bool, from: &std::path::Path) -> Option<String> {
@@ -19017,7 +19042,7 @@ fn choose(folder: bool, from: &std::path::Path) -> Option<String> {
 
 Image d’un écran ou de tous. Arrête le diaporama.
 
-`crates/shade-win/src/bureau/forms.rs` ligne 111
+`crates/shade-win/src/bureau/forms.rs` ligne 114
 
 ```rust
 pub fn wallpaper(on: Option<usize>) {
@@ -19034,7 +19059,7 @@ pub fn wallpaper(on: Option<usize>) {
 
 Choisit le dossier et montre une première image.
 
-`crates/shade-win/src/bureau/forms.rs` ligne 131
+`crates/shade-win/src/bureau/forms.rs` ligne 134
 
 ```rust
 pub fn reel_folder() {
@@ -19055,7 +19080,7 @@ pub fn reel_folder() {
 
 Choix du dossier où les images sont enregistrées.
 
-`crates/shade-win/src/bureau/forms.rs` ligne 145
+`crates/shade-win/src/bureau/forms.rs` ligne 148
 
 ```rust
 pub fn snip_folder() {

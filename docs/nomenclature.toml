@@ -4399,3 +4399,7 @@ definition = "Ombre douce sous un texte clair, lueur sous un texte sombre, tiré
 [codes.CFG-20]
 titre = "Module sans fond"
 definition = "Le choix du module passe avant le choix général, qui passe avant celui du style."
+
+[codes.CFG-21]
+titre = "Devises en clair"
+definition = "EUR/PLN, ou les signes des monnaies, traduits vers le code attendu par la source des cours, et l’inverse à l’affichage."

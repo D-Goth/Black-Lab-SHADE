@@ -167,7 +167,7 @@ impl Pen<'_, '_> {
                         let q = &v[(d.news_at + i) % v.len()];
                         let (y, col) = (76.0 + i as f32 * 42.0, if q.change >= 0.0 { Color::GREEN } else { ac });
                         self.c.text(l, y, 14.0, &clip(&q.symbol, 9), Left, true, fg);
-                        self.c.text(l, y + 17.0, 12.0, &format!("{} {}", price(q.price), q.currency), Left, false, soft);
+                        self.c.text(l, y + 17.0, 12.0, &format!("{} {}", price(q), q.currency), Left, false, soft);
                         self.spark(128.0, y - 8.0, 60.0, 22.0, &q.trend, 1.6, col, lowest(&q.trend));
                         self.c.text(r, y + 8.0, 14.0, &change(q.change), Right, true, col);
                     }

@@ -1,4 +1,4 @@
-use shade_core::config::{Config, Kind};
+use shade_core::config::{Config, Kind, from_symbol, to_symbol};
 use shade_core::watch;
 use shade_win::prompt::{self, Answer, Field, Form};
 use shade_win::{fond, look, screen, sys};
@@ -46,10 +46,13 @@ pub fn rss() {
 
 // [FRM-04]
 pub fn stocks() {
-    let help = "Un code par ligne, au format Yahoo Finance.\nExemples : ^FCHI (CAC 40), AIR.PA (Airbus), BTC-EUR.";
-    if let Some(t) = prompt::ask("Bourse", help, &look::config().bourse.valeurs.join("\n"), true) {
+    let help = "Un code par ligne.\n\
+        Devises : EUR/USD, EUR/PLN, EUR/GBP, EUR/CHF (codes à trois lettres).\n\
+        Actions et indices : AIR.PA (Airbus), ^FCHI (CAC 40), BTC-EUR (Bitcoin).\n\
+        Autres codes : cherchez un nom sur finance.yahoo.com, le code est affiché à côté.";
+    if let Some(t) = prompt::ask("Bourse", help, &look::config().bourse.valeurs.iter().map(|s| from_symbol(s)).collect::<Vec<_>>().join("\n"), true) {
         look::change(|c| {
-            c.bourse.valeurs = lines(&t.to_uppercase());
+            c.bourse.valeurs = lines(&t).iter().map(|s| to_symbol(s)).collect();
             reveal(c, Kind::Stocks);
         });
     }

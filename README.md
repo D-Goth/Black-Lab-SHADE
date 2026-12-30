@@ -252,6 +252,7 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 - **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye et Vox Box, chacun avec sa version inversée).
 - **Stockage** : les disques sont trouvés automatiquement, jusqu’à six. Trois présentations (anneaux, barres, segments), et le choix des disques affichés.
 - **Services web** : état, temps de réponse et historique de vos sites ou machines. Une adresse `https://…`, ou une machine et son port (`192.168.1.10:445`). Un clic ouvre le site.
+- **Bourse** : actions, indices et devises. Les devises s’écrivent simplement, par exemple `EUR/USD` ou `EUR/PLN`.
 - **Dashboard** : avec ou sans la rampe lumineuse animée.
 - **Plusieurs écrans** : glissez un module où vous voulez. Si un écran est débranché, le module revient sur l’écran principal, puis reprend sa place.
 - **Notifications** : liste de celles gardées par Windows, avec son accord (Confidentialité, Notifications). Elles sont lues sur ce PC et SHADE n’en enregistre aucune.

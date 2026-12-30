@@ -97,6 +97,10 @@ CCO = "Centre de commande"
 CPG = "Compagnon (shade-core)"
 VIS = "Visionneuse d’images (shade-core)"
 VIF = "Visionneuse d’images"
+LEC = "Lecteur (shade-core)"
+LCT = "Lecteur vidéo et audio"
+LMF = "Lecteur : moteur de Windows"
+LVL = "Lecteur : moteur de VLC"
 MAJ = "Mises à jour (shade-core)"
 MJW = "Mises à jour sous Windows"
 FND = "Fonds d’écran (shade-core)"
@@ -4596,3 +4600,191 @@ definition = "Chemin cliquable, trait d’accent sur le volet actif, fermeture."
 [codes.BIB-06]
 titre = "Noms bruts d’un tar"
 definition = "Les tar écrits en UTF-8 sans le dire gardent leurs accents."
+
+[codes.LEC-01]
+titre = "Vidéo ou son"
+definition = "Reconnu à l’extension du fichier."
+
+[codes.LEC-02]
+titre = "Fichier .ts"
+definition = "Une vidéo commence par l’octet 0x47. Sinon, c’est du TypeScript."
+
+[codes.LEC-03]
+titre = "Durée affichée"
+definition = "Minutes et secondes, avec les heures si besoin."
+
+[codes.LEC-04]
+titre = "Réglages du lecteur"
+definition = "Volume et son coupé, dans lecteur.json. Aucun historique de lecture."
+
+[codes.LEC-05]
+titre = "Place sur une barre"
+definition = "Entre 0 et 1."
+
+[codes.LEC-06]
+titre = "Coins arrondis"
+definition = "Masque des commandes en plein écran."
+
+[codes.LCT-01]
+titre = "État de la lecture"
+definition = "Commun aux deux moteurs."
+
+[codes.LCT-02]
+titre = "Moteur"
+definition = "Ce que chaque moteur doit savoir faire."
+
+[codes.LCT-03]
+titre = "Fichiers acceptés"
+definition = "Fichiers acceptés."
+
+[codes.LCT-04]
+titre = "Ouverture"
+definition = "Le lecteur est un processus à part : un décodeur qui plante n’emporte pas la barre."
+
+[codes.LCT-05]
+titre = "Ce que montrent les commandes"
+definition = "Ce que montrent les commandes."
+
+[codes.LCT-06]
+titre = "Fichiers du même genre"
+definition = "Voisins du fichier ouvert, dans l’ordre des noms."
+
+[codes.LCT-07]
+titre = "Une seule fenêtre"
+definition = "Un second fichier s’ouvre dans le lecteur déjà ouvert."
+
+[codes.LCT-08]
+titre = "Messages de la fenêtre"
+definition = "Messages de la fenêtre."
+
+[codes.LCT-09]
+titre = "Boutons"
+definition = "Boutons."
+
+[codes.LCT-10]
+titre = "Plein écran"
+definition = "Plein écran."
+
+[codes.LCT-11]
+titre = "Menu du lecteur"
+definition = "Pistes, sous-titres, vitesse et moteur."
+
+[codes.LCT-12]
+titre = "Place de l’image"
+definition = "Place de l’image."
+
+[codes.LCT-13]
+titre = "Ouvrir un fichier"
+definition = "Ouvrir un fichier."
+
+[codes.LCT-14]
+titre = "Démarrage du moteur"
+definition = "Une surface d’image neuve à chaque fichier."
+
+[codes.LCT-15]
+titre = "Relais entre moteurs"
+definition = "VLC prend la suite si Windows échoue, sauf si un moteur a été choisi dans le menu."
+
+[codes.LCT-16]
+titre = "Suivi de la lecture"
+definition = "Cinq fois par seconde : erreurs, fin, morceau suivant."
+
+[codes.LCT-17]
+titre = "Écran allumé"
+definition = "Pendant une vidéo seulement."
+
+[codes.LCT-18]
+titre = "Commandes"
+definition = "Commandes."
+
+[codes.LCT-19]
+titre = "Clavier"
+definition = "Clavier."
+
+[codes.LCT-20]
+titre = "Barres à glisser"
+definition = "Le temps change au relâchement, le volume tout de suite."
+
+[codes.LCT-21]
+titre = "Commandes en plein écran"
+definition = "Fenêtre posée sur l’image, transparente à la souris."
+
+[codes.LCT-22]
+titre = "Dessin de la fenêtre"
+definition = "Dessin de la fenêtre."
+
+[codes.LCT-23]
+titre = "Sans image"
+definition = "Musique, chargement ou erreur."
+
+[codes.LCT-24]
+titre = "Dessin des commandes"
+definition = "Dessin des commandes."
+
+[codes.LCT-25]
+titre = "Taille de l’image"
+definition = "La surface suit les proportions de la vidéo. Les bandes noires sont dessinées par SHADE, opaques."
+
+[codes.LMF-01]
+titre = "Media Foundation"
+definition = "Chargé à la demande : Windows N ne l’a pas toujours."
+
+[codes.LMF-02]
+titre = "Événements du moteur"
+definition = "Événements du moteur."
+
+[codes.LMF-03]
+titre = "Décodage par la carte graphique"
+definition = "Carte dédiée ou puce intégrée. Sans elle, le processeur décode."
+
+[codes.LMF-04]
+titre = "Lecteur de Windows"
+definition = "Le fichier est ouvert directement : les noms avec # ou % passent."
+
+[codes.LMF-05]
+titre = "Volume perçu"
+definition = "Le carré de la valeur affichée."
+
+[codes.LMF-06]
+titre = "Place de l’image"
+definition = "Place de l’image."
+
+[codes.LMF-07]
+titre = "Pistes audio"
+definition = "Pistes audio."
+
+[codes.LMF-08]
+titre = "Proportions"
+definition = "Proportions."
+
+[codes.LVL-01]
+titre = "Fonctions de libVLC"
+definition = "Version 3 seulement."
+
+[codes.LVL-02]
+titre = "VLC installé"
+definition = "Dossier lu dans la partie du registre réservée aux administrateurs."
+
+[codes.LVL-03]
+titre = "Options de VLC"
+definition = "Sans titre à l’écran, sans statistiques et sans recherche sur Internet."
+
+[codes.LVL-04]
+titre = "Réveil de VLC"
+definition = "Sur un fil à part : le premier chargement peut être long."
+
+[codes.LVL-05]
+titre = "Lecteur de VLC"
+definition = "Lecteur de VLC."
+
+[codes.LVL-06]
+titre = "État de VLC"
+definition = "État de VLC."
+
+[codes.LVL-07]
+titre = "Arrêt de VLC"
+definition = "Sur un fil à part, sinon la fenêtre et VLC s’attendent."
+
+[codes.LVL-08]
+titre = "Proportions"
+definition = "Pixels non carrés et vidéos tournées compris."

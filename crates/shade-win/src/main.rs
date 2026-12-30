@@ -17,6 +17,8 @@ mod host;
 #[cfg(windows)]
 mod images;
 #[cfg(windows)]
+mod lecteur;
+#[cfg(windows)]
 mod maj;
 #[cfg(windows)]
 mod plan;
@@ -43,6 +45,10 @@ fn main() {
         Some(depart::START) => return depart::run(args.get(1).cloned()),
         Some(shade_core::assist::RELAY) => return shade_win::assist::relay(),
         Some(taches::agir::ORDER) => taches::agir::helper(&args[1..]),
+        Some(lecteur::ORDER) => {
+            journal();
+            return lecteur::main(args.get(1).map(Into::into));
+        }
         Some("--rendre") => return depart::give_back(),
         _ => {}
     }

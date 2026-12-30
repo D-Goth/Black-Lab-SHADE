@@ -36,11 +36,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          pip install --quiet pillow psutil
+          pip install --quiet pillow psutil imageio-ffmpeg
           python scripts/essai.py target/release/shade.exe essai
           python scripts/essai_menu.py target/release/shade.exe menu
           python scripts/essai_styles.py target/release/shade.exe styles
           python scripts/essai_volets.py target/release/shade.exe volets
+          python scripts/essai_lecteur.py target/release/shade.exe lecteur sans
+          choco install vlc -y --no-progress | tail -2
+          python scripts/essai_lecteur.py target/release/shade.exe lecteur vlc
           python scripts/essai_depart.py target/release/shade.exe depart
           python scripts/essai_taches.py target/release/shade.exe taches
       - uses: actions/upload-artifact@v4
@@ -52,5 +55,6 @@ jobs:
             essai/*.png
             styles/*.png
             volets/*.png
+            lecteur/*.png
             depart/*.png
             taches/*.png

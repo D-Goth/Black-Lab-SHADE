@@ -19,6 +19,7 @@ pub mod modules;
 pub mod net;
 pub mod overview;
 pub mod paint;
+pub mod player;
 pub mod snip;
 pub mod spectrum;
 pub mod tasks;

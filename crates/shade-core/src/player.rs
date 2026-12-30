@@ -1,0 +1,121 @@
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::config::ConfigError;
+use crate::files::{Family, extension, family};
+use crate::ui::Box2;
+
+// [LEC-01]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Audio,
+    Video,
+}
+
+pub fn kind(name: &str) -> Option<Kind> {
+    match family(extension(name)) {
+        Family::Audio => Some(Kind::Audio),
+        Family::Video => Some(Kind::Video),
+        _ => match extension(name).to_ascii_lowercase().as_str() {
+            "m2ts" | "mts" | "mpeg" | "vob" | "ogv" | "3gp" | "divx" | "asf" => Some(Kind::Video),
+            "ac3" | "dts" | "ape" | "wv" | "mka" | "aif" => Some(Kind::Audio),
+            _ => None,
+        },
+    }
+}
+
+// [LEC-02]
+pub fn stream(name: &str, head: &[u8]) -> bool {
+    !extension(name).eq_ignore_ascii_case("ts") || head.first() == Some(&0x47)
+}
+
+// [LEC-03]
+pub fn clock(s: f64) -> String {
+    let s = if s.is_finite() { s.max(0.0) as u64 } else { 0 };
+    let (h, m, s) = (s / 3600, s / 60 % 60, s % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+
+// [LEC-04]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlayerConfig {
+    pub volume: f32,
+    pub muet: bool,
+}
+
+impl Default for PlayerConfig {
+    fn default() -> Self {
+        Self { volume: 0.8, muet: false }
+    }
+}
+
+impl PlayerConfig {
+    pub fn load(p: &Path) -> Self {
+        let mut c: Self = std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        c.volume = if c.volume.is_finite() { c.volume.clamp(0.0, 1.0) } else { 0.8 };
+        c
+    }
+
+    pub fn save(&self, p: &Path) -> Result<(), ConfigError> {
+        crate::config::write_json(self, p)
+    }
+}
+
+// [LEC-05]
+pub fn part(b: Box2, x: f32) -> f32 {
+    ((x - b.x) / b.w.max(1.0)).clamp(0.0, 1.0)
+}
+
+// [LEC-06]
+pub fn corner(w: i32, h: i32, r: f32, alpha: f32) -> Vec<u8> {
+    let (fw, fh) = (w as f32, h as f32);
+    let edge = |v: f32, size: f32| (r - v).max(v - (size - r)).max(0.0);
+    let mut out = Vec::with_capacity((w.max(0) * h.max(0)) as usize);
+    for y in 0..h {
+        let dy = edge(y as f32 + 0.5, fh);
+        for x in 0..w {
+            let d = edge(x as f32 + 0.5, fw).hypot(dy);
+            out.push(((r - d + 0.5).clamp(0.0, 1.0) * alpha * 255.0) as u8);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn genres() {
+        assert_eq!(kind("Film.MKV"), Some(Kind::Video));
+        assert_eq!(kind("a.m2ts"), Some(Kind::Video));
+        assert_eq!(kind("a.flac"), Some(Kind::Audio));
+        assert_eq!(kind("a.txt"), None);
+        assert!(stream("a.ts", &[0x47, 0]) && !stream("a.ts", b"import") && !stream("a.ts", &[]) && stream("a.mp4", &[]));
+    }
+
+    #[test]
+    fn heures() {
+        assert_eq!(clock(0.0), "0:00");
+        assert_eq!(clock(65.9), "1:05");
+        assert_eq!(clock(3725.0), "1:02:05");
+        assert_eq!(clock(f64::NAN), "0:00");
+    }
+
+    #[test]
+    fn reglages() {
+        let p = std::env::temp_dir().join(format!("shade-lecteur-{}.json", std::process::id()));
+        std::fs::write(&p, "{\"volume\":7}").unwrap();
+        assert_eq!(PlayerConfig::load(&p), PlayerConfig { volume: 1.0, muet: false });
+        std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn coins() {
+        let m = corner(40, 20, 8.0, 1.0);
+        assert_eq!((m[0], m[20], m[10 * 40]), (0, 255, 255));
+        assert_eq!(part(Box2::new(10.0, 0.0, 100.0, 1.0), 60.0), 0.5);
+    }
+}

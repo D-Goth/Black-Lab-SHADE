@@ -191,6 +191,23 @@ Un double-clic sur une image l’ouvre dans SHADE, avec les autres images du dos
 | F5 | Diaporama |
 | Suppr | Corbeille |
 
+## Lecteur vidéo et audio (essai)
+
+Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’utiliser au double-clic : centre de commande, Explorateur, « Lire vidéos et musique dans SHADE ». L’option est coupée au départ.
+
+- **Moteur de Windows** par défaut, avec décodage par la carte graphique, dédiée ou intégrée.
+- **Moteur de VLC** (libVLC) si VLC 3 est installé : il prend le relais quand Windows ne sait pas lire un fichier. SHADE ne fournit pas VLC et ne modifie pas le vôtre.
+- Pistes audio, vitesse, plein écran, morceau suivant à la fin. Les sous-titres demandent le moteur de VLC.
+- Aucun historique de lecture : seul le volume est retenu. Aucune requête sur Internet.
+
+| Raccourci | Effet |
+|---|---|
+| Espace | Lecture, pause |
+| ←, → | Reculer ou avancer de 10 secondes |
+| ↑, ↓, M | Volume, couper le son |
+| F, F11 ou double-clic | Plein écran |
+| Page préc., Page suiv. | Fichier précédent, suivant |
+
 ## Capture d’écran
 
 ![Capture](docs/images/capture.jpg)

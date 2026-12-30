@@ -31,7 +31,7 @@ use super::fichiers::annuler;
 use super::fichiers::outils::{self, Tool};
 use super::fichiers::work::{self, Task};
 use super::fichiers::{self, ops};
-use super::{host, images, reglages, session, trace};
+use super::{host, images, lecteur, reglages, session, trace};
 
 pub const CLASS: PCWSTR = w!("ShadePlan");
 // [PLA-13]
@@ -400,6 +400,7 @@ fn open(h: HWND, v: Vec<Item>) {
             match shell::target(&i.path).filter(|t| t.is_dir()) {
                 Some(t) => fichiers::win::open(t, false),
                 None if images::wanted(&i.path) => images::open(i.path.clone(), Vec::new()),
+                None if lecteur::wanted(&i.path) => lecteur::open(&i.path),
                 None => shell::launch(h, &i.path, PCWSTR::null(), None, None),
             }
         }

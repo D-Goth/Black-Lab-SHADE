@@ -288,6 +288,7 @@ fn flip(f: Flag) {
         Flag::Auto => sys::set_autostart("SHADE", !sys::autostart("SHADE")),
         Flag::Hidden => prefs(|c| c.caches = !c.caches),
         Flag::Viewer => prefs(|c| c.visionneuse = !c.visionneuse),
+        Flag::Player => prefs(|c| c.lecteur = !c.lecteur),
         Flag::Zips => prefs(|c| c.archives = !c.archives),
         Flag::Updates => {
             look::change(|c| c.maj_auto = !c.maj_auto);

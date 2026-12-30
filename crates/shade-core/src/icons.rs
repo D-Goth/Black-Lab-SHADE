@@ -95,3 +95,7 @@ pub const CALENDAR: &str = "M 8 2 L 8 6 M 16 2 L 16 6 M 5 4 L 19 4 C 19.351 4 19
 pub const CAMERA: &str = "M 14.5 4 L 9.5 4 L 7 7 L 4 7 C 2.895 7 2 7.895 2 9 L 2 18 C 2 19.105 2.895 20 4 20 L 20 20 C 21.105 20 22 19.105 22 18 L 22 9 C 22 7.895 21.105 7 20 7 L 17 7 Z M 15 13 C 15 14.657 13.657 16 12 16 C 10.343 16 9 14.657 9 13 C 9 11.343 10.343 10 12 10 C 13.657 10 15 11.343 15 13 Z";
 pub const ARROW: &str = "M 5 19 L 19 5 M 8 5 L 19 5 L 19 16";
 pub const HIDE: &str = "M 3 8 L 21 8 L 21 16 L 3 16 Z M 7 8 L 3 12 M 12 8 L 4 16 M 17 8 L 9 16 M 21 9 L 14 16 M 21 14 L 19 16";
+pub const BEFORE: &str = "M 19 20 L 9 12 L 19 4 Z M 5 19 L 5 5";
+pub const AFTER: &str = "M 5 4 L 15 12 L 5 20 Z M 19 5 L 19 19";
+pub const REWIND: &str = "M 11 19 L 2 12 L 11 5 Z M 22 19 L 13 12 L 22 5 Z";
+pub const FORWARD: &str = "M 13 19 L 22 12 L 13 5 Z M 2 19 L 11 12 L 2 5 Z";

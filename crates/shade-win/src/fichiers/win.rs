@@ -44,7 +44,7 @@ use super::thumbs::{self, Thumbs};
 use super::view::{Deed, Hit};
 use super::work::{self, Task};
 use crate::bureau::forms;
-use crate::{host, images, session};
+use crate::{host, images, lecteur, session};
 
 const CLASS: PCWSTR = w!("ShadeFichiers");
 
@@ -956,6 +956,10 @@ impl App {
             images::open(p.to_path_buf(), all);
             return None;
         }
+        if self.cfg.lecteur && !thumbs::online_only(p) && lecteur::accepts(p) {
+            lecteur::open(p);
+            return None;
+        }
         ops::launch(self.hwnd, p, PCWSTR::null(), None, None);
         None
     }
@@ -1831,6 +1835,7 @@ enum Act {
     Beside,
     Elsewhere,
     Zips,
+    Watch,
 }
 
 fn undo_row() -> Vec<Row<Act>> {
@@ -1916,6 +1921,9 @@ fn context(hwnd: HWND, row: Option<usize>) {
                     v.push(Row::new("Connecter comme lecteur réseau…", Act::Plug).icon(icons::SERVER));
                 }
             } else {
+                if one && chosen.first().is_some_and(|p| lecteur::accepts(p)) {
+                    v.push(Row::new("Lire dans SHADE", Act::Watch).icon(icons::PLAY));
+                }
                 v.push(Row::new("Ouvrir avec…", Act::With).icon(icons::APP).when(one));
                 v.extend(outils::rows(&chosen, Act::Tool));
             }
@@ -2129,6 +2137,7 @@ fn act(hwnd: HWND, x: Act) {
         Act::CopyThere => a.send(false),
         Act::MoveThere => a.send(true),
         Act::Beside => a.beside_zip(),
+        Act::Watch => a.tabs[a.tab].chosen().first().into_iter().for_each(|p| lecteur::open(p)),
         Act::Zips => {
             a.cfg.archives = !a.cfg.archives;
             a.save();

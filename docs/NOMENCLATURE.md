@@ -120,6 +120,10 @@ ne pas le modifier à la main.
 | [`CPG`](#cpg) | Compagnon (shade-core) | 6 |
 | [`VIS`](#vis) | Visionneuse d’images (shade-core) | 9 |
 | [`VIF`](#vif) | Visionneuse d’images | 19 |
+| [`LEC`](#lec) | Lecteur (shade-core) | 6 |
+| [`LCT`](#lct) | Lecteur vidéo et audio | 25 |
+| [`LMF`](#lmf) | Lecteur : moteur de Windows | 8 |
+| [`LVL`](#lvl) | Lecteur : moteur de VLC | 8 |
 | [`MAJ`](#maj) | Mises à jour (shade-core) | 4 |
 | [`MJW`](#mjw) | Mises à jour sous Windows | 10 |
 | [`FND`](#fnd) | Fonds d’écran (shade-core) | 7 |
@@ -9034,11 +9038,11 @@ pub struct FilesConfig {
     pub apercu: bool,
     pub visionneuse: bool,
     pub archives: bool,
+    pub lecteur: bool,
     pub double: bool,
     pub partage: f32,
     pub actions: bool,
     pub hauteur_ligne: f32,
-    pub texte: f32,
 …
 ```
 
@@ -9046,7 +9050,7 @@ pub struct FilesConfig {
 
 Lit et borne les réglages.
 
-`crates/shade-core/src/files.rs` ligne 328
+`crates/shade-core/src/files.rs` ligne 330
 
 ```rust
 pub fn load(p: &Path) -> Self {
@@ -9065,7 +9069,7 @@ pub fn load(p: &Path) -> Self {
 
 Retient l’affichage choisi pour chaque dossier (500 au plus).
 
-`crates/shade-core/src/files.rs` ligne 340
+`crates/shade-core/src/files.rs` ligne 342
 
 ```rust
 pub fn view_of(&self, dir: &Path) -> View {
@@ -9122,7 +9126,7 @@ pub fn downward(self) -> bool {
 
 La vue devient celle de tous les dossiers. « Ce PC » garde la sienne, en tuiles au départ.
 
-`crates/shade-core/src/files.rs` ligne 360
+`crates/shade-core/src/files.rs` ligne 362
 
 ```rust
 pub fn everywhere(&mut self, v: View) {
@@ -12272,7 +12276,7 @@ fn open(&mut self, new_tab: bool) {
 
 Lance la recherche dans les sous-dossiers.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 990
+`crates/shade-win/src/fichiers/win.rs` ligne 994
 
 ```rust
 fn search(&mut self) {
@@ -12294,7 +12298,7 @@ fn search(&mut self) {
 
 Renomme sur place, sans sélectionner l’extension.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1014
+`crates/shade-win/src/fichiers/win.rs` ligne 1018
 
 ```rust
 fn rename(&mut self) {
@@ -12315,7 +12319,7 @@ fn rename(&mut self) {
 
 Crée un dossier ou un fichier, puis propose de le renommer.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1044
+`crates/shade-win/src/fichiers/win.rs` ligne 1048
 
 ```rust
 fn create(&mut self, dir: bool) {
@@ -12337,7 +12341,7 @@ fn create(&mut self, dir: bool) {
 
 Accepte les variables comme %APPDATA% et les chemins relatifs.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1106
+`crates/shade-win/src/fichiers/win.rs` ligne 1110
 
 ```rust
 fn typed_path(&mut self) {
@@ -12359,7 +12363,7 @@ fn typed_path(&mut self) {
 
 Zone sous la souris.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1134
+`crates/shade-win/src/fichiers/win.rs` ligne 1138
 
 ```rust
 fn hit(&self) -> Option<(Box2, Hit)> {
@@ -12371,7 +12375,7 @@ fn hit(&self) -> Option<(Box2, Hit)> {
 
 Traite un clic.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1147
+`crates/shade-win/src/fichiers/win.rs` ligne 1151
 
 ```rust
 fn press(&mut self, double: bool) -> Then {
@@ -12393,7 +12397,7 @@ fn press(&mut self, double: bool) -> Then {
 
 Déplace la liste avec la barre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1358
+`crates/shade-win/src/fichiers/win.rs` ligne 1362
 
 ```rust
 fn slide(&mut self) {
@@ -12413,7 +12417,7 @@ fn slide(&mut self) {
 
 Défile, ou change la taille des lignes avec Ctrl.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1454
+`crates/shade-win/src/fichiers/win.rs` ligne 1458
 
 ```rust
 fn wheel(&mut self, notches: f32) {
@@ -12435,7 +12439,7 @@ fn wheel(&mut self, notches: f32) {
 
 Touches d’un champ de saisie.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1491
+`crates/shade-win/src/fichiers/win.rs` ligne 1495
 
 ```rust
 fn key_edit(&mut self, k: VIRTUAL_KEY, ctrl: bool, shift: bool) -> bool {
@@ -12457,7 +12461,7 @@ fn key_edit(&mut self, k: VIRTUAL_KEY, ctrl: bool, shift: bool) -> bool {
 
 Raccourcis de la liste.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1541
+`crates/shade-win/src/fichiers/win.rs` ligne 1545
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY, alt: bool) -> Then {
@@ -12479,7 +12483,7 @@ fn key(&mut self, k: VIRTUAL_KEY, alt: bool) -> Then {
 
 Saisie, ou accès rapide au nom tapé.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1649
+`crates/shade-win/src/fichiers/win.rs` ligne 1653
 
 ```rust
 fn letter(&mut self, c: char) {
@@ -12501,7 +12505,7 @@ fn letter(&mut self, c: char) {
 
 Copie ou déplace les éléments déposés.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1674
+`crates/shade-win/src/fichiers/win.rs` ligne 1678
 
 ```rust
 fn dropped(&mut self, v: Vec<PathBuf>) {
@@ -12523,7 +12527,7 @@ fn dropped(&mut self, v: Vec<PathBuf>) {
 
 Affiche un menu.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1979
+`crates/shade-win/src/fichiers/win.rs` ligne 1987
 
 ```rust
 fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
@@ -12537,7 +12541,7 @@ fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
 
 Menu d’un élément ou du dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1784
+`crates/shade-win/src/fichiers/win.rs` ligne 1788
 
 ```rust
 #[derive(Clone, Copy, PartialEq)]
@@ -12559,7 +12563,7 @@ enum Act {
 
 Affichage, favoris, couleurs et remplacement de l’Explorateur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2365
+`crates/shade-win/src/fichiers/win.rs` ligne 2374
 
 ```rust
 fn settings(a: &App) -> Vec<Row<Act>> {
@@ -12581,7 +12585,7 @@ fn settings(a: &App) -> Vec<Row<Act>> {
 
 Glisser, menus et fermeture, hors de l’état.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2385
+`crates/shade-win/src/fichiers/win.rs` ligne 2394
 
 ```rust
 fn then(hwnd: HWND, t: Option<Then>) {
@@ -12603,7 +12607,7 @@ fn then(hwnd: HWND, t: Option<Then>) {
 
 Redimensionnement et déplacement sans barre de titre Windows.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2426
+`crates/shade-win/src/fichiers/win.rs` ligne 2435
 
 ```rust
 fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
@@ -12625,7 +12629,7 @@ fn zone(hwnd: HWND, l: LPARAM) -> LRESULT {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2459
+`crates/shade-win/src/fichiers/win.rs` ligne 2468
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -12661,7 +12665,7 @@ pub struct Band {
 
 Choisit les éléments touchés et fait défiler au bord.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1244
+`crates/shade-win/src/fichiers/win.rs` ligne 1248
 
 ```rust
 fn inner(&self) -> (f32, f32) {
@@ -12674,7 +12678,7 @@ fn inner(&self) -> (f32, f32) {
 
 Change la vue du dossier.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1350
+`crates/shade-win/src/fichiers/win.rs` ligne 1354
 
 ```rust
 pub fn set_view(&mut self, v: View) {
@@ -12689,7 +12693,7 @@ pub fn set_view(&mut self, v: View) {
 
 Exécute l’action choisie.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1994
+`crates/shade-win/src/fichiers/win.rs` ligne 2002
 
 ```rust
 fn act(hwnd: HWND, x: Act) {
@@ -12733,7 +12737,7 @@ fn relook(&mut self) {
 
 Lance le travail, puis choisit le résultat.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1275
+`crates/shade-win/src/fichiers/win.rs` ligne 1279
 
 ```rust
 fn work(&mut self, t: Task) -> bool {
@@ -12775,7 +12779,7 @@ pub fn clear(hwnd: HWND) {
 
 Vrai si la souris est au-dessus du volet de gauche.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1700
+`crates/shade-win/src/fichiers/win.rs` ligne 1704
 
 ```rust
 fn beside(&self) -> bool {
@@ -12788,7 +12792,7 @@ fn beside(&self) -> bool {
 
 Dossiers déposés sur le volet, ou adresse saisie. Les fichiers sont ignorés.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1706
+`crates/shade-win/src/fichiers/win.rs` ligne 1710
 
 ```rust
 fn keep(&mut self, v: Vec<PathBuf>) {
@@ -12807,7 +12811,7 @@ fn keep(&mut self, v: Vec<PathBuf>) {
 
 Même effet que le raccourci clavier correspondant.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2201
+`crates/shade-win/src/fichiers/win.rs` ligne 2210
 
 ```rust
 fn deed(hwnd: HWND, d: Deed) {
@@ -12829,7 +12833,7 @@ fn deed(hwnd: HWND, d: Deed) {
 
 Clic droit sur un favori, un dossier ou un lecteur.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2260
+`crates/shade-win/src/fichiers/win.rs` ligne 2269
 
 ```rust
 #[derive(Clone, Copy)]
@@ -12851,7 +12855,7 @@ enum Side {
 
 Dossier de ce PC ou adresse réseau. La connexion d’un lecteur utilise la fenêtre de Windows.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2344
+`crates/shade-win/src/fichiers/win.rs` ligne 2353
 
 ```rust
 fn add(hwnd: HWND) {
@@ -12872,7 +12876,7 @@ fn add(hwnd: HWND) {
 
 Relus avant chaque changement et envoyés aux autres fenêtres.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1741
+`crates/shade-win/src/fichiers/win.rs` ligne 1745
 
 ```rust
 fn favourites(&mut self, f: impl FnOnce(&mut Vec<String>)) {
@@ -12902,7 +12906,7 @@ pub struct Hold {
 
 Position des favoris à l’écran, dans l’ordre.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1414
+`crates/shade-win/src/fichiers/win.rs` ligne 1418
 
 ```rust
 pub fn fav_rows(&self) -> Vec<Box2> {
@@ -12915,7 +12919,7 @@ pub fn fav_rows(&self) -> Vec<Box2> {
 
 Retient une machine dès que ses partages s’affichent.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1728
+`crates/shade-win/src/fichiers/win.rs` ligne 1732
 
 ```rust
 fn meet(&mut self, h: &str) {
@@ -12931,7 +12935,7 @@ fn meet(&mut self, h: &str) {
 
 Reprend l’adresse du partage affiché ou choisi.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2358
+`crates/shade-win/src/fichiers/win.rs` ligne 2367
 
 ```rust
 fn connect(hwnd: HWND, from: Option<PathBuf>) {
@@ -12945,7 +12949,7 @@ fn connect(hwnd: HWND, from: Option<PathBuf>) {
 
 Reconnaît la page et retrouve les éléments choisis.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1718
+`crates/shade-win/src/fichiers/win.rs` ligne 1722
 
 ```rust
 pub fn bin(&self) -> bool {
@@ -12957,7 +12961,7 @@ pub fn bin(&self) -> bool {
 
 Applique aux fenêtres ouvertes les réglages changés dans le centre de commande.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1757
+`crates/shade-win/src/fichiers/win.rs` ligne 1761
 
 ```rust
 fn prefer(&mut self) {
@@ -13207,7 +13211,7 @@ fn lend(&mut self, then: After) {
 
 Six secondes.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 1343
+`crates/shade-win/src/fichiers/win.rs` ligne 1347
 
 ```rust
 fn say(&mut self, t: String) {
@@ -13221,7 +13225,7 @@ fn say(&mut self, t: String) {
 
 Extraction vers un dossier choisi.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2140
+`crates/shade-win/src/fichiers/win.rs` ligne 2149
 
 ```rust
 fn elsewhere(hwnd: HWND) {
@@ -13237,7 +13241,7 @@ fn elsewhere(hwnd: HWND) {
 
 Menus d’une archive.
 
-`crates/shade-win/src/fichiers/win.rs` ligne 2149
+`crates/shade-win/src/fichiers/win.rs` ligne 2158
 
 ```rust
 fn extracts(a: &App) -> Vec<Row<Act>> {
@@ -15536,7 +15540,7 @@ Application
 
 Une seule application : barre, fenêtres, menus et modules.
 
-`crates/shade-win/src/main.rs` ligne 36
+`crates/shade-win/src/main.rs` ligne 38
 
 ```rust
 #[cfg(windows)]
@@ -15548,9 +15552,9 @@ fn main() {
         Some(depart::START) => return depart::run(args.get(1).cloned()),
         Some(shade_core::assist::RELAY) => return shade_win::assist::relay(),
         Some(taches::agir::ORDER) => taches::agir::helper(&args[1..]),
-        Some("--rendre") => return depart::give_back(),
-        _ => {}
-    }
+        Some(lecteur::ORDER) => {
+            journal();
+            return lecteur::main(args.get(1).map(Into::into));
 …
 ```
 
@@ -15757,7 +15761,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Écrit la ligne en cause dans `plantage.txt`, sur ce PC seulement.
 
-`crates/shade-win/src/main.rs` ligne 62
+`crates/shade-win/src/main.rs` ligne 68
 
 ```rust
 #[cfg(windows)]
@@ -17487,7 +17491,7 @@ fn open(h: HWND, v: Vec<Item>) {
 
 Menu d’une icône ou du bureau.
 
-`crates/shade-win/src/plan/mod.rs` ligne 450
+`crates/shade-win/src/plan/mod.rs` ligne 451
 
 ```rust
 fn context(h: HWND) {
@@ -17509,7 +17513,7 @@ fn context(h: HWND) {
 
 Exécute l’action choisie.
 
-`crates/shade-win/src/plan/mod.rs` ligne 523
+`crates/shade-win/src/plan/mod.rs` ligne 524
 
 ```rust
 fn act(h: HWND, a: Act) {
@@ -17531,7 +17535,7 @@ fn act(h: HWND, a: Act) {
 
 Souris, clavier, écrans et fichiers déposés.
 
-`crates/shade-win/src/plan/mod.rs` ligne 648
+`crates/shade-win/src/plan/mod.rs` ligne 649
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -17610,7 +17614,7 @@ fn picture(&self, n: usize, all: &[Monitor]) -> Vec<u32> {
 
 Écran visé par le menu du bureau.
 
-`crates/shade-win/src/plan/mod.rs` ligne 443
+`crates/shade-win/src/plan/mod.rs` ligne 444
 
 ```rust
 fn under(h: HWND) -> Option<usize> {
@@ -19938,7 +19942,7 @@ pub enum Flag {
 
 Réglages chiffrés, avec bornes, pas et unité.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 56
+`crates/shade-win/src/reglages/pages.rs` ligne 57
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19957,7 +19961,7 @@ pub enum Knob {
 
 Réglages à choisir dans un menu.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 86
+`crates/shade-win/src/reglages/pages.rs` ligne 87
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19978,7 +19982,7 @@ pub enum List {
 
 Actions et saisies ouvertes depuis le centre de commande.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 100
+`crates/shade-win/src/reglages/pages.rs` ligne 101
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20000,7 +20004,7 @@ pub enum Go {
 
 Interrupteur, curseur, liste, bouton ou couleurs.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 141
+`crates/shade-win/src/reglages/pages.rs` ligne 142
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -20017,7 +20021,7 @@ pub enum Ctl {
 
 Lecture des trois fichiers de réglages et de l’état des parties.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 175
+`crates/shade-win/src/reglages/pages.rs` ligne 176
 
 ```rust
 pub struct State {
@@ -20039,7 +20043,7 @@ pub struct State {
 
 Contenu de chaque page, construit à partir de l’état.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 233
+`crates/shade-win/src/reglages/pages.rs` ligne 234
 
 ```rust
 pub fn page(&self, n: usize) -> Vec<Section> {
@@ -20139,7 +20143,7 @@ fn obey(h: HWND, c: Cmd) {
 
 Écrit le fichier puis prévient les fenêtres ouvertes.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 328
+`crates/shade-win/src/reglages/mod.rs` ligne 329
 
 ```rust
 fn prefs(f: impl FnOnce(&mut FilesConfig)) {
@@ -20157,7 +20161,7 @@ fn prefs(f: impl FnOnce(&mut FilesConfig)) {
 
 Menu placé sous le bouton.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 339
+`crates/shade-win/src/reglages/mod.rs` ligne 340
 
 ```rust
 fn choose(l: List, cmd: Cmd) {
@@ -20179,7 +20183,7 @@ fn choose(l: List, cmd: Cmd) {
 
 Écrit le réglage dans la partie concernée.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 459
+`crates/shade-win/src/reglages/mod.rs` ligne 460
 
 ```rust
 fn write(k: Knob, v: f32) {
@@ -20199,7 +20203,7 @@ fn write(k: Knob, v: f32) {
 
 Fenêtre centrée, limitée à la place libre de l’écran.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 505
+`crates/shade-win/src/reglages/mod.rs` ligne 506
 
 ```rust
 fn fit(&mut self, middle: bool) {
@@ -20216,7 +20220,7 @@ fn fit(&mut self, middle: bool) {
 
 Reprend l’échelle et le verre de l’écran d’arrivée.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 524
+`crates/shade-win/src/reglages/mod.rs` ligne 525
 
 ```rust
 fn settle(&mut self) {
@@ -20237,7 +20241,7 @@ fn settle(&mut self) {
 
 Reprend les réglages changés ailleurs, sauf pendant un glissement.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 538
+`crates/shade-win/src/reglages/mod.rs` ligne 539
 
 ```rust
 fn reread(&mut self) {
@@ -20258,7 +20262,7 @@ fn reread(&mut self) {
 
 Limite les écritures pendant qu’un curseur bouge.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 590
+`crates/shade-win/src/reglages/mod.rs` ligne 591
 
 ```rust
 fn flush(&mut self) {
@@ -20278,7 +20282,7 @@ fn flush(&mut self) {
 
 Curseurs, défilement, déplacement de la fenêtre et clics.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 603
+`crates/shade-win/src/reglages/mod.rs` ligne 604
 
 ```rust
 fn down(&mut self, p: (f32, f32)) -> Option<Cmd> {
@@ -20300,7 +20304,7 @@ fn down(&mut self, p: (f32, f32)) -> Option<Cmd> {
 
 Pages aux flèches, éléments avec Tab, action avec Espace ou Entrée, Échap pour fermer.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 664
+`crates/shade-win/src/reglages/mod.rs` ligne 665
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY) -> Option<Cmd> {
@@ -20322,7 +20326,7 @@ fn key(&mut self, k: VIRTUAL_KEY) -> Option<Cmd> {
 
 Volet des pages, titre et cartes défilantes.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 717
+`crates/shade-win/src/reglages/mod.rs` ligne 718
 
 ```rust
 fn draw(&mut self) {
@@ -20344,7 +20348,7 @@ fn draw(&mut self) {
 
 Libellé, note et éléments alignés à droite.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 812
+`crates/shade-win/src/reglages/mod.rs` ligne 813
 
 ```rust
 fn line(&mut self, r: Box2, l: &pages::Line) {
@@ -20366,7 +20370,7 @@ fn line(&mut self, r: Box2, l: &pages::Line) {
 
 Dessin et zone cliquable de chaque élément.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 831
+`crates/shade-win/src/reglages/mod.rs` ligne 832
 
 ```rust
 fn ctl(&mut self, right: f32, mid: f32, c: &Ctl) -> f32 {
@@ -20388,7 +20392,7 @@ fn ctl(&mut self, right: f32, mid: f32, c: &Ctl) -> f32 {
 
 Image de chaque écran, présentation et diaporama.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 283
+`crates/shade-win/src/reglages/pages.rs` ligne 284
 
 ```rust
 fn walls(&self) -> Vec<Section> {
@@ -20410,7 +20414,7 @@ fn walls(&self) -> Vec<Section> {
 
 Réglages de la touche, de la retouche et du dossier.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 424
+`crates/shade-win/src/reglages/pages.rs` ligne 426
 
 ```rust
 fn snips(&self) -> Vec<Section> {
@@ -21086,6 +21090,904 @@ fn draw(&mut self) {
         self.frame.outline(r, if big { 0.0 } else { 1.0 }, self.ink.alpha(0.2));
     }
 }
+```
+
+
+## LEC
+
+Lecteur (shade-core)
+
+### [LEC-01] Vidéo ou son
+
+Reconnu à l’extension du fichier.
+
+`crates/shade-core/src/player.rs` ligne 9
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Audio,
+    Video,
+}
+```
+
+### [LEC-02] Fichier .ts
+
+Une vidéo commence par l’octet 0x47. Sinon, c’est du TypeScript.
+
+`crates/shade-core/src/player.rs` ligne 28
+
+```rust
+pub fn stream(name: &str, head: &[u8]) -> bool {
+    !extension(name).eq_ignore_ascii_case("ts") || head.first() == Some(&0x47)
+}
+```
+
+### [LEC-03] Durée affichée
+
+Minutes et secondes, avec les heures si besoin.
+
+`crates/shade-core/src/player.rs` ligne 33
+
+```rust
+pub fn clock(s: f64) -> String {
+    let s = if s.is_finite() { s.max(0.0) as u64 } else { 0 };
+    let (h, m, s) = (s / 3600, s / 60 % 60, s % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+```
+
+### [LEC-04] Réglages du lecteur
+
+Volume et son coupé, dans lecteur.json. Aucun historique de lecture.
+
+`crates/shade-core/src/player.rs` ligne 40
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlayerConfig {
+    pub volume: f32,
+    pub muet: bool,
+}
+```
+
+### [LEC-05] Place sur une barre
+
+Entre 0 et 1.
+
+`crates/shade-core/src/player.rs` ligne 66
+
+```rust
+pub fn part(b: Box2, x: f32) -> f32 {
+    ((x - b.x) / b.w.max(1.0)).clamp(0.0, 1.0)
+}
+```
+
+### [LEC-06] Coins arrondis
+
+Masque des commandes en plein écran.
+
+`crates/shade-core/src/player.rs` ligne 71
+
+```rust
+pub fn corner(w: i32, h: i32, r: f32, alpha: f32) -> Vec<u8> {
+    let (fw, fh) = (w as f32, h as f32);
+    let edge = |v: f32, size: f32| (r - v).max(v - (size - r)).max(0.0);
+    let mut out = Vec::with_capacity((w.max(0) * h.max(0)) as usize);
+    for y in 0..h {
+        let dy = edge(y as f32 + 0.5, fh);
+        for x in 0..w {
+            let d = edge(x as f32 + 0.5, fw).hypot(dy);
+            out.push(((r - d + 0.5).clamp(0.0, 1.0) * alpha * 255.0) as u8);
+        }
+    }
+    out
+…
+```
+
+
+## LCT
+
+Lecteur vidéo et audio
+
+### [LCT-01] État de la lecture
+
+Commun aux deux moteurs.
+
+`crates/shade-win/src/lecteur/moteur.rs` ligne 1
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum State {
+    Loading,
+    Playing,
+    Paused,
+    Ended,
+    Failed(u32),
+}
+```
+
+### [LCT-02] Moteur
+
+Ce que chaque moteur doit savoir faire.
+
+`crates/shade-win/src/lecteur/moteur.rs` ligne 23
+
+```rust
+pub trait Engine {
+    fn state(&self) -> State;
+    fn play(&self, on: bool);
+    fn time(&self) -> f64;
+    fn length(&self) -> f64;
+    fn seek(&self, s: f64);
+    fn volume(&self, v: f32, mute: bool);
+    fn rate(&self, r: f64);
+    fn size(&self) -> Option<(u32, u32)>;
+    fn shape(&self) -> Option<(f64, f64)>;
+    fn fit(&self);
+    fn tracks(&self) -> Tracks;
+…
+```
+
+### [LCT-03] Fichiers acceptés
+
+Fichiers acceptés.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 54
+
+```rust
+pub fn accepts(p: &Path) -> bool {
+    let Some(n) = p.file_name().map(|n| n.to_string_lossy()) else { return false };
+    player::kind(&n).is_some() && {
+        let mut head = [0; 1];
+        !n.to_ascii_lowercase().ends_with(".ts") || std::fs::File::open(p).and_then(|mut f| f.read_exact(&mut head)).is_ok_and(|()| player::stream(&n, &head))
+    }
+}
+```
+
+### [LCT-04] Ouverture
+
+Le lecteur est un processus à part : un décodeur qui plante n’emporte pas la barre.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 68
+
+```rust
+pub fn open(p: &Path) {
+    let r = std::env::current_exe().and_then(|e| std::process::Command::new(e).arg(ORDER).arg(p).spawn());
+    if let Err(e) = r {
+        sys::alert(&format!("Le lecteur n’a pas pu s’ouvrir.\n\n{e}"));
+    }
+}
+```
+
+### [LCT-05] Ce que montrent les commandes
+
+Ce que montrent les commandes.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 114
+
+```rust
+struct Shown {
+    time: f64,
+    length: f64,
+    playing: bool,
+    volume: f32,
+    mute: bool,
+    full: bool,
+    hot: Option<Hit>,
+    near: bool,
+    more: bool,
+    ink: Color,
+    accent: Color,
+…
+```
+
+### [LCT-06] Fichiers du même genre
+
+Voisins du fichier ouvert, dans l’ordre des noms.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 179
+
+```rust
+fn siblings(p: &Path) -> Vec<PathBuf> {
+    let name = |p: &PathBuf| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let mut v: Vec<PathBuf> = p
+        .parent()
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|x| x == p || genre(x) == genre(p) && accepts(x))
+        .collect();
+    v.sort_by(|a, b| natural(&name(a), &name(b)));
+…
+```
+
+### [LCT-07] Une seule fenêtre
+
+Un second fichier s’ouvre dans le lecteur déjà ouvert.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 195
+
+```rust
+pub fn main(path: Option<PathBuf>) {
+    let Some(path) = path else { return };
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
+        let t: Vec<u16> = path.to_string_lossy().encode_utf16().collect();
+        let d = COPYDATASTRUCT { dwData: 1, cbData: (t.len() * 2) as u32, lpData: t.as_ptr() as *mut _ };
+        unsafe {
+            let mut pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            let _ = AllowSetForegroundWindow(pid);
+            SendMessageW(h, WM_COPYDATA, None, Some(LPARAM(&raw const d as isize)));
+        }
+…
+```
+
+### [LCT-08] Messages de la fenêtre
+
+Messages de la fenêtre.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 337
+
+```rust
+unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let at = (l.0 as i16 as f32, (l.0 >> 16) as i16 as f32);
+    let hit = match m {
+        WM_NCCALCSIZE if w.0 != 0 => {
+            if unsafe { IsZoomed(h) }.as_bool() {
+                let p = unsafe { &mut *(l.0 as *mut NCCALCSIZE_PARAMS) };
+                let d = unsafe { GetDpiForWindow(h) };
+                let e = unsafe { GetSystemMetricsForDpi(SM_CXFRAME, d) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, d) };
+                p.rgrc[0].left += e;
+                p.rgrc[0].right -= e;
+                p.rgrc[0].top += e;
+                p.rgrc[0].bottom -= e;
+…
+```
+
+### [LCT-09] Boutons
+
+Boutons.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 502
+
+```rust
+fn press(h: HWND, x: Hit, mouse: bool) {
+    match x {
+        Hit::Close => {
+            let _ = unsafe { PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        }
+        Hit::Shrink => {
+            let _ = unsafe { ShowWindow(h, SW_MINIMIZE) };
+        }
+        Hit::Grow => {
+            let _ = unsafe { ShowWindow(h, if IsZoomed(h).as_bool() { SW_RESTORE } else { SW_MAXIMIZE }) };
+        }
+        Hit::Full => full(h),
+…
+```
+
+### [LCT-10] Plein écran
+
+Plein écran.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 522
+
+```rust
+fn full(h: HWND) {
+    let Some(old) = with(|a| a.full.take()) else { return };
+    unsafe {
+        let style = GetWindowLongPtrW(h, GWL_STYLE) as u32;
+        match old {
+            Some(p) => {
+                SetWindowLongPtrW(h, GWL_STYLE, (style | WS_OVERLAPPEDWINDOW.0) as isize);
+                let _ = SetWindowPlacement(h, &p);
+                let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+            }
+            None => {
+                let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+…
+```
+
+### [LCT-11] Menu du lecteur
+
+Pistes, sous-titres, vitesse et moteur.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 556
+
+```rust
+fn options(h: HWND, mouse: bool) {
+    let Some((p, tracks, rate, by, at)) = with(|a| {
+        let b = a.hits.iter().find(|x| x.1 == Hit::Menu).map(|x| x.0).unwrap_or_default();
+        (a.path(), a.engine.as_ref().map(|e| e.tracks()).unwrap_or_default(), a.rate, a.by, (b.x + b.w / 2.0, b.y))
+    }) else {
+        return;
+    };
+    let Some(p) = p else { return };
+    let list = |v: Vec<Track>, f: fn(i32) -> Act| v.into_iter().map(|t| Row::new(&t.name.replace('\t', " "), f(t.id)).check(t.on)).collect::<Vec<_>>();
+    let mut v = Vec::new();
+    if tracks.sound.len() > 1 {
+        v.push(Row::sub("Piste audio", list(tracks.sound, Act::Sound)).icon(icons::VOLUME));
+…
+```
+
+### [LCT-12] Place de l’image
+
+Place de l’image.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 686
+
+```rust
+fn film(&self) -> Box2 {
+    let (w, h) = (self.frame.w as f32, self.frame.h as f32);
+    if self.full.is_some() { Box2::new(0.0, 0.0, w, h) } else { Box2::new(0.0, TOP * self.k, w, (h - (TOP + BAR) * self.k).max(1.0)) }
+}
+```
+
+### [LCT-13] Ouvrir un fichier
+
+Ouvrir un fichier.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 726
+
+```rust
+fn show(&mut self, p: PathBuf) {
+    self.all = siblings(&p);
+    self.at = self.all.iter().position(|x| *x == p).unwrap_or(0);
+    if self.all.is_empty() {
+        self.all.push(p);
+    }
+    (self.asked, self.rate) = (None, 1.0);
+    self.load();
+}
+```
+
+### [LCT-14] Démarrage du moteur
+
+Une surface d’image neuve à chaque fichier.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 760
+
+```rust
+fn begin(&mut self) {
+    let Some(p) = self.path() else { return };
+    self.stop();
+    (self.tuned, self.lived) = (false, false);
+    let made = unsafe {
+        CreateWindowExW(WINDOW_EX_STYLE(0), SCREEN, None, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 16, 16, Some(self.hwnd), None, None, None)
+    };
+    self.screen = made.unwrap_or_default();
+    match self.by {
+        By::Windows => match media::Player::new(self.hwnd, self.screen, &p, self.turn) {
+            Ok(e) => self.engine = Some(Box::new(e)),
+            Err(e) => return self.relay(&e.message()),
+…
+```
+
+### [LCT-15] Relais entre moteurs
+
+VLC prend la suite si Windows échoue, sauf si un moteur a été choisi dans le menu.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 790
+
+```rust
+fn relay(&mut self, why: &str) {
+    if self.by == By::Windows && self.asked.is_none() && vlc::here() {
+        self.stop();
+        self.by = By::Vlc;
+        return self.begin();
+    }
+    self.stop();
+    let mute = self.path().is_some_and(|p| genre(&p) == Some(Kind::Audio)) && unsafe { waveOutGetNumDevs() } == 0;
+    self.failed = Some(if mute {
+        "Aucune sortie audio : branchez un casque ou des enceintes.".into()
+    } else if self.by == By::Windows && !vlc::here() {
+        "Windows ne sait pas lire ce fichier. Installez VLC : SHADE utilisera son moteur.".into()
+…
+```
+
+### [LCT-16] Suivi de la lecture
+
+Cinq fois par seconde : erreurs, fin, morceau suivant.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 809
+
+```rust
+fn look(&mut self) {
+    let Some(e) = &self.engine else { return };
+    let s = e.state();
+    if let State::Failed(_) = s {
+        return self.relay("Le fichier est abîmé ou son format est inconnu.");
+    }
+    let live = matches!(s, State::Playing | State::Paused);
+    if s == State::Ended && !self.lived && e.length() <= 0.0 {
+        return self.relay("Le fichier est abîmé ou son format est inconnu.");
+    }
+    self.lived |= live && (e.length() > 0.0 || e.time() > 0.0);
+    let shape = e.shape();
+…
+```
+
+### [LCT-17] Écran allumé
+
+Pendant une vidéo seulement.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 855
+
+```rust
+fn stay(&mut self, on: bool) {
+    let on = on && self.engine.as_ref().is_some_and(|e| e.size().is_some());
+    if on != self.awake {
+        self.awake = on;
+        unsafe { SetThreadExecutionState(if on { ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS }) };
+    }
+}
+```
+
+### [LCT-18] Commandes
+
+Commandes.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 920
+
+```rust
+fn go(&mut self, x: Hit) {
+    let n = self.all.len();
+    match x {
+        Hit::Before if self.times().0 > 5.0 || self.at == 0 => self.jump(0.0),
+        Hit::Before => {
+            self.at -= 1;
+            return self.load();
+        }
+        Hit::After if self.at + 1 < n => {
+            self.at += 1;
+            return self.load();
+        }
+…
+```
+
+### [LCT-19] Clavier
+
+Clavier.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 992
+
+```rust
+fn key(&mut self, k: VIRTUAL_KEY) -> Option<Hit> {
+    match k {
+        VK_ESCAPE if self.full.is_some() => return Some(Hit::Full),
+        VK_ESCAPE => return Some(Hit::Close),
+        VK_F11 | VK_F => return Some(Hit::Full),
+        VK_SPACE | VK_K => return Some(Hit::Play),
+        VK_LEFT => return Some(Hit::Back),
+        VK_RIGHT => return Some(Hit::Forward),
+        VK_PRIOR | VK_P => return Some(Hit::Before),
+        VK_NEXT | VK_N => return Some(Hit::After),
+        VK_M => return Some(Hit::Mute),
+        VK_APPS => return Some(Hit::Menu),
+…
+```
+
+### [LCT-20] Barres à glisser
+
+Le temps change au relâchement, le volume tout de suite.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1029
+
+```rust
+fn down(&mut self, p: (f32, f32)) {
+    if let Some(h @ (Hit::Track | Hit::Volume)) = self.under(p) {
+        unsafe { SetCapture(self.hwnd) };
+        self.slide(h, p.0);
+    }
+}
+```
+
+### [LCT-21] Commandes en plein écran
+
+Fenêtre posée sur l’image, transparente à la souris.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1102
+
+```rust
+fn steer(&mut self) {
+    if self.full.is_none() || !self.bars || self.leaving {
+        let _ = unsafe { ShowWindow(self.pilot, SW_HIDE) };
+        if self.full.is_some() {
+            self.hits.clear();
+        }
+        return;
+    }
+    let k = self.k;
+    let (w, h) = (self.frame.w as f32, self.frame.h as f32);
+    let b = Box2::new(0.0, 0.0, (w - 48.0 * k).min(920.0 * k).round(), (BAR * k).round());
+    let at = (((w - b.w) / 2.0).round(), h - b.h - (28.0 * k).round());
+…
+```
+
+### [LCT-22] Dessin de la fenêtre
+
+Dessin de la fenêtre.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1153
+
+```rust
+fn draw(&mut self) {
+    let k = self.k;
+    let (wide, tall) = (self.frame.w as f32, self.frame.h as f32);
+    let whole = Box2::new(0.0, 0.0, wide, tall);
+    let tint = Color::hex(&self.glass.teinte).unwrap_or(Color::INK);
+    let full = self.full.is_some();
+    self.frame.clip(None);
+    match &self.back {
+        _ if full => self.frame.fill(whole, Color { r: 0, g: 0, b: 0, a: 1.0 }),
+        Some((b, m)) => {
+            let mut p = POINT::default();
+            let _ = unsafe { ClientToScreen(self.hwnd, &mut p) };
+…
+```
+
+### [LCT-23] Sans image
+
+Musique, chargement ou erreur.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1215
+
+```rust
+fn cover(&mut self, film: Box2, name: &str, kind: Option<Kind>, ink: Color) {
+    let k = self.k;
+    let (f, b) = (&mut self.frame, &mut self.brush);
+    let side = (film.h * 0.52).min(220.0 * k).max(40.0 * k);
+    let mid = film.x + film.w / 2.0;
+    let r = Box2::new(mid - side / 2.0, film.y + (film.h - side) / 2.0 - 22.0 * k, side, side);
+    f.round(b, r, 26.0 * k, self.accent.alpha(0.16));
+    let i = side * 0.44;
+    let icon = if kind == Some(Kind::Audio) { icons::MUSIC } else { icons::FILM };
+    f.icon(b, icon, r.x + (side - i) / 2.0, r.y + (side - i) / 2.0, i, self.accent, false);
+    let under = match (&self.failed, &self.note, self.engine.is_some()) {
+        (Some(t), ..) | (_, Some(t), _) => t.clone(),
+…
+```
+
+### [LCT-24] Dessin des commandes
+
+Dessin des commandes.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1245
+
+```rust
+fn controls(f: &mut Frame, b: &mut Brush, r: Box2, k: f32, s: &Shown) -> Vec<(Box2, Hit)> {
+    let mut hits = Vec::new();
+    let ink = s.ink;
+    let done = if s.length > 0.0 { (s.time / s.length).clamp(0.0, 1.0) as f32 } else { 0.0 };
+    let edge = 18.0 * k;
+    let side = b.width("0:00:00", 12.5 * k, false).max(34.0 * k);
+    let y = r.y + 24.0 * k;
+    f.text(b, r.x + edge, y + 4.5 * k, 12.5 * k, &clock(s.time), Align::Left, false, ink.alpha(0.8));
+    f.text(b, r.x + r.w - edge, y + 4.5 * k, 12.5 * k, &clock(s.length), Align::Right, false, ink.alpha(0.8));
+    let mut line = |x: f32, y: f32, w: f32, v: f32, hot: bool, c: Color| {
+        let t = if hot { 6.0 } else { 4.0 } * k;
+        f.round(b, Box2::new(x, y - t / 2.0, w, t), t / 2.0, ink.alpha(0.2));
+…
+```
+
+### [LCT-25] Taille de l’image
+
+La surface suit les proportions de la vidéo. Les bandes noires sont dessinées par SHADE, opaques.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 705
+
+```rust
+fn fit(&mut self) {
+    let f = self.film();
+    let shape = self.engine.as_ref().and_then(|e| e.shape());
+    self.live = shape;
+    if !self.screen.is_invalid() {
+        let b = shape.map_or(f, |s| {
+            let z = (f.w as f64 / s.0).min(f.h as f64 / s.1);
+            let (w, h) = ((s.0 * z).round().max(1.0) as f32, (s.1 * z).round().max(1.0) as f32);
+            Box2::new((f.x + (f.w - w) / 2.0).round(), (f.y + (f.h - h) / 2.0).round(), w, h)
+        });
+        unsafe {
+            let _ = MoveWindow(self.screen, b.x as i32, b.y as i32, b.w as i32, b.h as i32, true);
+…
+```
+
+
+## LMF
+
+Lecteur : moteur de Windows
+
+### [LMF-01] Media Foundation
+
+Chargé à la demande : Windows N ne l’a pas toujours.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 21
+
+```rust
+struct Lib {
+    file: unsafe extern "system" fn(MF_FILE_ACCESSMODE, MF_FILE_OPENMODE, MF_FILE_FLAGS, PCWSTR, *mut Raw) -> HRESULT,
+    attributes: unsafe extern "system" fn(*mut Raw, u32) -> HRESULT,
+    manager: unsafe extern "system" fn(*mut u32, *mut Raw) -> HRESULT,
+}
+```
+
+### [LMF-02] Événements du moteur
+
+Événements du moteur.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 48
+
+```rust
+#[implement(IMFMediaEngineNotify)]
+struct Ear(isize, usize);
+```
+
+### [LMF-03] Décodage par la carte graphique
+
+Carte dédiée ou puce intégrée. Sans elle, le processeur décode.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 71
+
+```rust
+fn device(l: &Lib) -> Result<(ID3D11Device, IMFDXGIDeviceManager)> {
+    unsafe {
+        let mut d = None;
+        let flags = D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+        D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), flags, None, D3D11_SDK_VERSION, Some(&mut d), None, None)?;
+        let d: ID3D11Device = d.ok_or(E_POINTER)?;
+        let _ = d.cast::<ID3D11Multithread>()?.SetMultithreadProtected(true);
+        let (mut token, mut p) = (0, std::ptr::null_mut());
+        (l.manager)(&mut token, &mut p).ok()?;
+        let m: IMFDXGIDeviceManager = take(p)?;
+        m.ResetDevice(&d, token)?;
+        Ok((d, m))
+…
+```
+
+### [LMF-04] Lecteur de Windows
+
+Le fichier est ouvert directement : les noms avec # ou % passent.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 88
+
+```rust
+pub fn new(main: HWND, screen: HWND, path: &Path, turn: usize) -> Result<Self> {
+    let l = lib().ok_or(E_NOTIMPL)?;
+    unsafe {
+        let mut p = std::ptr::null_mut();
+        (l.attributes)(&mut p, 4).ok()?;
+        let a: IMFAttributes = take(p)?;
+        let ear: IMFMediaEngineNotify = Ear(main.0 as isize, turn).into();
+        a.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &ear.cast::<IUnknown>()?)?;
+        a.SetUINT64(&MF_MEDIA_ENGINE_PLAYBACK_HWND, screen.0 as u64)?;
+        let device = device(l).ok();
+        if let Some((_, m)) = &device {
+            a.SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &m.cast::<IUnknown>()?)?;
+…
+```
+
+### [LMF-05] Volume perçu
+
+Le carré de la valeur affichée.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 175
+
+```rust
+fn volume(&self, v: f32, mute: bool) {
+    unsafe {
+        let _ = self.engine.SetVolume((v * v) as f64);
+        let _ = self.engine.SetMuted(mute);
+    }
+}
+```
+
+### [LMF-06] Place de l’image
+
+Place de l’image.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 209
+
+```rust
+fn fit(&self) {
+    let mut r = RECT::default();
+    unsafe {
+        let _ = GetClientRect(self.screen, &mut r);
+        let black = MFARGB { rgbAlpha: 255, ..Default::default() };
+        let _ = self.more.UpdateVideoStream(None, Some(&r), Some(&black));
+    }
+}
+```
+
+### [LMF-07] Pistes audio
+
+Pistes audio.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 219
+
+```rust
+fn tracks(&self) -> Tracks {
+    let sound = self
+        .sounds()
+        .into_iter()
+        .enumerate()
+        .map(|(n, i)| Track {
+            id: i as i32,
+            name: [self.text(i, &MF_SD_STREAM_NAME), self.text(i, &MF_SD_LANGUAGE)].into_iter().flatten().next().unwrap_or(format!("Piste {}", n + 1)),
+            on: unsafe { self.more.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool()),
+        })
+        .collect();
+    Tracks { sound, words: Vec::new() }
+…
+```
+
+### [LMF-08] Proportions
+
+Proportions.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 201
+
+```rust
+fn shape(&self) -> Option<(f64, f64)> {
+    let size = self.size()?;
+    let (mut w, mut h) = (0, 0);
+    let ok = unsafe { self.engine.GetVideoAspectRatio(Some(&mut w), Some(&mut h)) }.is_ok() && w > 0 && h > 0;
+    Some(if ok { (w as f64, h as f64) } else { (size.0 as f64, size.1 as f64) })
+}
+```
+
+
+## LVL
+
+Lecteur : moteur de VLC
+
+### [LVL-01] Fonctions de libVLC
+
+Version 3 seulement.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 24
+
+```rust
+struct Lib {
+    make: unsafe extern "C" fn(i32, *const *const c_char) -> Ptr,
+    media: unsafe extern "C" fn(Ptr, *const c_char) -> Ptr,
+    drop_media: unsafe extern "C" fn(Ptr),
+    player: unsafe extern "C" fn(Ptr) -> Ptr,
+    drop_player: unsafe extern "C" fn(Ptr),
+    window: unsafe extern "C" fn(Ptr, Ptr),
+    mouse: unsafe extern "C" fn(Ptr, u32),
+    keys: unsafe extern "C" fn(Ptr, u32),
+    play: unsafe extern "C" fn(Ptr) -> i32,
+    pause: unsafe extern "C" fn(Ptr, i32),
+    stop: unsafe extern "C" fn(Ptr),
+…
+```
+
+### [LVL-02] VLC installé
+
+Dossier lu dans la partie du registre réservée aux administrateurs.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 87
+
+```rust
+fn folder() -> Option<PathBuf> {
+    let p = PathBuf::from(sys::reg_text(HKEY_LOCAL_MACHINE, "SOFTWARE\\VideoLAN\\VLC", "InstallDir")?);
+    p.join("libvlc.dll").is_file().then_some(p)
+}
+```
+
+### [LVL-03] Options de VLC
+
+Sans titre à l’écran, sans statistiques et sans recherche sur Internet.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 101
+
+```rust
+const OPTIONS: [&CStr; 7] =
+    [c"--intf=dummy", c"--no-video-title-show", c"--no-osd", c"--no-stats", c"--no-snapshot-preview", c"--no-metadata-network-access", c"--no-media-library"];
+```
+
+### [LVL-04] Réveil de VLC
+
+Sur un fil à part : le premier chargement peut être long.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 156
+
+```rust
+pub fn wake(main: HWND, msg: u32) {
+    let h = main.0 as isize;
+    std::thread::spawn(move || {
+        CORE.get_or_init(load);
+        bus::post(h, msg, 0, 0);
+    });
+}
+```
+
+### [LVL-05] Lecteur de VLC
+
+Lecteur de VLC.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 173
+
+```rust
+pub fn new(main: HWND, screen: HWND, path: &Path) -> Option<Self> {
+    let core = CORE.get()?.as_ref()?;
+    let name = CString::new(path.to_str()?).ok()?;
+    unsafe {
+        let m = (core.0.media)(core.1, name.as_ptr());
+        if m.is_null() {
+            return None;
+        }
+        let p = (core.0.player)(m);
+        (core.0.drop_media)(m);
+        if p.is_null() {
+            return None;
+…
+```
+
+### [LVL-06] État de VLC
+
+État de VLC.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 213
+
+```rust
+fn state(&self) -> State {
+    match unsafe { (self.core.0.state)(self.p) } {
+        3 => State::Playing,
+        4 => State::Paused,
+        5 | 6 => State::Ended,
+        7 => State::Failed(0),
+        _ => State::Loading,
+    }
+}
+```
+
+### [LVL-07] Arrêt de VLC
+
+Sur un fil à part, sinon la fenêtre et VLC s’attendent.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 312
+
+```rust
+impl Drop for Player {
+    fn drop(&mut self) {
+        let (core, p, main, screen) = (self.core, self.p as isize, self.main, self.screen);
+        std::thread::spawn(move || {
+            unsafe {
+                (core.0.stop)(p as Ptr);
+                (core.0.drop_player)(p as Ptr);
+            }
+            bus::post(main, GONE, screen as usize, 0);
+        });
+    }
+}
+```
+
+### [LVL-08] Proportions
+
+Pixels non carrés et vidéos tournées compris.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 257
+
+```rust
+fn shape(&self) -> Option<(f64, f64)> {
+    let (w, h) = self.size().filter(|_| self.time() > 0.0)?;
+    let mut out = (w as f64, h as f64);
+    unsafe {
+        let m = (self.core.0.of)(self.p);
+        if m.is_null() {
+            return Some(out);
+        }
+        let mut v: *mut *mut Stream = std::ptr::null_mut();
+        let n = (self.core.0.streams)(m, &mut v);
+        for i in 0..n as usize {
+            let Some(p) = (*v.add(i)).as_ref().filter(|s| s.kind == 1).and_then(|s| s.video.as_ref()) else { continue };
+…
 ```
 
 

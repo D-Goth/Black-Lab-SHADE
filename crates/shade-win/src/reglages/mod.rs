@@ -25,6 +25,7 @@ use windows::core::{PCWSTR, w};
 use crate::bureau::forms;
 use crate::dock::app::Act;
 use crate::fichiers::ops;
+use crate::lecteur::defaut;
 use crate::{capture, depart, dock, host, maj, presse, session, taches, trace};
 use pages::{Cmd, Ctl, Flag, Go, Knob, List, PAGES, Section, State};
 
@@ -450,6 +451,14 @@ fn go(g: Go) {
             if let Some(d) = sys::config_path().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
                 crate::fichiers::win::open(d, false);
             }
+        }
+        Go::Player => {
+            defaut::choose();
+            bus::tell(bus::PREFS);
+        }
+        Go::Forget => {
+            defaut::withdraw();
+            bus::tell(bus::PREFS);
         }
         Go::Task => taches::open(),
         Go::Windows => sys::open("ms-settings:"),

@@ -197,8 +197,14 @@ Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’ut
 
 - **Moteur de Windows** par défaut, avec décodage par la carte graphique, dédiée ou intégrée.
 - **Moteur de VLC** (libVLC) si VLC 3 est installé : il prend le relais quand Windows ne sait pas lire un fichier. SHADE ne fournit pas VLC et ne modifie pas le vôtre.
-- Pistes audio, vitesse, plein écran, morceau suivant à la fin. Les sous-titres demandent le moteur de VLC.
-- Aucun historique de lecture : seul le volume est retenu. Aucune requête sur Internet.
+- **Sous-titres** : un fichier `.srt` ou `.vtt` du même nom à côté de la vidéo (`film.srt`, `film.fr.srt`) s’affiche tout seul. Ceux qui sont intégrés à la vidéo demandent le moteur de VLC.
+- **Musique** : pochette, titre, artiste et album, morceau suivant à la fin.
+- **Touches multimédia** du clavier, même si le lecteur est derrière une autre fenêtre. Le module Média le pilote aussi.
+- Pistes audio, vitesse et plein écran.
+- **Reprendre les vidéos en cours** (menu « … ») : option coupée au départ. SHADE note alors le chemin et le moment des vidéos en cours dans `%APPDATA%\SHADE\reprises.json`. Couper l’option efface ce fichier.
+- Sans cette option, aucun historique de lecture. Aucune requête sur Internet.
+
+**Lecteur par défaut de Windows** : centre de commande, Explorateur, « Lecteur vidéo et audio par défaut », puis choisissez SHADE dans les Paramètres. Windows ne laisse aucune application faire ce choix à votre place. « Retirer » efface la déclaration.
 
 | Raccourci | Effet |
 |---|---|

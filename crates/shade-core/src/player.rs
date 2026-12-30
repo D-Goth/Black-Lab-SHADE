@@ -43,11 +43,12 @@ pub fn clock(s: f64) -> String {
 pub struct PlayerConfig {
     pub volume: f32,
     pub muet: bool,
+    pub reprise: bool,
 }
 
 impl Default for PlayerConfig {
     fn default() -> Self {
-        Self { volume: 0.8, muet: false }
+        Self { volume: 0.8, muet: false, reprise: false }
     }
 }
 
@@ -62,6 +63,66 @@ impl PlayerConfig {
         crate::config::write_json(self, p)
     }
 }
+
+// [LEC-07]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Marks(pub Vec<Mark>);
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Mark {
+    pub fichier: String,
+    pub temps: f64,
+}
+
+impl Marks {
+    pub fn load(p: &Path) -> Self {
+        std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    pub fn save(&self, p: &Path) -> Result<(), ConfigError> {
+        crate::config::write_json(self, p)
+    }
+
+    pub fn of(&self, file: &str) -> Option<f64> {
+        self.0.iter().find(|m| m.fichier == file).map(|m| m.temps).filter(|t| t.is_finite() && *t > 0.0)
+    }
+
+    // [LEC-08]
+    pub fn note(&mut self, file: &str, time: f64, length: f64) {
+        self.0.retain(|m| m.fichier != file);
+        if length >= 120.0 && time >= 20.0 && time < length * 0.95 {
+            self.0.insert(0, Mark { fichier: file.into(), temps: (time * 10.0).round() / 10.0 });
+        }
+        self.0.truncate(100);
+    }
+}
+
+// [LEC-09]
+pub const CLAIMED: [(&str, Kind); 21] = [
+    ("mp4", Kind::Video),
+    ("mkv", Kind::Video),
+    ("avi", Kind::Video),
+    ("mov", Kind::Video),
+    ("webm", Kind::Video),
+    ("wmv", Kind::Video),
+    ("flv", Kind::Video),
+    ("m4v", Kind::Video),
+    ("mpg", Kind::Video),
+    ("mpeg", Kind::Video),
+    ("m2ts", Kind::Video),
+    ("ogv", Kind::Video),
+    ("3gp", Kind::Video),
+    ("mp3", Kind::Audio),
+    ("flac", Kind::Audio),
+    ("wav", Kind::Audio),
+    ("ogg", Kind::Audio),
+    ("opus", Kind::Audio),
+    ("m4a", Kind::Audio),
+    ("aac", Kind::Audio),
+    ("wma", Kind::Audio),
+];
 
 // [LEC-05]
 pub fn part(b: Box2, x: f32) -> f32 {
@@ -108,8 +169,26 @@ mod tests {
     fn reglages() {
         let p = std::env::temp_dir().join(format!("shade-lecteur-{}.json", std::process::id()));
         std::fs::write(&p, "{\"volume\":7}").unwrap();
-        assert_eq!(PlayerConfig::load(&p), PlayerConfig { volume: 1.0, muet: false });
+        assert_eq!(PlayerConfig::load(&p), PlayerConfig { volume: 1.0, ..Default::default() });
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn reprises() {
+        let mut m = Marks::default();
+        m.note("a", 50.0, 600.0);
+        m.note("b", 5.0, 600.0);
+        m.note("c", 50.0, 90.0);
+        assert_eq!((m.of("a"), m.of("b"), m.of("c")), (Some(50.0), None, None));
+        m.note("a", 590.0, 600.0);
+        assert_eq!(m.of("a"), None);
+        (0..150).for_each(|i| m.note(&i.to_string(), 60.0, 600.0));
+        assert_eq!((m.0.len(), m.0[0].fichier.as_str()), (100, "149"));
+    }
+
+    #[test]
+    fn types_declares() {
+        assert!(CLAIMED.iter().all(|(e, k)| kind(&format!("x.{e}")) == Some(*k)));
     }
 
     #[test]

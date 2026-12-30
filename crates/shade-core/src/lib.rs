@@ -22,6 +22,7 @@ pub mod paint;
 pub mod player;
 pub mod snip;
 pub mod spectrum;
+pub mod subs;
 pub mod tasks;
 pub mod transfer;
 pub mod tray;

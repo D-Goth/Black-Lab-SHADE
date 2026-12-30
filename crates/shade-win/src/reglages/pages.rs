@@ -7,6 +7,7 @@ use shade_core::wall::{Reel, Wallpaper};
 use shade_win::{assist, fond, look, police, screen, sys};
 
 use crate::fichiers::ops;
+use crate::lecteur::defaut;
 use crate::{capture, depart, host, maj, session, trace};
 
 pub const PAGES: [(&str, &str); 9] = [
@@ -123,6 +124,8 @@ pub enum Go {
     Snip,
     SnipFolder,
     SnipOpen,
+    Player,
+    Forget,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -182,6 +185,7 @@ pub struct State {
     pub depart: bool,
     pub follow: bool,
     pub default: bool,
+    pub player: bool,
     pub bar: bool,
     pub modules: bool,
     pub screens: Vec<(bool, Wallpaper)>,
@@ -199,6 +203,7 @@ impl State {
             depart: depart::on(),
             follow: assist::linked(),
             default: ops::is_default(),
+            player: defaut::declared(),
             bar: host::running(host::Part::Bar),
             modules: host::running(host::Part::Modules),
             screens: screen::monitors().iter().map(|m| (m.primary, fond::kept(m))).collect(),
@@ -419,7 +424,17 @@ impl State {
                     line("Lire vidéos et musique dans SHADE", "Moteur de Windows, et celui de VLC s’il est installé.", vec![switch(f.lecteur, Flag::Player)]),
                 ],
             },
-            Section { title: "Windows", lines: vec![line("Ouvrir les dossiers et Win+E avec SHADE", "", vec![switch(self.default, Flag::Default)])] },
+            Section {
+                title: "Windows",
+                lines: vec![
+                    line("Ouvrir les dossiers et Win+E avec SHADE", "", vec![switch(self.default, Flag::Default)]),
+                    line(
+                        "Lecteur vidéo et audio par défaut",
+                        "SHADE se propose, vous le choisissez dans les Paramètres de Windows.",
+                        if self.player { vec![push("Retirer", Go::Forget), push("Choisir…", Go::Player)] } else { vec![push("Choisir…", Go::Player)] },
+                    ),
+                ],
+            },
         ]
     }
 

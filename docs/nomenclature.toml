@@ -98,7 +98,11 @@ CPG = "Compagnon (shade-core)"
 VIS = "Visionneuse d’images (shade-core)"
 VIF = "Visionneuse d’images"
 LEC = "Lecteur (shade-core)"
+SST = "Sous-titres (shade-core)"
 LCT = "Lecteur vidéo et audio"
+LFI = "Lecteur : pochettes et titres"
+LTO = "Lecteur : touches multimédia"
+LDF = "Lecteur : application par défaut"
 LEI = "Lecteur : affichage de l’image"
 LMF = "Lecteur : moteur de Windows"
 LVL = "Lecteur : moteur de VLC"
@@ -4825,3 +4829,103 @@ definition = "Images décodées, affichées et perdues par VLC."
 [codes.LCT-26]
 titre = "Copie des informations de lecture"
 definition = "Sans nom de fichier ni chemin, pour signaler un problème."
+
+[codes.SST-01]
+titre = "Une réplique"
+definition = "Début et fin en secondes."
+
+[codes.SST-02]
+titre = "Encodage d’un fichier"
+definition = "UTF-8, UTF-16 ou Windows-1252."
+
+[codes.SST-03]
+titre = "Moment écrit dans un fichier"
+definition = "Heures facultatives, virgule ou point."
+
+[codes.SST-04]
+titre = "Lecture SRT et VTT"
+definition = "Les balises de mise en forme sont retirées."
+
+[codes.SST-05]
+titre = "Répliques à un moment"
+definition = "Plusieurs peuvent se chevaucher."
+
+[codes.SST-06]
+titre = "Sous-titres d’une vidéo"
+definition = "Même nom que la vidéo, langue facultative : « film.fr.srt »."
+
+[codes.SST-07]
+titre = "Contour du texte"
+definition = "Épaissit le texte pour le détacher de l’image."
+
+[codes.LEC-07]
+titre = "Vidéos en cours"
+definition = "Fichier reprises.json, écrit seulement si l’option est activée."
+
+[codes.LEC-08]
+titre = "Moment à retenir"
+definition = "Vidéos de deux minutes ou plus, ni au tout début ni à la fin. Cent au plus."
+
+[codes.LEC-09]
+titre = "Types proposés à Windows"
+definition = "Sans « ts », partagé avec TypeScript."
+
+[codes.LCT-27]
+titre = "Touches multimédia"
+definition = "Une même touche peut arriver par deux chemins : la seconde est ignorée."
+
+[codes.LCT-28]
+titre = "Titre et pochette reçus"
+definition = "Transmis aussi à Windows, pour le module Média."
+
+[codes.LCT-29]
+titre = "Choix des sous-titres"
+definition = "Le français d’abord."
+
+[codes.LCT-30]
+titre = "Affichage des sous-titres"
+definition = "Fenêtre posée sur l’image, transparente à la souris."
+
+[codes.LCT-31]
+titre = "Reprise d’une vidéo"
+definition = "Option coupée au départ. La couper efface la liste."
+
+[codes.LFI-01]
+titre = "Fiche d’un fichier"
+definition = "Titre, artiste, album et pochette."
+
+[codes.LFI-02]
+titre = "Lecture de la fiche"
+definition = "Par Windows, sur un fil à part. Sans pochette dans le fichier, celle du dossier est prise."
+
+[codes.LTO-01]
+titre = "Commandes multimédia de Windows"
+definition = "Reçues même si le lecteur est derrière une autre fenêtre."
+
+[codes.LTO-02]
+titre = "État transmis à Windows"
+definition = "État transmis à Windows."
+
+[codes.LTO-03]
+titre = "Titre transmis à Windows"
+definition = "Titre transmis à Windows."
+
+[codes.LDF-01]
+titre = "SHADE est déclaré"
+definition = "SHADE est déclaré."
+
+[codes.LDF-02]
+titre = "Déclaration à Windows"
+definition = "Dans la partie du registre du compte, sans droits d’administrateur."
+
+[codes.LDF-03]
+titre = "Retrait"
+definition = "Efface tout ce que la déclaration a écrit."
+
+[codes.LDF-04]
+titre = "Chemin réparé"
+definition = "Si shade.exe a été déplacé."
+
+[codes.LDF-05]
+titre = "Choix du lecteur par défaut"
+definition = "Windows réserve ce choix à l’utilisateur : SHADE ouvre seulement la page des Paramètres."

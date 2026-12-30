@@ -120,8 +120,12 @@ ne pas le modifier à la main.
 | [`CPG`](#cpg) | Compagnon (shade-core) | 6 |
 | [`VIS`](#vis) | Visionneuse d’images (shade-core) | 9 |
 | [`VIF`](#vif) | Visionneuse d’images | 19 |
-| [`LEC`](#lec) | Lecteur (shade-core) | 6 |
-| [`LCT`](#lct) | Lecteur vidéo et audio | 26 |
+| [`LEC`](#lec) | Lecteur (shade-core) | 9 |
+| [`SST`](#sst) | Sous-titres (shade-core) | 7 |
+| [`LCT`](#lct) | Lecteur vidéo et audio | 31 |
+| [`LFI`](#lfi) | Lecteur : pochettes et titres | 2 |
+| [`LTO`](#lto) | Lecteur : touches multimédia | 3 |
+| [`LDF`](#ldf) | Lecteur : application par défaut | 5 |
 | [`LEI`](#lei) | Lecteur : affichage de l’image | 6 |
 | [`LMF`](#lmf) | Lecteur : moteur de Windows | 9 |
 | [`LVL`](#lvl) | Lecteur : moteur de VLC | 9 |
@@ -14699,7 +14703,7 @@ pub fn give_back() {
 
 Lance le gardien hors du groupe de la barre, pour qu’il lui survive.
 
-`crates/shade-win/src/host.rs` ligne 417
+`crates/shade-win/src/host.rs` ligne 418
 
 ```rust
 pub fn start_guard() -> bool {
@@ -14721,7 +14725,7 @@ pub fn start_guard() -> bool {
 
 Attend la fin de la barre, même en cas de plantage, puis remet Windows en état.
 
-`crates/shade-win/src/host.rs` ligne 438
+`crates/shade-win/src/host.rs` ligne 439
 
 ```rust
 pub fn guard(pid: Option<u32>) {
@@ -15688,6 +15692,7 @@ fn adopt() {
         let _ = fichiers::ops::set_default(true);
     }
     depart::refresh();
+    lecteur::defaut::repair();
     taches::repair();
 }
 ```
@@ -15696,7 +15701,7 @@ fn adopt() {
 
 Icône près de l’horloge de Windows.
 
-`crates/shade-win/src/host.rs` ligne 292
+`crates/shade-win/src/host.rs` ligne 293
 
 ```rust
 fn tray(h: HWND, on: bool) {
@@ -15718,7 +15723,7 @@ fn tray(h: HWND, on: bool) {
 
 Parties, apparence et démarrage.
 
-`crates/shade-win/src/host.rs` ligne 330
+`crates/shade-win/src/host.rs` ligne 331
 
 ```rust
 fn open_menu() {
@@ -15740,7 +15745,7 @@ fn open_menu() {
 
 Messages de l’hôte.
 
-`crates/shade-win/src/host.rs` ligne 364
+`crates/shade-win/src/host.rs` ligne 365
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -19921,7 +19926,7 @@ Centre de commande
 
 Réglages à deux états du centre de commande.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 24
+`crates/shade-win/src/reglages/pages.rs` ligne 25
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19943,7 +19948,7 @@ pub enum Flag {
 
 Réglages chiffrés, avec bornes, pas et unité.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 57
+`crates/shade-win/src/reglages/pages.rs` ligne 58
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19962,7 +19967,7 @@ pub enum Knob {
 
 Réglages à choisir dans un menu.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 87
+`crates/shade-win/src/reglages/pages.rs` ligne 88
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19983,7 +19988,7 @@ pub enum List {
 
 Actions et saisies ouvertes depuis le centre de commande.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 101
+`crates/shade-win/src/reglages/pages.rs` ligne 102
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20005,7 +20010,7 @@ pub enum Go {
 
 Interrupteur, curseur, liste, bouton ou couleurs.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 142
+`crates/shade-win/src/reglages/pages.rs` ligne 145
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -20022,7 +20027,7 @@ pub enum Ctl {
 
 Lecture des trois fichiers de réglages et de l’état des parties.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 176
+`crates/shade-win/src/reglages/pages.rs` ligne 179
 
 ```rust
 pub struct State {
@@ -20033,10 +20038,10 @@ pub struct State {
     pub depart: bool,
     pub follow: bool,
     pub default: bool,
+    pub player: bool,
     pub bar: bool,
     pub modules: bool,
     pub screens: Vec<(bool, Wallpaper)>,
-    pub reel: Reel,
 …
 ```
 
@@ -20044,7 +20049,7 @@ pub struct State {
 
 Contenu de chaque page, construit à partir de l’état.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 234
+`crates/shade-win/src/reglages/pages.rs` ligne 239
 
 ```rust
 pub fn page(&self, n: usize) -> Vec<Section> {
@@ -20066,7 +20071,7 @@ pub fn page(&self, n: usize) -> Vec<Section> {
 
 Une seule fenêtre, sur son propre fil. Une seconde demande la ramène devant.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 43
+`crates/shade-win/src/reglages/mod.rs` ligne 44
 
 ```rust
 pub fn open() {
@@ -20078,7 +20083,7 @@ pub fn open() {
 
 Création, icône et boucle des messages.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 128
+`crates/shade-win/src/reglages/mod.rs` ligne 129
 
 ```rust
 fn run() -> Option<()> {
@@ -20100,7 +20105,7 @@ fn run() -> Option<()> {
 
 Souris, clavier et changements venus des autres parties.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 174
+`crates/shade-win/src/reglages/mod.rs` ligne 175
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -20122,7 +20127,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Applique une commande, hors de l’accès à la fenêtre.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 227
+`crates/shade-win/src/reglages/mod.rs` ligne 228
 
 ```rust
 fn obey(h: HWND, c: Cmd) {
@@ -20144,7 +20149,7 @@ fn obey(h: HWND, c: Cmd) {
 
 Écrit le fichier puis prévient les fenêtres ouvertes.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 329
+`crates/shade-win/src/reglages/mod.rs` ligne 330
 
 ```rust
 fn prefs(f: impl FnOnce(&mut FilesConfig)) {
@@ -20162,7 +20167,7 @@ fn prefs(f: impl FnOnce(&mut FilesConfig)) {
 
 Menu placé sous le bouton.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 340
+`crates/shade-win/src/reglages/mod.rs` ligne 341
 
 ```rust
 fn choose(l: List, cmd: Cmd) {
@@ -20184,7 +20189,7 @@ fn choose(l: List, cmd: Cmd) {
 
 Écrit le réglage dans la partie concernée.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 460
+`crates/shade-win/src/reglages/mod.rs` ligne 469
 
 ```rust
 fn write(k: Knob, v: f32) {
@@ -20204,7 +20209,7 @@ fn write(k: Knob, v: f32) {
 
 Fenêtre centrée, limitée à la place libre de l’écran.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 506
+`crates/shade-win/src/reglages/mod.rs` ligne 515
 
 ```rust
 fn fit(&mut self, middle: bool) {
@@ -20221,7 +20226,7 @@ fn fit(&mut self, middle: bool) {
 
 Reprend l’échelle et le verre de l’écran d’arrivée.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 525
+`crates/shade-win/src/reglages/mod.rs` ligne 534
 
 ```rust
 fn settle(&mut self) {
@@ -20242,7 +20247,7 @@ fn settle(&mut self) {
 
 Reprend les réglages changés ailleurs, sauf pendant un glissement.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 539
+`crates/shade-win/src/reglages/mod.rs` ligne 548
 
 ```rust
 fn reread(&mut self) {
@@ -20263,7 +20268,7 @@ fn reread(&mut self) {
 
 Limite les écritures pendant qu’un curseur bouge.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 591
+`crates/shade-win/src/reglages/mod.rs` ligne 600
 
 ```rust
 fn flush(&mut self) {
@@ -20283,7 +20288,7 @@ fn flush(&mut self) {
 
 Curseurs, défilement, déplacement de la fenêtre et clics.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 604
+`crates/shade-win/src/reglages/mod.rs` ligne 613
 
 ```rust
 fn down(&mut self, p: (f32, f32)) -> Option<Cmd> {
@@ -20305,7 +20310,7 @@ fn down(&mut self, p: (f32, f32)) -> Option<Cmd> {
 
 Pages aux flèches, éléments avec Tab, action avec Espace ou Entrée, Échap pour fermer.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 665
+`crates/shade-win/src/reglages/mod.rs` ligne 674
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY) -> Option<Cmd> {
@@ -20327,7 +20332,7 @@ fn key(&mut self, k: VIRTUAL_KEY) -> Option<Cmd> {
 
 Volet des pages, titre et cartes défilantes.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 718
+`crates/shade-win/src/reglages/mod.rs` ligne 727
 
 ```rust
 fn draw(&mut self) {
@@ -20349,7 +20354,7 @@ fn draw(&mut self) {
 
 Libellé, note et éléments alignés à droite.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 813
+`crates/shade-win/src/reglages/mod.rs` ligne 822
 
 ```rust
 fn line(&mut self, r: Box2, l: &pages::Line) {
@@ -20371,7 +20376,7 @@ fn line(&mut self, r: Box2, l: &pages::Line) {
 
 Dessin et zone cliquable de chaque élément.
 
-`crates/shade-win/src/reglages/mod.rs` ligne 832
+`crates/shade-win/src/reglages/mod.rs` ligne 841
 
 ```rust
 fn ctl(&mut self, right: f32, mid: f32, c: &Ctl) -> f32 {
@@ -20393,7 +20398,7 @@ fn ctl(&mut self, right: f32, mid: f32, c: &Ctl) -> f32 {
 
 Image de chaque écran, présentation et diaporama.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 284
+`crates/shade-win/src/reglages/pages.rs` ligne 289
 
 ```rust
 fn walls(&self) -> Vec<Section> {
@@ -20415,7 +20420,7 @@ fn walls(&self) -> Vec<Section> {
 
 Réglages de la touche, de la retouche et du dossier.
 
-`crates/shade-win/src/reglages/pages.rs` ligne 426
+`crates/shade-win/src/reglages/pages.rs` ligne 441
 
 ```rust
 fn snips(&self) -> Vec<Section> {
@@ -21150,6 +21155,7 @@ Volume et son coupé, dans lecteur.json. Aucun historique de lecture.
 pub struct PlayerConfig {
     pub volume: f32,
     pub muet: bool,
+    pub reprise: bool,
 }
 ```
 
@@ -21157,7 +21163,7 @@ pub struct PlayerConfig {
 
 Entre 0 et 1.
 
-`crates/shade-core/src/player.rs` ligne 66
+`crates/shade-core/src/player.rs` ligne 127
 
 ```rust
 pub fn part(b: Box2, x: f32) -> f32 {
@@ -21169,7 +21175,7 @@ pub fn part(b: Box2, x: f32) -> f32 {
 
 Masque des commandes en plein écran.
 
-`crates/shade-core/src/player.rs` ligne 71
+`crates/shade-core/src/player.rs` ligne 132
 
 ```rust
 pub fn corner(w: i32, h: i32, r: f32, alpha: f32) -> Vec<u8> {
@@ -21184,6 +21190,193 @@ pub fn corner(w: i32, h: i32, r: f32, alpha: f32) -> Vec<u8> {
         }
     }
     out
+…
+```
+
+### [LEC-07] Vidéos en cours
+
+Fichier reprises.json, écrit seulement si l’option est activée.
+
+`crates/shade-core/src/player.rs` ligne 67
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Marks(pub Vec<Mark>);
+```
+
+### [LEC-08] Moment à retenir
+
+Vidéos de deux minutes ou plus, ni au tout début ni à la fin. Cent au plus.
+
+`crates/shade-core/src/player.rs` ligne 92
+
+```rust
+pub fn note(&mut self, file: &str, time: f64, length: f64) {
+    self.0.retain(|m| m.fichier != file);
+    if length >= 120.0 && time >= 20.0 && time < length * 0.95 {
+        self.0.insert(0, Mark { fichier: file.into(), temps: (time * 10.0).round() / 10.0 });
+    }
+    self.0.truncate(100);
+}
+```
+
+### [LEC-09] Types proposés à Windows
+
+Sans « ts », partagé avec TypeScript.
+
+`crates/shade-core/src/player.rs` ligne 102
+
+```rust
+pub const CLAIMED: [(&str, Kind); 21] = [
+    ("mp4", Kind::Video),
+    ("mkv", Kind::Video),
+    ("avi", Kind::Video),
+    ("mov", Kind::Video),
+    ("webm", Kind::Video),
+    ("wmv", Kind::Video),
+    ("flv", Kind::Video),
+    ("m4v", Kind::Video),
+    ("mpg", Kind::Video),
+    ("mpeg", Kind::Video),
+    ("m2ts", Kind::Video),
+…
+```
+
+
+## SST
+
+Sous-titres (shade-core)
+
+### [SST-01] Une réplique
+
+Début et fin en secondes.
+
+`crates/shade-core/src/subs.rs` ligne 1
+
+```rust
+#[derive(Debug, Clone, PartialEq)]
+pub struct Line {
+    pub from: f64,
+    pub to: f64,
+    pub text: String,
+}
+```
+
+### [SST-02] Encodage d’un fichier
+
+UTF-8, UTF-16 ou Windows-1252.
+
+`crates/shade-core/src/subs.rs` ligne 9
+
+```rust
+pub fn decode(b: &[u8]) -> String {
+    let wide = |b: &[u8], f: fn([u8; 2]) -> u16| String::from_utf16_lossy(&b.as_chunks::<2>().0.iter().map(|c| f(*c)).collect::<Vec<_>>());
+    match b {
+        [0xEF, 0xBB, 0xBF, r @ ..] => String::from_utf8_lossy(r).into_owned(),
+        [0xFF, 0xFE, r @ ..] => wide(r, u16::from_le_bytes),
+        [0xFE, 0xFF, r @ ..] => wide(r, u16::from_be_bytes),
+        _ => match std::str::from_utf8(b) {
+            Ok(t) => t.into(),
+            Err(_) => b.iter().map(|c| latin(*c)).collect(),
+        },
+    }
+}
+```
+
+### [SST-03] Moment écrit dans un fichier
+
+Heures facultatives, virgule ou point.
+
+`crates/shade-core/src/subs.rs` ligne 31
+
+```rust
+fn moment(t: &str) -> Option<f64> {
+    let t = t.trim().replace(',', ".");
+    let mut s = 0.0;
+    for p in t.split(':') {
+        s = s * 60.0 + p.trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0)?;
+    }
+    Some(s)
+}
+```
+
+### [SST-04] Lecture SRT et VTT
+
+Les balises de mise en forme sont retirées.
+
+`crates/shade-core/src/subs.rs` ligne 56
+
+```rust
+pub fn parse(t: &str) -> Vec<Line> {
+    let mut v: Vec<Line> = Vec::new();
+    let mut open: Option<Line> = None;
+    let close = |l: Option<Line>, v: &mut Vec<Line>| {
+        if let Some(mut l) = l {
+            l.text = plain(l.text.trim_end());
+            if !l.text.trim().is_empty() && l.to > l.from {
+                v.push(l);
+            }
+        }
+    };
+    for l in t.lines() {
+…
+```
+
+### [SST-05] Répliques à un moment
+
+Plusieurs peuvent se chevaucher.
+
+`crates/shade-core/src/subs.rs` ligne 87
+
+```rust
+pub fn at(v: &[Line], t: f64) -> String {
+    let n = v.partition_point(|l| l.from <= t);
+    v[n.saturating_sub(12)..n].iter().filter(|l| l.to > t).map(|l| l.text.as_str()).collect::<Vec<_>>().join("\n")
+}
+```
+
+### [SST-06] Sous-titres d’une vidéo
+
+Même nom que la vidéo, langue facultative : « film.fr.srt ».
+
+`crates/shade-core/src/subs.rs` ligne 93
+
+```rust
+pub fn belongs(film: &str, sub: &str) -> Option<String> {
+    let (stem, ext) = sub.rsplit_once('.')?;
+    if !["srt", "vtt"].iter().any(|e| ext.eq_ignore_ascii_case(e)) {
+        return None;
+    }
+    let own = film.rsplit_once('.').map_or(film, |f| f.0).to_lowercase();
+    let rest = stem.to_lowercase();
+    let rest = rest.strip_prefix(&own)?;
+    match rest.trim_start_matches(['.', '_', '-', ' ']) {
+        "" => Some("Sous-titres".into()),
+        _ if !rest.starts_with(['.', '_', '-', ' ']) => None,
+        "fr" | "fre" | "fra" | "french" => Some("Français".into()),
+…
+```
+
+### [SST-07] Contour du texte
+
+Épaissit le texte pour le détacher de l’image.
+
+`crates/shade-core/src/subs.rs` ligne 111
+
+```rust
+pub fn halo(cover: &[u8], w: usize, h: usize, r: usize) -> Vec<u8> {
+    let run = |src: &[u8], step: usize, len: usize, lines: usize, jump: usize| {
+        let mut out = vec![0; src.len()];
+        for l in 0..lines {
+            for i in 0..len {
+                let (a, b) = (i.saturating_sub(r), (i + r + 1).min(len));
+                out[l * jump + i * step] = (a..b).map(|j| src[l * jump + j * step]).max().unwrap_or(0);
+            }
+        }
+        out
+    };
+    if w * h != cover.len() || w == 0 {
 …
 ```
 
@@ -21235,7 +21428,7 @@ pub trait Engine {
 
 Fichiers acceptés.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 55
+`crates/shade-win/src/lecteur/mod.rs` ligne 67
 
 ```rust
 pub fn accepts(p: &Path) -> bool {
@@ -21251,7 +21444,7 @@ pub fn accepts(p: &Path) -> bool {
 
 Le lecteur est un processus à part : un décodeur qui plante n’emporte pas la barre.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 69
+`crates/shade-win/src/lecteur/mod.rs` ligne 81
 
 ```rust
 pub fn open(p: &Path) {
@@ -21266,7 +21459,7 @@ pub fn open(p: &Path) {
 
 Ce que montrent les commandes.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 116
+`crates/shade-win/src/lecteur/mod.rs` ligne 133
 
 ```rust
 struct Shown {
@@ -21288,7 +21481,7 @@ struct Shown {
 
 Voisins du fichier ouvert, dans l’ordre des noms.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 182
+`crates/shade-win/src/lecteur/mod.rs` ligne 213
 
 ```rust
 fn siblings(p: &Path) -> Vec<PathBuf> {
@@ -21310,7 +21503,7 @@ fn siblings(p: &Path) -> Vec<PathBuf> {
 
 Un second fichier s’ouvre dans le lecteur déjà ouvert.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 198
+`crates/shade-win/src/lecteur/mod.rs` ligne 229
 
 ```rust
 pub fn main(path: Option<PathBuf>) {
@@ -21332,7 +21525,7 @@ pub fn main(path: Option<PathBuf>) {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 340
+`crates/shade-win/src/lecteur/mod.rs` ligne 372
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -21354,7 +21547,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Boutons.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 505
+`crates/shade-win/src/lecteur/mod.rs` ligne 561
 
 ```rust
 fn press(h: HWND, x: Hit, mouse: bool) {
@@ -21376,7 +21569,7 @@ fn press(h: HWND, x: Hit, mouse: bool) {
 
 Plein écran.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 525
+`crates/shade-win/src/lecteur/mod.rs` ligne 581
 
 ```rust
 fn full(h: HWND) {
@@ -21398,21 +21591,21 @@ fn full(h: HWND) {
 
 Pistes, sous-titres, vitesse et moteur.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 559
+`crates/shade-win/src/lecteur/mod.rs` ligne 615
 
 ```rust
 fn options(h: HWND, mouse: bool) {
-    let Some((p, tracks, rate, by, at)) = with(|a| {
+    let Some((p, tracks, rate, by, resume, at)) = with(|a| {
         let b = a.hits.iter().find(|x| x.1 == Hit::Menu).map(|x| x.0).unwrap_or_default();
-        (a.path(), a.engine.as_ref().map(|e| e.tracks()).unwrap_or_default(), a.rate, a.by, (b.x + b.w / 2.0, b.y))
+        let mut t = a.engine.as_ref().map(|e| e.tracks()).unwrap_or_default();
+        if a.by == By::Windows && !a.subs.is_empty() {
+            t.words.push(Track { id: -1, name: "Aucun".into(), on: a.sub.is_none() });
+            t.words.extend(a.subs.iter().enumerate().map(|(i, s)| Track { id: i as i32, name: s.0.clone(), on: a.sub == Some(i) }));
+        }
+        (a.path(), t, a.rate, a.by, a.cfg.reprise, (b.x + b.w / 2.0, b.y))
     }) else {
         return;
     };
-    let Some(p) = p else { return };
-    let list = |v: Vec<Track>, f: fn(i32) -> Act| v.into_iter().map(|t| Row::new(&t.name.replace('\t', " "), f(t.id)).check(t.on)).collect::<Vec<_>>();
-    let mut v = Vec::new();
-    if tracks.sound.len() > 1 {
-        v.push(Row::sub("Piste audio", list(tracks.sound, Act::Sound)).icon(icons::VOLUME));
 …
 ```
 
@@ -21420,7 +21613,7 @@ fn options(h: HWND, mouse: bool) {
 
 Place de l’image.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 691
+`crates/shade-win/src/lecteur/mod.rs` ligne 770
 
 ```rust
 fn film(&self) -> Box2 {
@@ -21433,7 +21626,7 @@ fn film(&self) -> Box2 {
 
 Ouvrir un fichier.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 731
+`crates/shade-win/src/lecteur/mod.rs` ligne 810
 
 ```rust
 fn show(&mut self, p: PathBuf) {
@@ -21451,12 +21644,13 @@ fn show(&mut self, p: PathBuf) {
 
 Une surface d’image neuve à chaque fichier.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 765
+`crates/shade-win/src/lecteur/mod.rs` ligne 850
 
 ```rust
 fn begin(&mut self) {
     let Some(p) = self.path() else { return };
     self.stop();
+    self.file = Some(p.clone());
     (self.tuned, self.lived, self.since) = (false, false, Instant::now());
     let made = unsafe {
         CreateWindowExW(WINDOW_EX_STYLE(0), SCREEN, None, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 16, 16, Some(self.hwnd), None, None, None)
@@ -21465,7 +21659,6 @@ fn begin(&mut self) {
     match self.by {
         By::Windows => match media::Player::new(self.hwnd, self.screen, &p, self.turn) {
             Ok(e) => self.engine = Some(Box::new(e)),
-            Err(e) => return self.relay(&e.message()),
 …
 ```
 
@@ -21473,7 +21666,7 @@ fn begin(&mut self) {
 
 VLC prend la suite si Windows échoue, sauf si un moteur a été choisi dans le menu.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 795
+`crates/shade-win/src/lecteur/mod.rs` ligne 881
 
 ```rust
 fn relay(&mut self, why: &str) {
@@ -21495,7 +21688,7 @@ fn relay(&mut self, why: &str) {
 
 Cinq fois par seconde : erreurs, fin, morceau suivant.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 814
+`crates/shade-win/src/lecteur/mod.rs` ligne 900
 
 ```rust
 fn look(&mut self) {
@@ -21508,8 +21701,8 @@ fn look(&mut self) {
     if s == State::Ended && !self.lived && e.length() <= 0.0 {
         return self.relay("Le fichier est abîmé ou son format est inconnu.");
     }
-    self.lived |= live && (e.length() > 0.0 || e.time() > 0.0);
     let shape = e.shape();
+    if !self.lived && live && (e.length() > 0.0 || e.time() > 0.0) {
 …
 ```
 
@@ -21517,7 +21710,7 @@ fn look(&mut self) {
 
 Pendant une vidéo seulement.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 860
+`crates/shade-win/src/lecteur/mod.rs` ligne 954
 
 ```rust
 fn stay(&mut self, on: bool) {
@@ -21533,7 +21726,7 @@ fn stay(&mut self, on: bool) {
 
 Commandes.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 925
+`crates/shade-win/src/lecteur/mod.rs` ligne 1028
 
 ```rust
 fn go(&mut self, x: Hit) {
@@ -21555,7 +21748,7 @@ fn go(&mut self, x: Hit) {
 
 Clavier.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1016
+`crates/shade-win/src/lecteur/mod.rs` ligne 1271
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY) -> Option<Hit> {
@@ -21577,7 +21770,7 @@ fn key(&mut self, k: VIRTUAL_KEY) -> Option<Hit> {
 
 Le temps change au relâchement, le volume tout de suite.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1054
+`crates/shade-win/src/lecteur/mod.rs` ligne 1309
 
 ```rust
 fn down(&mut self, p: (f32, f32)) {
@@ -21592,7 +21785,7 @@ fn down(&mut self, p: (f32, f32)) {
 
 Fenêtre posée sur l’image, transparente à la souris.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1127
+`crates/shade-win/src/lecteur/mod.rs` ligne 1382
 
 ```rust
 fn steer(&mut self) {
@@ -21614,7 +21807,7 @@ fn steer(&mut self) {
 
 Dessin de la fenêtre.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1178
+`crates/shade-win/src/lecteur/mod.rs` ligne 1433
 
 ```rust
 fn draw(&mut self) {
@@ -21636,21 +21829,21 @@ fn draw(&mut self) {
 
 Musique, chargement ou erreur.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1240
+`crates/shade-win/src/lecteur/mod.rs` ligne 1498
 
 ```rust
 fn cover(&mut self, film: Box2, name: &str, kind: Option<Kind>, ink: Color) {
     let k = self.k;
-    let (f, b) = (&mut self.frame, &mut self.brush);
-    let side = (film.h * 0.52).min(220.0 * k).max(40.0 * k);
-    let mid = film.x + film.w / 2.0;
-    let r = Box2::new(mid - side / 2.0, film.y + (film.h - side) / 2.0 - 22.0 * k, side, side);
-    f.round(b, r, 26.0 * k, self.accent.alpha(0.16));
-    let i = side * 0.44;
-    let icon = if kind == Some(Kind::Audio) { icons::MUSIC } else { icons::FILM };
-    f.icon(b, icon, r.x + (side - i) / 2.0, r.y + (side - i) / 2.0, i, self.accent, false);
-    let under = match (&self.failed, &self.note, self.engine.is_some()) {
-        (Some(t), ..) | (_, Some(t), _) => t.clone(),
+    let side = (film.h * 0.56).min(300.0 * k).max(40.0 * k).round();
+    if self.art.as_ref().is_none_or(|a| a.0 != side as u32) {
+        self.art = self.card.cover.clone().and_then(|c| image::fit(c, side as u32, side as u32, true)).map(|mut c| {
+            let m = player::corner(side as i32, side as i32, 22.0 * k, 1.0);
+            for (p, a) in c.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(m) {
+                p.iter_mut().for_each(|v| *v = (*v as u32 * a as u32 / 255) as u8);
+            }
+            (side as u32, c)
+        });
+    }
 …
 ```
 
@@ -21658,7 +21851,7 @@ fn cover(&mut self, film: Box2, name: &str, kind: Option<Kind>, ink: Color) {
 
 Dessin des commandes.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1270
+`crates/shade-win/src/lecteur/mod.rs` ligne 1549
 
 ```rust
 fn controls(f: &mut Frame, b: &mut Brush, r: Box2, k: f32, s: &Shown) -> Vec<(Box2, Hit)> {
@@ -21680,7 +21873,7 @@ fn controls(f: &mut Frame, b: &mut Brush, r: Box2, k: f32, s: &Shown) -> Vec<(Bo
 
 La surface suit les proportions de la vidéo. Les bandes noires sont dessinées par SHADE, opaques.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 710
+`crates/shade-win/src/lecteur/mod.rs` ligne 789
 
 ```rust
 fn fit(&mut self) {
@@ -21702,7 +21895,7 @@ fn fit(&mut self) {
 
 Sans nom de fichier ni chemin, pour signaler un problème.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 998
+`crates/shade-win/src/lecteur/mod.rs` ligne 1253
 
 ```rust
 fn report(&self) {
@@ -21718,6 +21911,300 @@ fn report(&self) {
         ("Depuis l’ouverture", format!("{:.1} s", self.since.elapsed().as_secs_f32())),
     ];
 …
+```
+
+### [LCT-27] Touches multimédia
+
+Une même touche peut arriver par deux chemins : la seconde est ignorée.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1107
+
+```rust
+fn media(&mut self, x: Hit) {
+    if self.tapped.elapsed() > Duration::from_millis(300) {
+        self.tapped = Instant::now();
+        self.go(x);
+    }
+}
+```
+
+### [LCT-28] Titre et pochette reçus
+
+Transmis aussi à Windows, pour le module Média.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1126
+
+```rust
+fn carded(&mut self, c: Card) {
+    if c.turn != self.turn {
+        return;
+    }
+    self.card = c;
+    if self.card.title.is_empty() {
+        self.card.title = self.path().and_then(|p| p.file_stem().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
+    }
+    if let (Some(k), Some(g)) = (&self.keys, self.path().and_then(|p| genre(&p))) {
+        k.name(g, &self.card.title, &self.card.artist, &self.card.album, self.card.cover.as_ref());
+    }
+    self.tell();
+…
+```
+
+### [LCT-29] Choix des sous-titres
+
+Le français d’abord.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1142
+
+```rust
+fn seek_words(&mut self) {
+    (self.subs, self.sub) = (Vec::new(), None);
+    if let Some(p) = self.path().filter(|p| genre(p) == Some(Kind::Video)) {
+        let film = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        for e in p.parent().and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten() {
+            if let Some(t) = subs::belongs(&film, &e.file_name().to_string_lossy()) {
+                self.subs.push((t, e.path()));
+            }
+        }
+        self.subs.sort_by_key(|s| (s.0 != "Français", s.0 != "Sous-titres", s.0.clone()));
+        self.sub = (!self.subs.is_empty()).then_some(0);
+    }
+…
+```
+
+### [LCT-30] Affichage des sous-titres
+
+Fenêtre posée sur l’image, transparente à la souris.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1172
+
+```rust
+fn speak(&mut self) {
+    let t = match &self.engine {
+        Some(e) if self.by == By::Windows && !self.lines.is_empty() && self.live.is_some() && !self.leaving => subs::at(&self.lines, e.time()),
+        _ => String::new(),
+    };
+    let off = t.is_empty() || unsafe { IsIconic(self.hwnd) }.as_bool();
+    let f = self.film();
+    let mut o = POINT { x: f.x as i32, y: f.y as i32 };
+    let _ = unsafe { ClientToScreen(self.hwnd, &mut o) };
+    let up = self.full.is_some() && self.bars;
+    let key = (if off { String::new() } else { t }, [o.x, o.y, f.w as i32, f.h as i32, up as i32, self.k.to_bits() as i32]);
+    if key == self.said {
+…
+```
+
+### [LCT-31] Reprise d’une vidéo
+
+Option coupée au départ. La couper efface la liste.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 1214
+
+```rust
+fn mark(&mut self) {
+    self.marked = Instant::now();
+    let (Some(e), Some(p)) = (&self.engine, self.file.clone()) else { return };
+    if !self.cfg.reprise || !self.lived || genre(&p) != Some(Kind::Video) {
+        return;
+    }
+    if let Some(f) = marks() {
+        let mut m = Marks::load(&f);
+        let old = m.clone();
+        m.note(&p.to_string_lossy(), if self.seen == State::Ended { e.length() } else { e.time() }, e.length());
+        if m != old {
+            let _ = m.save(&f);
+…
+```
+
+
+## LFI
+
+Lecteur : pochettes et titres
+
+### [LFI-01] Fiche d’un fichier
+
+Titre, artiste, album et pochette.
+
+`crates/shade-win/src/lecteur/fiche.rs` ligne 21
+
+```rust
+#[derive(Default)]
+pub struct Card {
+    pub turn: usize,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub cover: Option<Pixmap>,
+}
+```
+
+### [LFI-02] Lecture de la fiche
+
+Par Windows, sur un fil à part. Sans pochette dans le fichier, celle du dossier est prise.
+
+`crates/shade-win/src/lecteur/fiche.rs` ligne 40
+
+```rust
+pub fn ask(main: HWND, p: PathBuf, kind: Option<Kind>, turn: usize) {
+    let h = main.0 as isize;
+    std::thread::spawn(move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let mut c = Card { turn, ..Default::default() };
+        if let Ok(s) = unsafe { SHGetPropertyStoreFromParsingName::<_, _, IPropertyStore>(&HSTRING::from(p.as_os_str()), None, GPS_DEFAULT) } {
+            (c.title, c.artist, c.album) = (read(&s, &TITLE), read(&s, &ARTIST), read(&s, &ALBUM));
+        }
+        if kind == Some(Kind::Audio) {
+            c.cover = cover(&p);
+        }
+        let b = Box::into_raw(Box::new(c));
+…
+```
+
+
+## LTO
+
+Lecteur : touches multimédia
+
+### [LTO-01] Commandes multimédia de Windows
+
+Reçues même si le lecteur est derrière une autre fenêtre.
+
+`crates/shade-win/src/lecteur/touches.rs` ligne 14
+
+```rust
+pub struct Keys(SystemMediaTransportControls);
+```
+
+### [LTO-02] État transmis à Windows
+
+État transmis à Windows.
+
+`crates/shade-win/src/lecteur/touches.rs` ligne 44
+
+```rust
+pub fn tell(&self, s: State, near: bool, more: bool) {
+    let _ = self.0.SetPlaybackStatus(match s {
+        State::Playing => MediaPlaybackStatus::Playing,
+        State::Paused => MediaPlaybackStatus::Paused,
+        State::Loading => MediaPlaybackStatus::Changing,
+        _ => MediaPlaybackStatus::Stopped,
+    });
+    let _ = self.0.SetIsPreviousEnabled(near);
+    let _ = self.0.SetIsNextEnabled(more);
+}
+```
+
+### [LTO-03] Titre transmis à Windows
+
+Titre transmis à Windows.
+
+`crates/shade-win/src/lecteur/touches.rs` ligne 67
+
+```rust
+pub fn name(&self, kind: Kind, title: &str, artist: &str, album: &str, cover: Option<&Pixmap>) {
+    let go = || {
+        let u = self.0.DisplayUpdater()?;
+        u.ClearAll()?;
+        if kind == Kind::Audio {
+            u.SetType(MediaPlaybackType::Music)?;
+            let m = u.MusicProperties()?;
+            m.SetTitle(&HSTRING::from(title))?;
+            m.SetArtist(&HSTRING::from(artist))?;
+            m.SetAlbumTitle(&HSTRING::from(album))?;
+        } else {
+            u.SetType(MediaPlaybackType::Video)?;
+…
+```
+
+
+## LDF
+
+Lecteur : application par défaut
+
+### [LDF-01] SHADE est déclaré
+
+SHADE est déclaré.
+
+`crates/shade-win/src/lecteur/defaut.rs` ligne 24
+
+```rust
+pub fn declared() -> bool {
+    sys::reg_text(HKEY_CURRENT_USER, LIST, "SHADE").is_some_and(|v| v == OWN)
+}
+```
+
+### [LDF-02] Déclaration à Windows
+
+Dans la partie du registre du compte, sans droits d’administrateur.
+
+`crates/shade-win/src/lecteur/defaut.rs` ligne 29
+
+```rust
+pub fn declare() -> Result<()> {
+    let exe = std::env::current_exe().map(|e| e.display().to_string()).unwrap_or_default();
+    for (k, n) in [(Kind::Video, "Vidéo"), (Kind::Audio, "Morceau de musique")] {
+        let c = format!("{CLASSES}\\{}", class(k));
+        set(&c, "", n)?;
+        set(&c, "FriendlyTypeName", n)?;
+        set(&format!("{c}\\Application"), "ApplicationName", "SHADE")?;
+        set(&format!("{c}\\DefaultIcon"), "", &format!("\"{exe}\",0"))?;
+        set(&format!("{c}\\shell\\open\\command"), "", &command())?;
+    }
+    set(OWN, "ApplicationName", "SHADE")?;
+    set(OWN, "ApplicationDescription", "Lecteur vidéo et audio de SHADE")?;
+…
+```
+
+### [LDF-03] Retrait
+
+Efface tout ce que la déclaration a écrit.
+
+`crates/shade-win/src/lecteur/defaut.rs` ligne 51
+
+```rust
+pub fn withdraw() {
+    unsafe {
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(LIST), w!("SHADE"));
+        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(OWN));
+        for (e, k) in CLAIMED {
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(format!("{CLASSES}\\.{e}\\OpenWithProgids")), &HSTRING::from(class(k)));
+        }
+        for k in [Kind::Video, Kind::Audio] {
+            let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(format!("{CLASSES}\\{}", class(k))));
+        }
+        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
+    }
+…
+```
+
+### [LDF-04] Chemin réparé
+
+Si shade.exe a été déplacé.
+
+`crates/shade-win/src/lecteur/defaut.rs` ligne 66
+
+```rust
+pub fn repair() {
+    let now = sys::reg_text(HKEY_CURRENT_USER, &format!("{CLASSES}\\SHADE.Video\\shell\\open\\command"), "");
+    if declared() && now.is_none_or(|c| c != command()) {
+        let _ = declare();
+    }
+}
+```
+
+### [LDF-05] Choix du lecteur par défaut
+
+Windows réserve ce choix à l’utilisateur : SHADE ouvre seulement la page des Paramètres.
+
+`crates/shade-win/src/lecteur/defaut.rs` ligne 74
+
+```rust
+pub fn choose() {
+    match declare() {
+        Ok(()) => sys::open("ms-settings:defaultapps?registeredAppUser=SHADE"),
+        Err(e) => sys::alert(&format!("SHADE n’a pas pu se déclarer auprès de Windows.\n\n{}", e.message())),
+    }
+}
 ```
 
 

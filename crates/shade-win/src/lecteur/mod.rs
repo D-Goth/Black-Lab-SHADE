@@ -1,6 +1,9 @@
+pub mod defaut;
 mod ecran;
+mod fiche;
 mod media;
 mod moteur;
+mod touches;
 mod vlc;
 
 use std::cell::RefCell;
@@ -14,12 +17,14 @@ use shade_core::files::natural;
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::paint::{Align, Color};
-use shade_core::player::{self, Kind, PlayerConfig, clock, part};
+use shade_core::player::{self, Kind, Marks, PlayerConfig, clock, part};
+use shade_core::subs;
 use shade_core::ui::{Box2, Brush, Frame};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor};
 use shade_win::surface::Surface;
-use shade_win::{look, police, sys};
+use shade_win::{image, look, police, sys};
+use tiny_skia::Pixmap;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Media::Audio::waveOutGetNumDevs;
@@ -35,21 +40,28 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::fichiers::ops;
+use fiche::Card;
 use moteur::{Engine, State, Track};
+use touches::Keys;
 
 pub const ORDER: &str = "--lecteur";
 pub const EVENT: u32 = WM_APP + 1;
 pub const GONE: u32 = WM_APP + 2;
+pub const TAGS: u32 = WM_APP + 4;
+pub const KEYS: u32 = WM_APP + 5;
+pub const SEEK: u32 = WM_APP + 6;
 const AWAKE: u32 = WM_APP + 3;
 const CLASS: PCWSTR = w!("ShadeLecteur");
 const SCREEN: PCWSTR = w!("ShadeEcran");
 const PILOT: PCWSTR = w!("ShadePilote");
+const SPEECH: PCWSTR = w!("ShadeMots");
 const TOP: f32 = 46.0;
 const BAR: f32 = 92.0;
 const BLACK: u32 = 0xFF00_0000;
 const TICK: usize = 1;
 const HIDE: usize = 2;
 const QUIT: usize = 3;
+const WORDS: usize = 4;
 const SPEEDS: [f64; 7] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 // [LCT-03]
@@ -76,6 +88,10 @@ pub fn open(p: &Path) {
 
 fn prefs() -> Option<PathBuf> {
     sys::config_path().map(|p| p.with_file_name("lecteur.json"))
+}
+
+fn marks() -> Option<PathBuf> {
+    sys::config_path().map(|p| p.with_file_name("reprises.json"))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -105,6 +121,7 @@ enum Act {
     Folder,
     Properties,
     Facts,
+    Resume,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -132,6 +149,19 @@ struct App {
     hwnd: HWND,
     pilot: HWND,
     surface: Surface,
+    speech: HWND,
+    paper: Surface,
+    said: (String, [i32; 6]),
+    subs: Vec<(String, PathBuf)>,
+    sub: Option<usize>,
+    lines: Vec<subs::Line>,
+    keys: Option<Keys>,
+    told: Instant,
+    tapped: Instant,
+    card: Card,
+    art: Option<(u32, Pixmap)>,
+    marked: Instant,
+    hint: Option<(String, Instant)>,
     screen: HWND,
     frame: Frame,
     brush: Brush,
@@ -142,6 +172,7 @@ struct App {
     back: Option<(Arc<Backdrop>, Monitor)>,
     all: Vec<PathBuf>,
     at: usize,
+    file: Option<PathBuf>,
     engine: Option<Box<dyn Engine>>,
     by: By,
     asked: Option<By>,
@@ -231,7 +262,7 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
             ..Default::default()
         };
         RegisterClassExW(&class);
-        for name in [SCREEN, PILOT] {
+        for name in [SCREEN, PILOT, SPEECH] {
             let class = WNDCLASSW {
                 lpfnWndProc: Some(glassy),
                 hInstance: inst,
@@ -257,10 +288,11 @@ fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
         let hwnd =
             CreateWindowExW(WINDOW_EX_STYLE(0), CLASS, w!("SHADE Lecteur"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, w, h, None, None, Some(inst), None)?;
         let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
-        let pilot = CreateWindowExW(ex, PILOT, None, WS_POPUP, 0, 0, 1, 1, Some(hwnd), None, Some(inst), None)?;
+        let float = |name| CreateWindowExW(ex, name, None, WS_POPUP, 0, 0, 1, 1, Some(hwnd), None, Some(inst), None);
+        let (pilot, speech) = (float(PILOT)?, float(SPEECH)?);
         crate::fichiers::win::clear(hwnd);
         DragAcceptFiles(hwnd, true);
-        let app = App::new(hwnd, pilot)?;
+        let app = App::new(hwnd, pilot, speech)?;
         APP.with(|a| *a.borrow_mut() = Some(app));
         let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
         with(App::resize);
@@ -427,7 +459,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 14 | 46 | 47 => Hit::Play,
                 _ => return unsafe { DefWindowProcW(h, m, w, l) },
             };
-            press(h, x, false);
+            with(|a| a.media(x));
             return LRESULT(1);
         }
         WM_TIMER if w.0 == QUIT => {
@@ -444,6 +476,30 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     a.look();
                 }
             });
+            None
+        }
+        TAGS => {
+            let c = unsafe { Box::from_raw(l.0 as *mut Card) };
+            with(|a| a.carded(*c));
+            None
+        }
+        KEYS => {
+            with(|a| {
+                let on = a.seen == State::Playing;
+                match w.0 {
+                    0 if !on => a.media(Hit::Play),
+                    1 | 2 if on => a.media(Hit::Play),
+                    4 => a.media(Hit::Forward),
+                    5 => a.media(Hit::Back),
+                    6 => a.media(Hit::After),
+                    7 => a.media(Hit::Before),
+                    _ => {}
+                }
+            });
+            None
+        }
+        SEEK => {
+            with(|a| a.jump(w.0 as f64 / 1000.0));
             None
         }
         AWAKE => {
@@ -558,9 +614,14 @@ fn full(h: HWND) {
 
 // [LCT-11]
 fn options(h: HWND, mouse: bool) {
-    let Some((p, tracks, rate, by, at)) = with(|a| {
+    let Some((p, tracks, rate, by, resume, at)) = with(|a| {
         let b = a.hits.iter().find(|x| x.1 == Hit::Menu).map(|x| x.0).unwrap_or_default();
-        (a.path(), a.engine.as_ref().map(|e| e.tracks()).unwrap_or_default(), a.rate, a.by, (b.x + b.w / 2.0, b.y))
+        let mut t = a.engine.as_ref().map(|e| e.tracks()).unwrap_or_default();
+        if a.by == By::Windows && !a.subs.is_empty() {
+            t.words.push(Track { id: -1, name: "Aucun".into(), on: a.sub.is_none() });
+            t.words.extend(a.subs.iter().enumerate().map(|(i, s)| Track { id: i as i32, name: s.0.clone(), on: a.sub == Some(i) }));
+        }
+        (a.path(), t, a.rate, a.by, a.cfg.reprise, (b.x + b.w / 2.0, b.y))
     }) else {
         return;
     };
@@ -585,6 +646,9 @@ fn options(h: HWND, mouse: bool) {
         )
         .icon(icons::SETTINGS),
     );
+    if genre(&p) == Some(Kind::Video) {
+        v.push(Row::new("Reprendre les vidéos en cours", Act::Resume).icon(icons::REFRESH).check(resume));
+    }
     v.extend([
         Row::Line,
         Row::new("Ouvrir avec…", Act::With).icon(icons::APP),
@@ -614,11 +678,24 @@ fn options(h: HWND, mouse: bool) {
 }
 
 impl App {
-    fn new(hwnd: HWND, pilot: HWND) -> Result<Self, Box<dyn std::error::Error>> {
+    fn new(hwnd: HWND, pilot: HWND, speech: HWND) -> Result<Self, Box<dyn std::error::Error>> {
         let mut a = Self {
             hwnd,
             pilot,
             surface: Surface::new(),
+            speech,
+            paper: Surface::new(),
+            said: Default::default(),
+            subs: Vec::new(),
+            sub: None,
+            lines: Vec::new(),
+            keys: Keys::new(hwnd).ok(),
+            told: Instant::now(),
+            tapped: Instant::now(),
+            card: Card::default(),
+            art: None,
+            marked: Instant::now(),
+            hint: None,
             screen: HWND::default(),
             frame: Frame::new(1, 1),
             brush: police::brush().ok_or("police introuvable")?,
@@ -629,6 +706,7 @@ impl App {
             back: None,
             all: Vec::new(),
             at: 0,
+            file: None,
             engine: None,
             by: By::Windows,
             asked: None,
@@ -660,6 +738,7 @@ impl App {
     fn dirty(&mut self) {
         let _ = unsafe { InvalidateRect(Some(self.hwnd), None, false) };
         self.steer();
+        self.speak();
     }
 
     fn path(&self) -> Option<PathBuf> {
@@ -740,6 +819,7 @@ impl App {
     }
 
     fn stop(&mut self) {
+        self.mark();
         let was = self.engine.take().is_some();
         let old = std::mem::take(&mut self.screen);
         if !old.is_invalid() {
@@ -757,6 +837,11 @@ impl App {
         self.turn += 1;
         (self.seen, self.failed, self.note) = (State::Loading, None, None);
         self.by = self.asked.unwrap_or(By::Windows);
+        (self.card, self.art, self.hint) = (Card::default(), None, None);
+        self.seek_words();
+        if let Some(p) = self.path() {
+            fiche::ask(self.hwnd, p.clone(), genre(&p), self.turn);
+        }
         let n = self.path().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
         let _ = unsafe { SetWindowTextW(self.hwnd, &HSTRING::from(n)) };
         self.begin();
@@ -766,6 +851,7 @@ impl App {
     fn begin(&mut self) {
         let Some(p) = self.path() else { return };
         self.stop();
+        self.file = Some(p.clone());
         (self.tuned, self.lived, self.since) = (false, false, Instant::now());
         let made = unsafe {
             CreateWindowExW(WINDOW_EX_STYLE(0), SCREEN, None, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 16, 16, Some(self.hwnd), None, None, None)
@@ -822,8 +908,12 @@ impl App {
         if s == State::Ended && !self.lived && e.length() <= 0.0 {
             return self.relay("Le fichier est abîmé ou son format est inconnu.");
         }
-        self.lived |= live && (e.length() > 0.0 || e.time() > 0.0);
         let shape = e.shape();
+        if !self.lived && live && (e.length() > 0.0 || e.time() > 0.0) {
+            self.lived = true;
+            self.resume();
+        }
+        let Some(e) = &self.engine else { return };
         if live && !self.tuned {
             e.volume(self.cfg.volume, self.cfg.muet);
             e.rate(self.rate);
@@ -846,8 +936,12 @@ impl App {
                 let _ = EnumChildWindows(Some(self.screen), Some(still), LPARAM(0));
             }
         }
+        if self.marked.elapsed() > Duration::from_secs(30) {
+            self.mark();
+        }
         if s != self.seen {
             self.seen = s;
+            self.tell();
             self.stay(s == State::Playing);
             if s == State::Ended && self.at + 1 < self.all.len() && self.path().is_some_and(|p| genre(&p) == Some(Kind::Audio)) {
                 self.at += 1;
@@ -875,6 +969,7 @@ impl App {
         let wait = self.engine.is_some();
         unsafe {
             let _ = ShowWindow(self.pilot, SW_HIDE);
+            let _ = ShowWindow(self.speech, SW_HIDE);
             let _ = ShowWindow(self.hwnd, SW_HIDE);
         }
         self.stop();
@@ -898,8 +993,16 @@ impl App {
 
     fn timer(&mut self, id: usize) {
         match id {
+            WORDS => self.speak(),
             TICK => {
                 self.look();
+                if self.told.elapsed() > Duration::from_secs(5) {
+                    self.tell();
+                }
+                if self.hint.as_ref().is_some_and(|h| h.1.elapsed() > Duration::from_secs(7)) {
+                    self.hint = None;
+                    self.dirty();
+                }
                 let (t, d) = self.times();
                 let now = (t as u64, if d > 0.0 { (t / d * self.frame.w as f64) as i32 } else { 0 });
                 if now != self.drawn {
@@ -962,6 +1065,7 @@ impl App {
         }
         if let Some(e) = self.engine.as_ref().filter(|_| d > 0.0) {
             e.seek(to.clamp(0.0, (d - 0.3).max(0.0)));
+            self.told = Instant::now() - Duration::from_millis(4500);
         }
     }
 
@@ -980,7 +1084,12 @@ impl App {
     fn set(&mut self, x: Act) {
         match (x, &self.engine) {
             (Act::Sound(i), Some(e)) => e.sound(i),
+            (Act::Words(i), _) if self.by == By::Windows => {
+                self.sub = usize::try_from(i).ok();
+                self.learn();
+            }
             (Act::Words(i), Some(e)) => e.words(i),
+            (Act::Resume, _) => self.remember(),
             (Act::Facts, _) => self.report(),
             (Act::Speed(s), Some(e)) => {
                 self.rate = s;
@@ -993,6 +1102,152 @@ impl App {
             _ => {}
         }
         self.dirty();
+    }
+
+    // [LCT-27]
+    fn media(&mut self, x: Hit) {
+        if self.tapped.elapsed() > Duration::from_millis(300) {
+            self.tapped = Instant::now();
+            self.go(x);
+        }
+    }
+
+    fn tell(&mut self) {
+        self.told = Instant::now();
+        let (t, d) = self.times();
+        if let Some(k) = &self.keys {
+            k.tell(self.seen, true, self.at + 1 < self.all.len());
+            if d > 0.0 {
+                k.time(t, d);
+            }
+        }
+    }
+
+    // [LCT-28]
+    fn carded(&mut self, c: Card) {
+        if c.turn != self.turn {
+            return;
+        }
+        self.card = c;
+        if self.card.title.is_empty() {
+            self.card.title = self.path().and_then(|p| p.file_stem().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
+        }
+        if let (Some(k), Some(g)) = (&self.keys, self.path().and_then(|p| genre(&p))) {
+            k.name(g, &self.card.title, &self.card.artist, &self.card.album, self.card.cover.as_ref());
+        }
+        self.tell();
+        self.dirty();
+    }
+
+    // [LCT-29]
+    fn seek_words(&mut self) {
+        (self.subs, self.sub) = (Vec::new(), None);
+        if let Some(p) = self.path().filter(|p| genre(p) == Some(Kind::Video)) {
+            let film = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            for e in p.parent().and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten() {
+                if let Some(t) = subs::belongs(&film, &e.file_name().to_string_lossy()) {
+                    self.subs.push((t, e.path()));
+                }
+            }
+            self.subs.sort_by_key(|s| (s.0 != "Français", s.0 != "Sous-titres", s.0.clone()));
+            self.sub = (!self.subs.is_empty()).then_some(0);
+        }
+        self.learn();
+    }
+
+    fn learn(&mut self) {
+        let p = self.sub.and_then(|i| self.subs.get(i)).map(|s| s.1.clone());
+        let small = |p: &PathBuf| std::fs::metadata(p).is_ok_and(|m| m.len() < 16 << 20);
+        self.lines = p.filter(small).and_then(|p| std::fs::read(p).ok()).map(|b| subs::parse(&subs::decode(&b))).unwrap_or_default();
+        unsafe {
+            if self.lines.is_empty() {
+                let _ = KillTimer(Some(self.hwnd), WORDS);
+            } else {
+                SetTimer(Some(self.hwnd), WORDS, 50, None);
+            }
+        }
+        self.speak();
+    }
+
+    // [LCT-30]
+    fn speak(&mut self) {
+        let t = match &self.engine {
+            Some(e) if self.by == By::Windows && !self.lines.is_empty() && self.live.is_some() && !self.leaving => subs::at(&self.lines, e.time()),
+            _ => String::new(),
+        };
+        let off = t.is_empty() || unsafe { IsIconic(self.hwnd) }.as_bool();
+        let f = self.film();
+        let mut o = POINT { x: f.x as i32, y: f.y as i32 };
+        let _ = unsafe { ClientToScreen(self.hwnd, &mut o) };
+        let up = self.full.is_some() && self.bars;
+        let key = (if off { String::new() } else { t }, [o.x, o.y, f.w as i32, f.h as i32, up as i32, self.k.to_bits() as i32]);
+        if key == self.said {
+            return;
+        }
+        let old = std::mem::replace(&mut self.said, key);
+        if off {
+            if !old.0.is_empty() {
+                let _ = unsafe { ShowWindow(self.speech, SW_HIDE) };
+            }
+            return;
+        }
+        let k = self.k;
+        let size = (f.h * 0.05).clamp(15.0 * k, 54.0 * k).round();
+        let rows = self.brush.flow(&self.said.0.clone(), size, f.w * 0.86);
+        let edge = (size * 0.09).round().max(2.0);
+        let step = (size * 1.28).round();
+        let wide = rows.iter().map(|r| self.brush.width(r, size, true)).fold(0.0, f32::max) + 4.0 * edge;
+        let (w, h) = (wide.ceil().min(f.w).max(1.0) as i32, (step * rows.len() as f32 + 3.0 * edge).ceil().min(f.h).max(1.0) as i32);
+        let mut p = Frame::new(w, h);
+        p.fill(Box2::new(0.0, 0.0, w as f32, h as f32), Color { r: 0, g: 0, b: 0, a: 1.0 });
+        for (n, r) in rows.iter().enumerate() {
+            p.text(&mut self.brush, w as f32 / 2.0, edge + step * n as f32 + size, size, r, Align::Center, true, Color::WHITE);
+        }
+        let cover: Vec<u8> = p.px.iter().map(|v| (v & 255) as u8).collect();
+        let mask = subs::halo(&cover, w as usize, h as usize, edge as usize);
+        let low = if up { (BAR + 44.0) * k } else { (f.h * 0.05).max(12.0 * k) };
+        let at = (o.x + (f.w as i32 - w) / 2, o.y + f.h as i32 - h - low as i32);
+        let _ = self.paper.show(self.speech, &p, &mask, at);
+        let _ = unsafe { ShowWindow(self.speech, SW_SHOWNA) };
+    }
+
+    // [LCT-31]
+    fn mark(&mut self) {
+        self.marked = Instant::now();
+        let (Some(e), Some(p)) = (&self.engine, self.file.clone()) else { return };
+        if !self.cfg.reprise || !self.lived || genre(&p) != Some(Kind::Video) {
+            return;
+        }
+        if let Some(f) = marks() {
+            let mut m = Marks::load(&f);
+            let old = m.clone();
+            m.note(&p.to_string_lossy(), if self.seen == State::Ended { e.length() } else { e.time() }, e.length());
+            if m != old {
+                let _ = m.save(&f);
+            }
+        }
+    }
+
+    fn resume(&mut self) {
+        let Some(p) = self.path().filter(|p| self.cfg.reprise && genre(p) == Some(Kind::Video)) else { return };
+        if let Some(t) = marks().and_then(|f| Marks::load(&f).of(&p.to_string_lossy())) {
+            self.jump(t);
+            self.hint = Some((format!("Reprise à {}  ·  ↖ : début", clock(t)), Instant::now()));
+            self.dirty();
+        }
+    }
+
+    fn remember(&mut self) {
+        self.cfg.reprise = !self.cfg.reprise;
+        if let Some(p) = prefs() {
+            let _ = self.cfg.save(&p);
+        }
+        match marks() {
+            Some(f) if !self.cfg.reprise => {
+                let _ = std::fs::remove_file(f);
+            }
+            _ => self.mark(),
+        }
     }
 
     // [LCT-26]
@@ -1225,6 +1480,9 @@ impl App {
         if self.engine.is_some() {
             more.push(if self.by == By::Vlc { "moteur VLC".into() } else { "moteur Windows".into() });
         }
+        if let Some(h) = &self.hint {
+            more = vec![h.0.clone()];
+        }
         let more = more.join("  ·  ");
         let side = b.width(&more, 12.0 * k, false);
         let title = b.elide(&name, 14.0 * k, true, (wide - 190.0 * k - side).max(40.0));
@@ -1240,21 +1498,42 @@ impl App {
     // [LCT-23]
     fn cover(&mut self, film: Box2, name: &str, kind: Option<Kind>, ink: Color) {
         let k = self.k;
+        let side = (film.h * 0.56).min(300.0 * k).max(40.0 * k).round();
+        if self.art.as_ref().is_none_or(|a| a.0 != side as u32) {
+            self.art = self.card.cover.clone().and_then(|c| image::fit(c, side as u32, side as u32, true)).map(|mut c| {
+                let m = player::corner(side as i32, side as i32, 22.0 * k, 1.0);
+                for (p, a) in c.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(m) {
+                    p.iter_mut().for_each(|v| *v = (*v as u32 * a as u32 / 255) as u8);
+                }
+                (side as u32, c)
+            });
+        }
         let (f, b) = (&mut self.frame, &mut self.brush);
-        let side = (film.h * 0.52).min(220.0 * k).max(40.0 * k);
         let mid = film.x + film.w / 2.0;
-        let r = Box2::new(mid - side / 2.0, film.y + (film.h - side) / 2.0 - 22.0 * k, side, side);
-        f.round(b, r, 26.0 * k, self.accent.alpha(0.16));
-        let i = side * 0.44;
-        let icon = if kind == Some(Kind::Audio) { icons::MUSIC } else { icons::FILM };
-        f.icon(b, icon, r.x + (side - i) / 2.0, r.y + (side - i) / 2.0, i, self.accent, false);
+        let r = Box2::new((mid - side / 2.0).round(), (film.y + (film.h - side) / 2.0 - 26.0 * k).round(), side, side);
+        let well = self.failed.is_none() && self.note.is_none();
+        match &self.art {
+            Some((_, c)) if well => f.image(c, r.x, r.y),
+            _ => {
+                f.round(b, r, 22.0 * k, self.accent.alpha(0.16));
+                let i = side * 0.44;
+                let icon = if kind == Some(Kind::Audio) { icons::MUSIC } else { icons::FILM };
+                f.icon(b, icon, r.x + (side - i) / 2.0, r.y + (side - i) / 2.0, i, self.accent, false);
+            }
+        }
         let under = match (&self.failed, &self.note, self.engine.is_some()) {
             (Some(t), ..) | (_, Some(t), _) => t.clone(),
             (.., false) => "Chargement…".into(),
+            _ if !self.card.title.is_empty() => self.card.title.clone(),
             _ => name.rsplit_once('.').map_or(name, |n| n.0).to_string(),
         };
-        let t = b.elide(&under, 15.0 * k, true, film.w - 40.0 * k);
-        f.text(b, mid, r.y + side + 32.0 * k, 15.0 * k, &t, Align::Center, true, ink.alpha(0.9));
+        let t = b.elide(&under, 16.0 * k, true, film.w - 40.0 * k);
+        f.text(b, mid, r.y + side + 30.0 * k, 16.0 * k, &t, Align::Center, true, ink.alpha(0.95));
+        let more = [self.card.artist.as_str(), self.card.album.as_str()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("  ·  ");
+        if well && !more.is_empty() {
+            let t = b.elide(&more, 13.0 * k, false, film.w - 40.0 * k);
+            f.text(b, mid, r.y + side + 51.0 * k, 13.0 * k, &t, Align::Center, false, ink.alpha(0.65));
+        }
     }
 }
 

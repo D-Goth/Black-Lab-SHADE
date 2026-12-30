@@ -44,6 +44,11 @@ def change(**d):
         json.dump({**now, **d}, f)
 
 
+user.PostMessageW(user.FindWindowW("ShadeHote", None), 0x10, 0, 0)
+end = time.time() + 40
+while (busy := any(q.info["name"] in ("shade.exe", "garde.exe") for q in psutil.process_iter(["name"]))) and time.time() < end:
+    time.sleep(0.2)
+check("rien d’ouvert avant de commencer", not busy)
 with open(conf, "w", encoding="utf-8") as f:
     json.dump({"modules_actifs": True, "taille": 60, "meteo": {"ville": "Paris"}}, f)
 p = subprocess.Popen([exe], env=os.environ | {"SHADE_REGLAGES": conf})

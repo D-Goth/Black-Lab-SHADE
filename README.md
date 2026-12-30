@@ -1,6 +1,6 @@
-<img src="assets/img/shade.png" alt="" width="128" align="right">
-
 # Black-Lab SHADE
+
+<img src="assets/img/shade.png" alt="" width="128" align="right">
 
 *Smoked-glass Hovering App Dock Environment* : un bureau alternatif pour Windows, écrit en Rust, en verre fumé, léger et sans télémétrie.
 

@@ -7,7 +7,7 @@ use shade_core::wall::{Reel, Wallpaper};
 use shade_win::{assist, fond, look, police, screen, sys};
 
 use crate::fichiers::ops;
-use crate::{capture, host, maj, session, trace};
+use crate::{capture, depart, host, maj, session, trace};
 
 pub const PAGES: [(&str, &str); 9] = [
     ("Apparence", icons::PALETTE),
@@ -33,6 +33,7 @@ pub enum Flag {
     Replace,
     WinKey,
     Bin,
+    Level,
     Auto,
     Hidden,
     Preview,
@@ -43,6 +44,7 @@ pub enum Flag {
     Each,
     Actions,
     Default,
+    Depart,
     SnipKey,
     SnipFix,
     SnipCopy,
@@ -173,6 +175,7 @@ pub struct State {
     pub dock: DockConfig,
     pub files: FilesConfig,
     pub auto: bool,
+    pub depart: bool,
     pub follow: bool,
     pub default: bool,
     pub bar: bool,
@@ -189,6 +192,7 @@ impl State {
             dock: near("dock.json").and_then(|p| DockConfig::load(&p).ok()).unwrap_or_default(),
             files: near("fichiers.json").map(|p| FilesConfig::load(&p)).unwrap_or_default(),
             auto: sys::autostart("SHADE"),
+            depart: depart::on(),
             follow: assist::linked(),
             default: ops::is_default(),
             bar: host::running(host::Part::Bar),
@@ -373,6 +377,7 @@ impl State {
                 lines: vec![
                     line("Taille des icônes", "", vec![self.slider(Knob::Bar)]),
                     line("Corbeille", "", vec![switch(self.dock.corbeille, Flag::Bin)]),
+                    line("Bulle du volume", "Affiche le niveau quand le son change.", vec![switch(self.dock.bulle_son, Flag::Level)]),
                     line("Assistants IA", "Liens ouverts par le bouton IA.", vec![push("Modifier…", Go::Ai)]),
                 ],
             },
@@ -457,7 +462,14 @@ impl State {
     }
 
     fn system(&self) -> Vec<Section> {
-        let mut first = vec![line("Démarrer avec Windows", "", vec![switch(self.auto, Flag::Auto)])];
+        let mut first = vec![
+            line("Démarrer avec Windows", "À côté de l’Explorateur de Windows.", vec![switch(self.auto, Flag::Auto)]),
+            line(
+                "À la place de l’Explorateur, à chaque démarrage",
+                "Maj à l’ouverture de session : Windows, pour cette fois.",
+                vec![switch(self.depart, Flag::Depart)],
+            ),
+        ];
         if !session::alone() {
             first.push(line("SHADE sans l’Explorateur de Windows", "Essai jusqu’au prochain redémarrage.", vec![push("Essayer…", Go::Trial)]));
         }

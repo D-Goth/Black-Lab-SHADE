@@ -1,11 +1,12 @@
-Relance après une mise à jour.
+SHADE à chaque démarrage.
 
-- SHADE propose de se relancer dès que la mise à jour est installée, et attend si une application est en plein écran
-- La relance fonctionne aussi sans l’Explorateur de Windows, sans quitter la session
-- « Relancer pour passer à la version… » dans le menu de la barre
-- Barre : l’aperçu des fenêtres se place au-dessus du menu du clic droit, au lieu de le cacher
-- Plusieurs mises à jour possibles pendant une même session
+- Nouvelle option : SHADE à la place de l’Explorateur de Windows à chaque ouverture de session, pour votre compte seulement. Coupée au départ : centre de commande, Système
+- Maj maintenue à l’ouverture de session : Windows, pour cette fois
+- Retour automatique à l’Explorateur après des plantages ou des démarrages ratés, si `shade.exe` disparaît, et toujours en mode sans échec
+- `shade.exe --rendre` remet tout comme avant
+- Programmes de démarrage lancés par SHADE, sauf ceux que vous avez désactivés
+- Bulle du volume au-dessus de la barre
 
-Cette proposition apparaîtra à partir de la mise à jour suivante. Pour cette fois : centre de commande, Système, « Relancer SHADE ».
+Avant de supprimer `shade.exe`, coupez l’option. Un antivirus peut signaler ce réglage : il remplace le bureau de Windows.
 
 Pour Windows 10 et 11 uniquement : SHADE ne fonctionne pas sous Linux.

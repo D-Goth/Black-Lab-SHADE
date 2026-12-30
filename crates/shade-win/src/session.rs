@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -10,14 +10,16 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, HSTRING, w};
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
+use super::depart;
 use super::dock::{taskbar, tasks};
 
 pub const RUN: &str = "--session";
 pub const DESK: &str = "--bureau";
 const LEAVE: i32 = 78;
 const RENEW: i32 = 79;
+const MUTEX: PCWSTR = w!("BlackLabShadeSession");
 const READY: &str = "SHADE_PRET";
 const KEEPER: &str = "SHADE_GARDIEN";
 
@@ -262,10 +264,14 @@ enum End {
 }
 
 // [SES-07]
-pub fn run() {
+pub fn running() -> bool {
+    unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, MUTEX) }.is_ok_and(|h| unsafe { CloseHandle(h) }.is_ok())
+}
+
+pub fn run(exe: &Path, first: bool) {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let Ok(_) = CreateMutexW(None, false, w!("BlackLabShadeSession")) else { return };
+        let Ok(_) = CreateMutexW(None, false, MUTEX) else { return };
         if windows::Win32::Foundation::GetLastError() == windows::Win32::Foundation::ERROR_ALREADY_EXISTS {
             return;
         }
@@ -275,9 +281,8 @@ pub fn run() {
             until(12_000, || FindWindowW(w!("ShadeHote"), None).is_err());
         }
     }
-    let Ok(exe) = std::env::current_exe() else { return };
     let plain = || {
-        let _ = Command::new(&exe).spawn();
+        let _ = Command::new(exe).spawn();
     };
     if !close_explorer() {
         plain();
@@ -287,33 +292,38 @@ pub fn run() {
     let born = Instant::now();
     let end = loop {
         start_runtime();
-        match watch(&exe) {
+        match watch(exe, first) {
             Some(LEAVE | 0) => break End::Left,
             Some(RENEW) if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } == 0 => {}
             None => break End::Left,
-            Some(_) if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 => return,
+            Some(_) if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 => return depart::count(0),
             Some(_) if !falls.again(born.elapsed().as_secs()) => break End::Fell,
             Some(_) => {}
         }
     };
+    depart::count(0);
     if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 {
         return;
     }
+    let cut = matches!(end, End::Fell) && depart::on() && depart::set(false).is_ok();
     let ok = back();
     match end {
         End::Left if ok => plain(),
+        End::Fell if ok && cut => {
+            sys::crisis("SHADE s’est arrêté plusieurs fois de suite. L’Explorateur de Windows a repris sa place, et SHADE ne se lancera plus au démarrage.")
+        }
         End::Fell if ok => sys::crisis("SHADE s’est arrêté plusieurs fois de suite. L’Explorateur de Windows a repris sa place."),
         _ => sys::crisis("L’Explorateur de Windows n’a pas redémarré. Appuyez sur Ctrl+Maj+Échap, puis lancez explorer.exe depuis le Gestionnaire des tâches."),
     }
 }
 
 // [SES-08]
-fn watch(exe: &std::path::Path) -> Option<i32> {
+fn watch(exe: &Path, first: bool) -> Option<i32> {
     let me = std::process::id();
     let name = format!("Local\\ShadePret-{me}-{}", Instant::now().elapsed().as_nanos() ^ rand());
     let event = unsafe { CreateEventW(None, true, false, &HSTRING::from(&name)) }.ok()?;
     let child = Command::new(exe).arg(DESK).env(READY, &name).env(KEEPER, me.to_string()).spawn();
-    let r = child.map(|mut c| wait(&mut c, event)).unwrap_or(Some(1));
+    let r = child.map(|mut c| wait(&mut c, event, first)).unwrap_or(Some(1));
     let _ = unsafe { CloseHandle(event) };
     r
 }
@@ -322,7 +332,7 @@ fn rand() -> u128 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
 }
 
-fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
+fn wait(c: &mut Child, event: HANDLE, first: bool) -> Option<i32> {
     use std::os::windows::io::AsRawHandle;
     let h = [HANDLE(c.as_raw_handle())];
     let born = Instant::now();
@@ -342,7 +352,15 @@ fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
         if let Ok(Some(s)) = c.try_wait() {
             return Some(s.code().unwrap_or(1));
         }
-        up |= unsafe { WaitForSingleObject(event, 0) } == WAIT_OBJECT_0;
+        let now = unsafe { WaitForSingleObject(event, 0) } == WAIT_OBJECT_0;
+        if now && !up && first {
+            static ONCE: std::sync::Once = std::sync::Once::new();
+            ONCE.call_once(|| {
+                depart::settled();
+                depart::programs();
+            });
+        }
+        up |= now;
         if up && !left {
             match holder() {
                 Some((_, _, n)) if n == "explorer.exe" => left = !again(born),
@@ -351,7 +369,7 @@ fn wait(c: &mut Child, event: HANDLE) -> Option<i32> {
                 _ => {}
             }
         }
-        if !up && born.elapsed().as_secs() > 30 {
+        if !up && born.elapsed().as_secs() > if first { 75 } else { 30 } {
             let _ = c.kill();
             let _ = c.wait();
             return Some(1);

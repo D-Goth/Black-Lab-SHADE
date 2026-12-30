@@ -4,14 +4,17 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use shade_core::spectrum::{Analyzer, BULLSEYE, Levels, Tuning, VOX, VOX_FAST, VOX_SLOW};
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl};
 use windows::Win32::Media::Audio::{
-    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, EDataFlow, IAudioCaptureClient, IAudioClient, IMMDevice,
-    IMMDeviceEnumerator, MMDeviceEnumerator, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eConsole, eRender,
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDIO_VOLUME_NOTIFICATION_DATA, EDataFlow, IAudioCaptureClient,
+    IAudioClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eConsole, eRender,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree};
-use windows::core::Result;
+use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+use windows::core::{Result, implement};
 
+use crate::bus;
 use crate::tempo::{self, Tempo};
 
 const TUNINGS: [Tuning; 4] = [BULLSEYE, VOX_FAST, VOX_SLOW, VOX];
@@ -215,6 +218,7 @@ impl Volume {
     }
 
     pub fn step(src: Source, d: f32) {
+        touch();
         if let Ok(e) = Self::endpoint(src) {
             unsafe {
                 let v = e.GetMasterVolumeLevelScalar().unwrap_or(0.0);
@@ -225,6 +229,7 @@ impl Volume {
     }
 
     pub fn toggle(src: Source) {
+        touch();
         if let Ok(e) = Self::endpoint(src) {
             unsafe {
                 if let Ok(m) = e.GetMute() {
@@ -233,4 +238,54 @@ impl Volume {
             }
         }
     }
+}
+
+static TOUCHED: Mutex<Option<Instant>> = Mutex::new(None);
+
+// [AUD-10]
+fn touch() {
+    if let Ok(mut t) = TOUCHED.lock() {
+        *t = Some(Instant::now());
+    }
+}
+
+pub fn ours() -> bool {
+    TOUCHED.lock().is_ok_and(|t| t.is_some_and(|t| t.elapsed() < Duration::from_millis(600)))
+}
+
+// [AUD-11]
+#[implement(IAudioEndpointVolumeCallback)]
+struct Ear {
+    hwnd: isize,
+    msg: u32,
+}
+
+impl IAudioEndpointVolumeCallback_Impl for Ear_Impl {
+    fn OnNotify(&self, p: *mut AUDIO_VOLUME_NOTIFICATION_DATA) -> Result<()> {
+        if let Some(d) = unsafe { p.as_ref() } {
+            bus::post(self.hwnd, self.msg, (d.fMasterVolume * 100.0).round() as usize, d.bMuted.as_bool() as isize);
+        }
+        Ok(())
+    }
+}
+
+pub fn overhear(hwnd: isize, msg: u32) {
+    thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let ear: IAudioEndpointVolumeCallback = Ear { hwnd, msg }.into();
+        let mut held: Option<(String, IAudioEndpointVolume)> = None;
+        while IsWindow(Some(HWND(hwnd as *mut _))).as_bool() {
+            let id = device(Source::Output).and_then(|d| device_id(&d)).unwrap_or_default();
+            if held.as_ref().is_none_or(|h| h.0 != id) {
+                if let Some((_, e)) = held.take() {
+                    let _ = e.UnregisterControlChangeNotify(&ear);
+                }
+                held = Volume::endpoint(Source::Output).ok().filter(|e| e.RegisterControlChangeNotify(&ear).is_ok()).map(|e| (id, e));
+            }
+            thread::sleep(Duration::from_secs(2));
+        }
+        if let Some((_, e)) = held {
+            let _ = e.UnregisterControlChangeNotify(&ear);
+        }
+    });
 }

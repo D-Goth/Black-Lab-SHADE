@@ -1,4 +1,5 @@
 [prefixes]
+DEP = "SHADE à chaque démarrage"
 ANU = "Journal des opérations à annuler (shade-core)"
 ANN = "Annulation sous Windows"
 CSQ = "Casques et enceintes Bluetooth"
@@ -3715,3 +3716,71 @@ definition = "Demande quoi faire si un transfert est en cours."
 [codes.MEN-14]
 titre = "Haut du menu ouvert"
 definition = "Permet à l’aperçu des fenêtres de se placer au-dessus."
+
+[codes.DEP-01]
+titre = "Gardien installé"
+definition = "Copie de SHADE à part : supprimer shade.exe ne laisse pas un écran vide."
+
+[codes.DEP-02]
+titre = "Installer le gardien"
+definition = "Remplace la copie même si l’ancienne est en cours d’utilisation."
+
+[codes.DEP-03]
+titre = "Inscrire ou retirer"
+definition = "Bureau du compte seulement. Une valeur qui existait avant est gardée puis rendue."
+
+[codes.DEP-04]
+titre = "Mettre à jour l’inscription"
+definition = "Suit un déplacement de shade.exe et met le gardien à la même version."
+
+[codes.DEP-05]
+titre = "Compte des essais"
+definition = "Écrit avant chaque démarrage, effacé quand tout va bien."
+
+[codes.DEP-06]
+titre = "Ouverture de session"
+definition = "Mode sans échec, Maj, programme absent et essais ratés sont vérifiés avant de lancer SHADE."
+
+[codes.DEP-07]
+titre = "Démarrage réussi"
+definition = "SHADE a tenu 45 secondes."
+
+[codes.DEP-08]
+titre = "Programmes de démarrage"
+definition = "Drapeaux de Windows posés avant tout, pour que rien ne soit lancé deux fois."
+
+[codes.DEP-09]
+titre = "Dossier Démarrage"
+definition = "Celui du compte et celui de la machine."
+
+[codes.DEP-10]
+titre = "Tout rendre"
+definition = "Commande de réparation."
+
+[codes.DEP-11]
+titre = "Choisir"
+definition = "Explique les façons de revenir avant d’activer."
+
+[codes.DEP-12]
+titre = "Liste des programmes"
+definition = "Registre du compte et de la machine, sans ceux désactivés dans le Gestionnaire des tâches."
+
+[codes.DEP-13]
+titre = "Lancer un programme"
+definition = "Depuis le dossier du compte, sans droits supplémentaires."
+
+[codes.AUD-10]
+titre = "Réglage venu de SHADE"
+definition = "À côté de l’Explorateur, évite d’afficher deux bulles."
+
+[codes.AUD-11]
+titre = "Écoute du volume"
+definition = "Windows prévient à chaque changement, sans interrogation répétée."
+
+[codes.DAP-51]
+titre = "Changement de volume"
+definition = "Met la barre à jour et montre la bulle."
+
+[codes.DOC-12]
+titre = "Bulle du volume"
+definition = "Icône, niveau et pourcentage au-dessus de la barre."

@@ -388,7 +388,12 @@ impl Dock {
 
     // [DOC-07]
     pub fn paint_tip(&mut self) {
-        let text = if self.open || self.previews.item.is_some() || self.drag.is_some_and(|d| d.moved) { None } else { self.label() };
+        let text = if self.open || self.previews.item.is_some() || self.heard.is_some() && self.over == Some(Spot::Volume) || self.drag.is_some_and(|d| d.moved)
+        {
+            None
+        } else {
+            self.label()
+        };
         let Some(t) = text else { return self.tip.show(false) };
         let Some(z) = self.hits.iter().find(|h| Some(h.1) == self.over).map(|h| h.0) else { return };
         let k = self.k;
@@ -404,6 +409,31 @@ impl Dock {
         self.tip.frame.text(&mut self.brush, w as f32 / 2.0, 20.0 * k, 13.0 * k, &t, Align::Center, false, ink);
         self.tip.present();
         self.tip.show(true);
+    }
+
+    // [DOC-12]
+    pub fn paint_gauge(&mut self, level: u32, muted: bool) {
+        let k = self.k;
+        let (w, h) = ((236.0 * k) as i32, (44.0 * k) as i32);
+        let m = self.monitor.clone();
+        let x = m.rect.left + (m.rect.right - m.rect.left - w) / 2;
+        let y = self.bar.at[1] - h - (12.0 * k) as i32;
+        let (ink, accent, r) = (self.ink(), self.accent(), self.radius().min(h as f32 / 2.0));
+        let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
+        self.gauge.begin([x, y, w, h], r, &skin);
+        let (f, b) = (&mut self.gauge.frame, &mut self.brush);
+        let tone = if muted { ink.alpha(0.4) } else { accent };
+        f.icon(b, if muted || level == 0 { icons::VOLUME_OFF } else { icons::VOLUME }, 16.0 * k, 13.0 * k, 18.0 * k, tone, false);
+        let rail = Box2::new(46.0 * k, h as f32 / 2.0 - 3.0 * k, 128.0 * k, 6.0 * k);
+        f.round(b, rail, 3.0 * k, ink.alpha(0.18));
+        let part = rail.w * level.min(100) as f32 / 100.0;
+        if part >= 1.0 {
+            f.round(b, Box2::new(rail.x, rail.y, part.max(rail.h), rail.h), 3.0 * k, tone);
+        }
+        let t = if muted { "Muet".to_string() } else { format!("{level} %") };
+        f.text(b, w as f32 - 16.0 * k, h as f32 / 2.0 + 5.0 * k, 13.0 * k, &t, Align::Right, true, ink);
+        self.gauge.present();
+        self.gauge.show(true);
     }
 
     // [DOC-08]

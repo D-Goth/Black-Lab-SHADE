@@ -35,7 +35,7 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 | `shade.exe --fichiers` | Ouvrir l’explorateur |
 | `shade.exe --capture` | Capturer l’écran |
 | `shade.exe --reglages` | Ouvrir le centre de commande |
-| `shade.exe --rendre` | Rétablir la barre de Windows |
+| `shade.exe --rendre` | Rétablir l’Explorateur et la barre de Windows |
 
 ![Menus](docs/images/menus.jpg)
 
@@ -54,11 +54,32 @@ Tous les réglages dans une seule fenêtre : apparence, modules, barre, explorat
 
 Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». SHADE ferme `explorer.exe` et prend toute sa place : bureau et icônes, barre, icônes de notification, menus, fichiers et raccourcis (Win+E, R, S, I, X, D et flèches).
 
-- **Rien n’est modifié dans Windows** : au redémarrage suivant, l’Explorateur revient.
+- **Rien n’est modifié dans Windows** pendant l’essai : au redémarrage suivant, l’Explorateur revient.
 - **Trois façons de revenir** : le menu de la barre, **Ctrl+Alt+Maj+E** en cas de blocage, ou un redémarrage.
 - **Fonds d’écran** : SHADE les dessine et les gère lui-même. Vos choix sont rendus à Windows quand l’Explorateur revient.
 - **Icônes du Bureau** : masquées ou affichées d’un clic droit sur le bureau. SHADE reprend d’abord votre choix de Windows.
 - **Un gardien séparé** relance SHADE après un plantage. Après trois plantages en une minute, il rend la place à l’Explorateur.
+
+### À chaque démarrage
+
+Centre de commande, Système, « À la place de l’Explorateur, à chaque démarrage ». L’option est coupée au départ. Elle ne concerne que votre compte et ne demande pas de droits d’administrateur.
+
+SHADE s’inscrit alors comme bureau de votre compte (valeur `Shell` de `HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\Winlogon`) et installe un gardien, `garde.exe`, dans `%LOCALAPPDATA%\SHADE`.
+
+| Situation | Ce qui se passe |
+|---|---|
+| Maj maintenue à l’ouverture de session | Windows, pour cette fois |
+| Mode sans échec | Toujours l’Explorateur |
+| Ctrl+Alt+Maj+E, ou menu de la barre | Retour à l’Explorateur, jusqu’au prochain démarrage |
+| Trois plantages en une minute, ou deux démarrages ratés | L’Explorateur reprend sa place et l’option se coupe |
+| `shade.exe` déplacé ou supprimé | L’Explorateur reprend sa place et l’option se coupe |
+| `shade.exe --rendre` | Remet tout comme avant |
+
+En dernier recours : Ctrl+Maj+Échap, puis « Exécuter une nouvelle tâche » et `explorer.exe`.
+
+- **Programmes de démarrage** : SHADE les lance une seule fois, sans ceux que vous avez désactivés dans le Gestionnaire des tâches. Ne sont pas lancés : les applications du Microsoft Store et les tâches `RunOnce` de la machine.
+- **Antivirus** : remplacer le bureau de Windows est un réglage sensible, que certains antivirus surveillent. Une alerte est possible.
+- **Avant de supprimer SHADE** : coupez l’option.
 
 Limites actuelles : l’historique du presse-papiers (Win+V) et la vue des fenêtres (Win+Tab) ne sont pas disponibles.
 
@@ -178,7 +199,7 @@ SHADE affiche une barre flottante sur l’écran principal : menu avec recherche
 | Clic droit | Menu de l’application, ou réglages de la barre |
 | Clic sur le volume, le réseau, le Bluetooth ou l’horloge | Panneau de SHADE : son et appareils, Wi-Fi, Bluetooth, notifications et calendrier |
 | Clic sur un casque ou une enceinte dans le panneau Bluetooth | Connecter ou déconnecter un appareil déjà associé |
-| Molette ou clic du milieu sur le volume | Régler ou couper le son |
+| Molette ou clic du milieu sur le volume | Régler ou couper le son ; une bulle montre le niveau (désactivable) |
 | Touche Windows | Menu SHADE, quand la barre de Windows est remplacée (désactivable) |
 
 Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
@@ -257,7 +278,7 @@ La source des cours de bourse n’est pas une interface officielle : elle peut c
 1. **Modules de bureau** : en cours d’essai.
 2. **Explorateur de fichiers** : en cours d’essai.
 3. **Barre des tâches** : en cours d’essai.
-4. **Remplacement d’`explorer.exe`** : à l’essai pour une session. À venir : le choix à chaque démarrage, et les notifications.
+4. **Remplacement d’`explorer.exe`** : pour une session ou à chaque démarrage, en cours d’essai.
 
 ## Compilation
 

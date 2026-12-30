@@ -36,6 +36,7 @@ pub const FAVOURITES: usize = 18;
 pub struct DockConfig {
     pub remplacer_barre: bool,
     pub corbeille: bool,
+    pub bulle_son: bool,
     pub touche_windows: bool,
     pub taille: f32,
     pub epingles: Option<Vec<Pin>>,
@@ -50,6 +51,7 @@ impl Default for DockConfig {
         Self {
             remplacer_barre: false,
             corbeille: true,
+            bulle_son: true,
             touche_windows: true,
             taille: 36.0,
             epingles: None,

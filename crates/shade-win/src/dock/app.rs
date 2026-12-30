@@ -15,7 +15,7 @@ use shade_core::icons;
 use shade_core::net;
 use shade_core::tray::{Bubble, Icon, Touch};
 use shade_core::ui::{Box2, Brush, Edit};
-use shade_win::audio::{Source, Volume};
+use shade_win::audio::{self, Source, Volume};
 use shade_win::look::{self, Look};
 use shade_win::menu::{self, Place, Row};
 use shade_win::screen::{self, Monitor};
@@ -47,6 +47,7 @@ use shade_win::panel::Panel;
 pub const WAKE: u32 = WM_APP + 1;
 const NEXT: u32 = WM_APP + 2;
 const OPEN: u32 = WM_APP + 3;
+const HEARD: u32 = WM_APP + 4;
 const KEYS: [VIRTUAL_KEY; 12] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S, VK_A, VK_N];
 pub const HERE: &str = "shade:fichiers";
 const TRASH: &str = "shade:corbeille";
@@ -87,6 +88,7 @@ pub enum Act {
     Show(isize),
     Launch(String),
     Bin,
+    Level,
     Fav(String, String),
     FavMove(usize, bool),
     Empty,
@@ -134,6 +136,8 @@ pub struct Dock {
     pub start: Panel,
     pub tip: Panel,
     pub view: Panel,
+    pub gauge: Panel,
+    pub heard: Option<Instant>,
     pub previews: Previews,
     pub rest: Panel,
     pub rest_open: bool,
@@ -210,6 +214,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             d.refresh_apps();
             d.bar.show(true);
         });
+        audio::overhear(root.0 as isize, HEARD);
         let mut hooks = Vec::new();
         let hook = |a: u32, b: u32| SetWinEventHook(a, b, None, Some(event), 0, 0, WINEVENT_OUTOFCONTEXT);
         for (a, b) in [
@@ -234,7 +239,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         bus::leave(root);
         ROOT.store(0, Ordering::Relaxed);
         if let Some(d) = DOCK.with(|d| d.borrow_mut().take()) {
-            [d.bar.hwnd, d.start.hwnd, d.tip.hwnd, d.view.hwnd, d.rest.hwnd, d.toast.hwnd, d.center.panel.hwnd].into_iter().for_each(|h| {
+            [d.bar.hwnd, d.start.hwnd, d.tip.hwnd, d.view.hwnd, d.gauge.hwnd, d.rest.hwnd, d.toast.hwnd, d.center.panel.hwnd].into_iter().for_each(|h| {
                 let _ = DestroyWindow(h);
             });
         }
@@ -355,6 +360,8 @@ impl Dock {
             tip: Panel::new(CLASS, "", WS_EX_NOACTIVATE | WS_EX_TRANSPARENT)?,
             view: Panel::new(CLASS, "Aperçus SHADE", WS_EX_NOACTIVATE)?,
             previews: Previews::default(),
+            gauge: Panel::new(CLASS, "Volume SHADE", WS_EX_NOACTIVATE | WS_EX_TRANSPARENT)?,
+            heard: None,
             rest: Panel::new(CLASS, "Icônes SHADE", WS_EX_NOACTIVATE)?,
             rest_open: false,
             rest_over: None,
@@ -654,6 +661,10 @@ impl Dock {
                 tray::answer(b.hwnd, b.uid, 0x404);
             }
             self.paint_bubble();
+        }
+        if self.heard.is_some_and(|t| t.elapsed().as_millis() > 1400) {
+            self.heard = None;
+            self.gauge.show(false);
         }
         let still = self.since.elapsed().as_millis();
         match (self.over, self.previews.item) {
@@ -963,6 +974,17 @@ impl Dock {
         self.paint_tip();
     }
 
+    // [DAP-51]
+    fn hear(&mut self, level: u32, muted: bool) {
+        self.status.volume = Some((level, muted));
+        self.paint_bar();
+        if self.cfg.bulle_son && self.center.page != Some(Page::Sound) && (session::alone() || audio::ours()) {
+            self.heard = Some(Instant::now());
+            self.paint_gauge(level, muted);
+        }
+        self.paint_tip();
+    }
+
     // [DAP-29]
     fn act(&mut self, a: Act) {
         match a {
@@ -1200,6 +1222,12 @@ fn perform(a: Act) {
                 d.refresh();
             });
         }
+        Act::Level => {
+            with(|d| {
+                d.cfg.bulle_son = !d.cfg.bulle_son;
+                d.save();
+            });
+        }
         Act::Pin(i) if i > usize::MAX / 2 => {
             with(|d| d.pin_found(usize::MAX - i));
         }
@@ -1224,6 +1252,7 @@ pub fn send(a: Act) {
             Act::Replace => c.remplacer_barre = !c.remplacer_barre,
             Act::WinKey => c.touche_windows = !c.touche_windows,
             Act::Bin => c.corbeille = !c.corbeille,
+            Act::Level => c.bulle_son = !c.bulle_son,
             Act::Size(s) => c.taille = s,
             Act::EditAi => {
                 if let Some(t) = ask_ai(&c) {
@@ -1542,6 +1571,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         WAKE => {
             with(Dock::wake);
+        }
+        HEARD => {
+            with(|d| d.hear(w.0 as u32, l.0 != 0));
         }
         NEXT => {
             let _ = unsafe { DwmFlush() };

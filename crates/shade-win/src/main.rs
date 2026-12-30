@@ -5,6 +5,8 @@ mod bureau;
 #[cfg(windows)]
 mod capture;
 #[cfg(windows)]
+mod depart;
+#[cfg(windows)]
 mod dock;
 #[cfg(windows)]
 mod fichiers;
@@ -29,9 +31,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some(host::GUARD) => return host::guard(args.get(1).and_then(|p| p.parse().ok())),
-        Some(session::RUN) => return session::run(),
+        Some(session::RUN) => return std::env::current_exe().iter().for_each(|e| session::run(e, false)),
+        Some(depart::START) => return depart::run(args.get(1).cloned()),
         Some(shade_core::assist::RELAY) => return shade_win::assist::relay(),
-        Some("--rendre") => return dock::taskbar::give_back(),
+        Some("--rendre") => return depart::give_back(),
         _ => {}
     }
     journal();

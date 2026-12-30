@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, capture, dock, fichiers, images, maj, plan, reglages, session};
+use super::{bureau, capture, depart, dock, fichiers, images, maj, plan, reglages, session};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -261,6 +261,7 @@ fn adopt() {
     if fichiers::ops::is_stale() {
         let _ = fichiers::ops::set_default(true);
     }
+    depart::refresh();
 }
 
 // [HOT-09]

@@ -1295,6 +1295,12 @@ shot("10-session")
 mem = lambda n: sum(q.memory_info().private for q in psutil.process_iter(["name"]) if q.info["name"] == n) / 2**20
 print(f"MESURE session : shade.exe {mem('shade.exe'):.1f} Mo, ShellAppRuntime.exe {mem('ShellAppRuntime.exe'):.1f} Mo")
 check("session : place réservée", area()[3] < user.GetSystemMetrics(1), area())
+for n7 in (40, 52, 64):
+    user.PostMessageW(find("ShadeDock", "Barre SHADE"), 0x8004, n7, 0)
+    time.sleep(0.15)
+check("session : bulle du volume", until(lambda: find("ShadeDock", "Volume SHADE"), 2))
+shot("10c-volume")
+check("session : bulle du volume refermée", until(lambda: not find("ShadeDock", "Volume SHADE"), 4))
 
 user.SetCursorPos(500, 260)
 time.sleep(0.3)

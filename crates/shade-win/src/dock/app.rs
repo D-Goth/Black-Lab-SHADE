@@ -41,13 +41,14 @@ use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::Tasks;
 use super::tray::{self, Zone};
-use crate::{fichiers, host, maj, reglages, session, trace};
+use crate::{fichiers, host, maj, reglages, session, taches, trace};
 use shade_win::panel::Panel;
 
 pub const WAKE: u32 = WM_APP + 1;
 const NEXT: u32 = WM_APP + 2;
 const OPEN: u32 = WM_APP + 3;
 const HEARD: u32 = WM_APP + 4;
+const SHUT: u32 = WM_APP + 5;
 const KEYS: [VIRTUAL_KEY; 12] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S, VK_A, VK_N];
 pub const HERE: &str = "shade:fichiers";
 const TRASH: &str = "shade:corbeille";
@@ -59,6 +60,7 @@ static DIRTY: AtomicBool = AtomicBool::new(true);
 static LONE: AtomicBool = AtomicBool::new(false);
 static KEY: AtomicBool = AtomicBool::new(false);
 static ROOT: AtomicIsize = AtomicIsize::new(0);
+static MENU: AtomicIsize = AtomicIsize::new(0);
 
 // [DAP-02]
 #[derive(Debug, Clone, Copy)]
@@ -85,6 +87,7 @@ pub enum Then {
 pub enum Act {
     Say(String, String),
     Center,
+    Tasks,
     Show(isize),
     Launch(String),
     Bin,
@@ -178,6 +181,7 @@ pub struct Dock {
     pressed: Option<Spot>,
     windows: Vec<isize>,
     laid: Vec<isize>,
+    held: u32,
 }
 
 thread_local! {
@@ -262,6 +266,11 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     }
     let i = unsafe { &*(l.0 as *const KBDLLHOOKSTRUCT) };
     if n == HC_ACTION as i32 && KEY.load(Ordering::Relaxed) && i.dwExtraInfo != OURS {
+        let menu = MENU.load(Ordering::Relaxed);
+        if menu != 0 && i.vkCode == VK_ESCAPE.0 as u32 && w.0 as u32 == WM_KEYDOWN && unsafe { GetForegroundWindow() }.0 as isize != menu {
+            bus::post(ROOT.load(Ordering::Relaxed), SHUT, 0, 0);
+            return LRESULT(1);
+        }
         let win = matches!(VIRTUAL_KEY(i.vkCode as u16), VK_LWIN | VK_RWIN);
         let press = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
         let key = KEYS.iter().position(|k| k.0 as u32 == i.vkCode).filter(|_| session::alone() && TAP.with_borrow(WinTap::held));
@@ -402,6 +411,7 @@ impl Dock {
             pressed: None,
             windows: Vec::new(),
             laid: Vec::new(),
+            held: 0,
             cfg,
         };
         for p in d.cfg.epingles.iter_mut().flatten().filter(|p| p.cible.ends_with("shade-fichiers.exe")) {
@@ -551,6 +561,7 @@ impl Dock {
     // [DAP-16]
     fn tick(&mut self) {
         self.ticks = self.ticks.wrapping_add(1);
+        self.keep_start();
         if let Some(t) = &mut self.trace {
             t.tick(&self.windows);
         }
@@ -904,7 +915,7 @@ impl Dock {
             Row::sub("Taille des icônes", sizes.iter().map(|s| Row::new(&format!("{s:.0} px"), Act::Size(*s)).check(self.cfg.taille == *s)).collect()),
             Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
             Row::Line,
-            Row::new("Gestionnaire des tâches", Act::Launch("taskmgr.exe".into())).icon(icons::MONITOR),
+            Row::new("Gestionnaire des tâches", Act::Tasks).icon(icons::TREND),
             Row::new("Paramètres de Windows", Act::Launch("ms-settings:".into())).icon(icons::SETTINGS),
             windows_tools(),
             Row::sub(
@@ -937,10 +948,38 @@ impl Dock {
         self.refresh_apps();
         self.search();
         self.start.show(true);
+        MENU.store(self.start.hwnd.0 as isize, Ordering::Relaxed);
+        self.held = 0;
+        unsafe {
+            GetAsyncKeyState(VK_LBUTTON.0 as i32);
+            GetAsyncKeyState(VK_RBUTTON.0 as i32);
+        }
         self.paint_bar();
         self.paint_tip();
         tap(&[(0xE8, true), (0xE8, false)]);
         let _ = unsafe { SetForegroundWindow(self.start.hwnd) };
+    }
+
+    // [DAP-52]
+    fn keep_start(&mut self) {
+        if !self.open {
+            return;
+        }
+        let front = unsafe { GetForegroundWindow() };
+        let ours = |h: HWND| h == self.start.hwnd || h == self.bar.hwnd || taskbar::class(h) == "ShadeMenu";
+        let tapped = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } != 0;
+        let pressed = tapped(VK_LBUTTON) | tapped(VK_RBUTTON);
+        let away = pressed && !ours(unsafe { GetAncestor(WindowFromPoint(cursor()), GA_ROOT) });
+        if away || self.held == u32::MAX && !ours(front) && !front.is_invalid() {
+            return self.close_start();
+        }
+        if front == self.start.hwnd {
+            self.held = u32::MAX;
+        } else if self.held < 5 {
+            self.held += 1;
+            tap(&[(0xE8, true), (0xE8, false)]);
+            let _ = unsafe { SetForegroundWindow(self.start.hwnd) };
+        }
     }
 
     // [DAP-47]
@@ -962,6 +1001,7 @@ impl Dock {
     fn close_start(&mut self) {
         if self.open {
             self.open = false;
+            MENU.store(0, Ordering::Relaxed);
             self.closed = Instant::now();
             self.start.show(false);
             self.paint_bar();
@@ -1110,6 +1150,7 @@ fn windows_tools() -> Row<Act> {
         ("Gestionnaire de périphériques", "devmgmt.msc"),
         ("Services", "services.msc"),
         ("Observateur d’événements", "eventvwr.msc"),
+        ("Gestionnaire des tâches de Windows", "taskmgr.exe"),
         ("Moniteur de ressources", "resmon.exe"),
         ("Planificateur de tâches", "taskschd.msc"),
         ("Éditeur du Registre", "regedit.exe"),
@@ -1174,6 +1215,7 @@ fn perform(a: Act) {
             }
         }
         Act::Center => reglages::open(),
+        Act::Tasks => taches::open(),
         Act::Say(title, text) => {
             with(|d| {
                 d.bubble = Some((Bubble { hwnd: 0, uid: 0, title, text }, Instant::now()));
@@ -1586,6 +1628,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         OPEN => {
             with(Dock::toggle);
+        }
+        SHUT => {
+            with(Dock::close_start);
         }
         WM_MOUSEMOVE => {
             let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: h, dwHoverTime: 0 };

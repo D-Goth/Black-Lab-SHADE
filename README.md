@@ -35,6 +35,7 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 | `shade.exe --fichiers` | Ouvrir l’explorateur |
 | `shade.exe --capture` | Capturer l’écran |
 | `shade.exe --reglages` | Ouvrir le centre de commande |
+| `shade.exe --taches` | Ouvrir le gestionnaire des tâches |
 | `shade.exe --rendre` | Rétablir l’Explorateur et la barre de Windows |
 
 ![Menus](docs/images/menus.jpg)
@@ -49,6 +50,22 @@ Tous les réglages dans une seule fenêtre : apparence, modules, barre, explorat
 - **Fond d’écran** : une image par écran ou la même partout, position, couleur et diaporama, avec ou sans l’Explorateur.
 - **Couleurs** : celles proposées, ou la vôtre au format `#17b8a6`.
 - **Polices** : celles de SHADE ou toute police installée dans Windows, une pour les modules et une pour le reste.
+
+## Gestionnaire des tâches
+
+![Gestionnaire des tâches](docs/images/taches.jpg)
+
+Clic droit sur la barre, puis « Gestionnaire des tâches ». Celui de Windows reste disponible dans « Outils de Windows », et avec Ctrl+Maj+Échap.
+
+- **Processus** : regroupés par programme, triés, avec recherche, priorité, redémarrage et fin de tâche. L’ordre ne bouge pas sous la souris.
+- **Performances** : processeur et cœurs, mémoire, carte graphique, réseau et disques. Un disque qui ne répond plus est signalé.
+- **Démarrage** : registre, dossier Démarrage et tâches planifiées, avec les fichiers manquants.
+- **Services et connexions** : état, commandes, ports et programmes reliés.
+- **Historique** : coupé au départ. Une fois activé, une mesure toutes les 5 secondes et les programmes les plus gourmands, gardés 30 jours au plus, avec les gels, les veilles et les arrêts brutaux.
+
+« Lecture » et « Écriture » comptent tout ce que lit et écrit un programme, réseau compris. Les droits d’administrateur ne sont demandés que pour une action qui les exige.
+
+L’historique reste sur votre PC, dans `%LOCALAPPDATA%\SHADE\historique`. Il s’efface d’un clic et n’est jamais envoyé.
 
 ## Sans l’Explorateur de Windows (essai)
 

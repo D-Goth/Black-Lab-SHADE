@@ -18,7 +18,7 @@ use super::taskbar::class;
 const APP_ID: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3), pid: 5 };
 
 // [TSK-01]
-fn shown(h: HWND) -> bool {
+pub fn shown(h: HWND) -> bool {
     unsafe {
         if !IsWindowVisible(h).as_bool() {
             return false;

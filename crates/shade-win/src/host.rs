@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, capture, depart, dock, fichiers, images, maj, plan, reglages, session};
+use super::{bureau, capture, depart, dock, fichiers, images, maj, plan, reglages, session, taches};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -32,6 +32,7 @@ const RESIDENT: usize = 10;
 const OPEN: usize = 11;
 const CENTER: usize = 12;
 const SNIP: usize = 13;
+const TASKS: usize = 14;
 const CAPTURE: &str = "--capture";
 pub const SETTINGS: &str = "--reglages";
 
@@ -166,11 +167,13 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     }
     let center = args.first().is_some_and(|a| a == SETTINGS);
     let snip = args.first().is_some_and(|a| a == CAPTURE);
-    let path = target(&args).filter(|_| !desk && !center && !snip);
+    let tasks = args.first().is_some_and(|a| a == taches::OPEN);
+    let path = target(&args).filter(|_| !desk && !center && !snip && !tasks);
     if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
         match &path {
             Some(p) => send(h, OPEN, &p.to_string_lossy()),
             None if snip => send(h, SNIP, ""),
+            None if tasks => send(h, TASKS, ""),
             None => send(h, if center { CENTER } else { RESIDENT }, ""),
         }
         return Ok(());
@@ -187,8 +190,12 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     };
     HOST.store(hwnd.0 as isize, Ordering::Relaxed);
     fond::watch();
+    if tasks {
+        taches::open();
+    }
     match path {
         Some(p) => visit(p, true),
+        None if tasks => {}
         None => resident()?,
     }
     if center {
@@ -216,9 +223,13 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     PARTS.into_iter().for_each(stop);
     fichiers::win::close_all();
     reglages::close();
+    taches::close();
+    taches::journal::stop();
     images::close();
     let end = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < end && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown() || images::shown() || capture::busy()) {
+    while Instant::now() < end
+        && (PARTS.into_iter().any(running) || fichiers::win::count() > 0 || reglages::shown() || taches::shown() || images::shown() || capture::busy())
+    {
         std::thread::sleep(Duration::from_millis(20));
     }
     if desk {
@@ -244,6 +255,7 @@ fn resident() -> Result<(), Box<dyn std::error::Error>> {
     }
     tray(HWND(HOST.load(Ordering::Relaxed) as *mut _), true);
     capture::watch();
+    taches::journal::start();
     for part in PARTS {
         if wanted(&c, part) {
             start(part);
@@ -262,6 +274,7 @@ fn adopt() {
         let _ = fichiers::ops::set_default(true);
     }
     depart::refresh();
+    taches::repair();
 }
 
 // [HOT-09]
@@ -289,6 +302,7 @@ fn tray(h: HWND, on: bool) {
 enum Act {
     Files,
     Snip,
+    Tasks,
     Center,
     Part(Part),
     Look(look::Look),
@@ -307,6 +321,7 @@ fn open_menu() {
     let mut rows = vec![
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
         Row::new("Capturer l’écran\tImpr. écran", Act::Snip).icon(icons::CAMERA),
+        Row::new("Gestionnaire des tâches", Act::Tasks).icon(icons::TREND),
         Row::new("Centre de commande…", Act::Center).icon(icons::SETTINGS),
         Row::Line,
         Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)).when(!session::alone()),
@@ -324,6 +339,7 @@ fn open_menu() {
         Some(Act::Update) => maj::restart(),
         Some(Act::Files) => fichiers::win::open(PathBuf::new(), true),
         Some(Act::Snip) => capture::start(capture::Mode::Choose),
+        Some(Act::Tasks) => taches::open(),
         Some(Act::Center) => reglages::open(),
         Some(Act::Part(p)) => enable(p, !running(p)),
         Some(Act::Look(l)) => look::apply(l),
@@ -346,6 +362,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             if !PARTS.into_iter().any(running)
                 && fichiers::win::count() == 0
                 && !reglages::shown()
+                && !taches::shown()
                 && !images::shown()
                 && !capture::busy()
                 && !fichiers::copie::busy()
@@ -364,13 +381,17 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     let _ = resident();
                 }
                 CENTER => reglages::open(),
+                TASKS => taches::open(),
                 SNIP => capture::start(capture::Mode::Choose),
                 _ => return LRESULT(0),
             }
             return LRESULT(1);
         }
         WM_CLOSE => unsafe { PostQuitMessage(0) },
-        WM_ENDSESSION if w.0 != 0 => dock::taskbar::give_back(),
+        WM_ENDSESSION if w.0 != 0 => {
+            taches::journal::stop();
+            dock::taskbar::give_back();
+        }
         _ if m == *AGAIN.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) }) => {
             if PARTS.into_iter().any(running) {
                 tray(h, true);

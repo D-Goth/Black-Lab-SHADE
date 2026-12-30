@@ -1432,6 +1432,21 @@ check("session : Win+D", bool(user.IsIconic(f)), rect(f))
 shot("12-session-bureau")
 press(0x5B, ord("D"))
 time.sleep(1)
+menu = user.FindWindowW("ShadeDock", "Menu SHADE")
+seen = lambda: bool(user.IsWindowVisible(menu))
+for way in ("Échap", "clic à côté", "autre fenêtre"):
+    press(0x5B)
+    check(f"menu SHADE : ouvert avant {way}", until(seen, 4))
+    time.sleep(0.7)
+    if way == "Échap":
+        press(0x1B)
+    elif way == "clic à côté":
+        click(700, 60)
+    else:
+        press(0x12)
+        user.SetForegroundWindow(f)
+    check(f"menu SHADE : refermé par {way}", until(lambda: not seen(), 2))
+    time.sleep(0.6)
 press(0x5B)
 time.sleep(2)
 for c in "NOTEPAD":

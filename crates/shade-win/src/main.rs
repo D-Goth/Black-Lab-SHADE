@@ -23,6 +23,8 @@ mod reglages;
 #[cfg(windows)]
 mod session;
 #[cfg(windows)]
+mod taches;
+#[cfg(windows)]
 mod trace;
 
 // [HOT-01]
@@ -34,6 +36,7 @@ fn main() {
         Some(session::RUN) => return std::env::current_exe().iter().for_each(|e| session::run(e, false)),
         Some(depart::START) => return depart::run(args.get(1).cloned()),
         Some(shade_core::assist::RELAY) => return shade_win::assist::relay(),
+        Some(taches::agir::ORDER) => taches::agir::helper(&args[1..]),
         Some("--rendre") => return depart::give_back(),
         _ => {}
     }

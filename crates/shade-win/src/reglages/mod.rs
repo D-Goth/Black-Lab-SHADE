@@ -25,7 +25,7 @@ use windows::core::{PCWSTR, w};
 use crate::bureau::forms;
 use crate::dock::app::Act;
 use crate::fichiers::ops;
-use crate::{capture, depart, dock, host, maj, session, trace};
+use crate::{capture, depart, dock, host, maj, session, taches, trace};
 use pages::{Cmd, Ctl, Flag, Go, Knob, List, PAGES, Section, State};
 
 const CLASS: PCWSTR = w!("ShadeReglages");
@@ -439,7 +439,7 @@ fn go(g: Go) {
                 crate::fichiers::win::open(d, false);
             }
         }
-        Go::Task => sys::open("taskmgr.exe"),
+        Go::Task => taches::open(),
         Go::Windows => sys::open("ms-settings:"),
         Go::Page => sys::open("https://github.com/D-Goth/Black-Lab-SHADE"),
     }

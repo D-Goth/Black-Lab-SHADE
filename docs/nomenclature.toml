@@ -1,4 +1,15 @@
 [prefixes]
+GDT = "Tâches (shade-core)"
+HIS = "Historique des mesures (shade-core)"
+MES = "Mesures du PC"
+SRV = "Services de Windows"
+CNX = "Connexions réseau"
+DMR = "Programmes de démarrage"
+AGI = "Actions sur les tâches"
+HIW = "Enregistrement de l’historique"
+CPC = "Fiche du PC"
+GES = "Gestionnaire des tâches"
+GED = "Gestionnaire des tâches : dessin"
 DEP = "SHADE à chaque démarrage"
 ANU = "Journal des opérations à annuler (shade-core)"
 ANN = "Annulation sous Windows"
@@ -3796,3 +3807,359 @@ definition = "Retrouve le programme qui a relancé l’Explorateur."
 [codes.SES-17]
 titre = "Explorateur caché aussitôt"
 definition = "Réagit dès que son bureau ou sa barre s’affiche, sans attendre le prochain contrôle."
+
+[codes.DAP-52]
+titre = "Menu SHADE toujours refermable"
+definition = "Redemande le clavier à Windows. Ferme le menu au clic à côté ou au changement de fenêtre, même si Windows a refusé."
+
+[codes.GDT-01]
+titre = "Processus mesuré"
+definition = "Ce qui est connu d’un processus à un instant donné."
+
+[codes.GDT-02]
+titre = "Programme"
+definition = "Tous les processus d’un même fichier, avec leurs totaux."
+
+[codes.GDT-03]
+titre = "Regroupement"
+definition = "Filtre, regroupe et trie : applications, arrière-plan, puis Windows."
+
+[codes.GDT-04]
+titre = "Valeurs lisibles"
+definition = "Pourcentages, tailles et débits. Un tiret remplace une valeur négligeable."
+
+[codes.GDT-05]
+titre = "Intensité"
+definition = "Part de couleur derrière une valeur, de 0 à 1."
+
+[codes.GDT-06]
+titre = "Programme d’une commande"
+definition = "Isole le fichier lancé par une ligne de commande."
+
+[codes.GDT-07]
+titre = "Réglages du gestionnaire"
+definition = "Fichier `taches.json`. L’historique est coupé au départ."
+
+[codes.GDT-08]
+titre = "Ordre"
+definition = "Action qui peut demander les droits d’administrateur."
+
+[codes.GDT-09]
+titre = "Ordre transmis"
+definition = "Écrit et relit un ordre. Toute forme inattendue est refusée."
+
+[codes.HIS-01]
+titre = "Mesure enregistrée"
+definition = "Une ligne de l’historique, toutes les 5 secondes."
+
+[codes.HIS-02]
+titre = "Noms numérotés"
+definition = "Chaque nom de programme n’est écrit qu’une fois par jour."
+
+[codes.HIS-03]
+titre = "Programmes gourmands"
+definition = "Écrit les programmes qui occupent le plus le processeur et la mémoire."
+
+[codes.HIS-04]
+titre = "Relecture"
+definition = "S’arrête à la première donnée illisible et garde ce qui précède."
+
+[codes.HIS-05]
+titre = "Un fichier par jour"
+definition = "Fichiers `.historique` : dossier, liste et ajout."
+
+[codes.HIS-06]
+titre = "Conservation"
+definition = "Supprime les jours trop anciens, puis les plus vieux si la place dépasse la limite."
+
+[codes.HIS-07]
+titre = "Fin manquante"
+definition = "Repère un enregistrement interrompu sans fermeture normale."
+
+[codes.HIS-08]
+titre = "Courbe"
+definition = "Moyenne et pointe par colonne. Les trous restent vides."
+
+[codes.MES-01]
+titre = "État du PC"
+definition = "Toutes les mesures d’un même instant."
+
+[codes.MES-02]
+titre = "Question à Windows"
+definition = "Agrandit la réserve jusqu’à recevoir toute la réponse."
+
+[codes.MES-03]
+titre = "Compteurs"
+definition = "Compteurs de performance de Windows : carte graphique, disques et vitesse du processeur."
+
+[codes.MES-04]
+titre = "Cartes graphiques"
+definition = "Nom et mémoire, sans les cartes simulées."
+
+[codes.MES-05]
+titre = "Fiche d’un programme"
+definition = "Description, éditeur et version, lus une seule fois sur un fil à part."
+
+[codes.MES-06]
+titre = "Préparation"
+definition = "Ouvre les compteurs et lance la surveillance des disques."
+
+[codes.MES-07]
+titre = "Relevé"
+definition = "Mesure le processeur, la mémoire, le réseau, la carte graphique et les processus."
+
+[codes.MES-08]
+titre = "Charge graphique"
+definition = "Par carte et par processus."
+
+[codes.MES-09]
+titre = "Relevé des processus"
+definition = "Une seule question à Windows pour tous. Les écarts entre deux relevés donnent les débits."
+
+[codes.MES-10]
+titre = "Identité d’un disque"
+definition = "Modèle, numéro de série, capacité et température, sans droits d’administrateur."
+
+[codes.MES-11]
+titre = "Disques à part"
+definition = "Chaque disque est interrogé sur son propre fil : un disque en panne ne bloque rien."
+
+[codes.SRV-01]
+titre = "Service"
+definition = "État, démarrage et description."
+
+[codes.SRV-02]
+titre = "Liste des services"
+definition = "Parcourt tous les services de Windows."
+
+[codes.SRV-03]
+titre = "Détail d’un service"
+definition = "Type de démarrage et description, gardés après la première lecture."
+
+[codes.SRV-04]
+titre = "Commande d’un service"
+definition = "Démarre, arrête ou relance, puis attend le résultat, 20 secondes au plus."
+
+[codes.CNX-01]
+titre = "Connexion"
+definition = "Programme, adresses, ports et état."
+
+[codes.CNX-02]
+titre = "Tables de connexions"
+definition = "TCP et UDP, IPv4 et IPv6. Lecture seule."
+
+[codes.DMR-01]
+titre = "Programme de démarrage"
+definition = "Registre, dossier Démarrage ou tâche planifiée."
+
+[codes.DMR-02]
+titre = "Autorisation"
+definition = "Même réglage que le Gestionnaire des tâches de Windows."
+
+[codes.DMR-03]
+titre = "Tâche planifiée"
+definition = "Seulement celles lancées au démarrage du PC ou à l’ouverture de session."
+
+[codes.DMR-04]
+titre = "Tous les programmes de démarrage"
+definition = "Votre compte, tous les comptes, puis les tâches."
+
+[codes.DMR-05]
+titre = "Activer ou désactiver"
+definition = "Rien n’est supprimé."
+
+[codes.DMR-06]
+titre = "Chemin réparé"
+definition = "Corrige « Démarrer avec Windows » quand `shade.exe` a été déplacé."
+
+[codes.AGI-01]
+titre = "Arrêt d’un processus"
+definition = "Vérifie l’heure de lancement, pour ne jamais arrêter un autre programme qui aurait repris le même numéro. Refuse les processus vitaux de Windows."
+
+[codes.AGI-02]
+titre = "Priorités"
+definition = "Lecture et changement de priorité. Le temps réel n’est pas proposé."
+
+[codes.AGI-03]
+titre = "Exécution d’un ordre"
+definition = "Commune à SHADE et à son aide avec droits d’administrateur."
+
+[codes.AGI-04]
+titre = "Aide avec droits d’administrateur"
+definition = "Relance SHADE pour un seul ordre, après l’accord demandé par Windows, puis se ferme."
+
+[codes.AGI-05]
+titre = "Ordre avec repli"
+definition = "Essaie sans droits, puis les demande si Windows refuse."
+
+[codes.AGI-06]
+titre = "Fin de tâche"
+definition = "Demande confirmation et prévient si c’est SHADE lui-même."
+
+[codes.HIW-01]
+titre = "Dossier de l’historique"
+definition = "Dans `%LOCALAPPDATA%\\SHADE\\historique`."
+
+[codes.HIW-02]
+titre = "Heure locale"
+definition = "Tient compte de l’heure d’été."
+
+[codes.HIW-03]
+titre = "Début et fin"
+definition = "L’arrêt normal est noté, y compris à l’extinction de Windows."
+
+[codes.HIW-04]
+titre = "Arrêt précédent"
+definition = "Note un arrêt brutal si le PC a redémarré sans fermeture normale."
+
+[codes.HIW-05]
+titre = "Enregistrement"
+definition = "Une mesure toutes les 5 secondes. Un retard anormal devient un gel ou une veille."
+
+[codes.HIW-06]
+titre = "Effacement"
+definition = "Supprime toutes les mesures."
+
+[codes.CPC-01]
+titre = "Fiche du PC"
+definition = "Système, matériel, affichage et disques."
+
+[codes.GES-01]
+titre = "Ouverture"
+definition = "Une seule fenêtre à la fois."
+
+[codes.GES-02]
+titre = "Fil des mesures"
+definition = "Une mesure par seconde, seulement quand la fenêtre est ouverte."
+
+[codes.GES-03]
+titre = "Fil des lectures"
+definition = "Services, connexions, démarrage et historique, sans bloquer la fenêtre."
+
+[codes.GES-04]
+titre = "Fenêtre"
+definition = "Reprend sa place et sa taille."
+
+[codes.GES-05]
+titre = "Messages de la fenêtre"
+definition = "Souris, clavier, taille et nouvelles mesures."
+
+[codes.GES-06]
+titre = "Clic"
+definition = "Actions qui touchent la fenêtre, puis celles des pages."
+
+[codes.GES-07]
+titre = "Actions"
+definition = "Lancées sur un autre fil : la fenêtre reste utilisable."
+
+[codes.GES-08]
+titre = "Menu contextuel"
+definition = "Selon la page et la ligne choisie."
+
+[codes.GES-09]
+titre = "Préparation de la fenêtre"
+definition = "État de départ et fils de travail."
+
+[codes.GES-10]
+titre = "Verre"
+definition = "Suit les réglages d’apparence de SHADE."
+
+[codes.GES-11]
+titre = "Réception"
+definition = "Range chaque nouvelle à sa place."
+
+[codes.GES-12]
+titre = "Nouvelle mesure"
+definition = "Met à jour les courbes de la dernière minute."
+
+[codes.GES-13]
+titre = "Actualisation"
+definition = "Une seule lecture en attente à la fois."
+
+[codes.GES-14]
+titre = "Tri et recherche"
+definition = "L’ordre ne bouge pas sous la souris."
+
+[codes.GES-15]
+titre = "Cible"
+definition = "Processus visés par une action."
+
+[codes.GES-16]
+titre = "Navigation"
+definition = "Pages, tris, choix et réglages d’affichage."
+
+[codes.GES-17]
+titre = "Souris"
+definition = "Ligne visée, double-clic et barre de défilement."
+
+[codes.GES-18]
+titre = "Clavier"
+definition = "Ctrl+F, Suppr, flèches, F5, Ctrl+Tab. Écrire lance la recherche."
+
+[codes.GES-19]
+titre = "Parcours au clavier"
+definition = "Saute les titres et garde la ligne visible."
+
+[codes.GES-20]
+titre = "Lignes du menu"
+definition = "Actions possibles pour le choix en cours."
+
+[codes.GED-01]
+titre = "Crayon"
+definition = "Dessin en unités de maquette, à toute échelle."
+
+[codes.GED-02]
+titre = "Courbe"
+definition = "Dernière minute, la plus récente à droite."
+
+[codes.GED-03]
+titre = "Page entière"
+definition = "Cadre, page choisie et barre de défilement."
+
+[codes.GED-04]
+titre = "Cadre"
+definition = "Pages, recherche, boutons de fenêtre et pied."
+
+[codes.GED-05]
+titre = "Résumé"
+definition = "Cinq tuiles : processeur, mémoire, disque, réseau, carte graphique."
+
+[codes.GED-06]
+titre = "Liste des processus"
+definition = "Seules les lignes visibles sont dessinées."
+
+[codes.GED-07]
+titre = "Fiche du programme choisi"
+definition = "Courbes, détails et actions."
+
+[codes.GED-08]
+titre = "Éléments mesurés"
+definition = "Un par processeur, mémoire, carte, réseau et disque."
+
+[codes.GED-09]
+titre = "Performances"
+definition = "Un disque qui ne répond plus est signalé."
+
+[codes.GED-10]
+titre = "Démarrage"
+definition = "Un interrupteur par programme. Les fichiers manquants sont signalés."
+
+[codes.GED-11]
+titre = "Tableau"
+definition = "Colonnes triables, commun aux services et aux connexions."
+
+[codes.GED-12]
+titre = "Services"
+definition = "Tableau et commandes."
+
+[codes.GED-13]
+titre = "Connexions"
+definition = "Tableau relié aux processus."
+
+[codes.GED-14]
+titre = "Historique"
+definition = "Courbe, événements, et programmes au moment choisi."
+
+[codes.GED-15]
+titre = "Ce PC"
+definition = "Cartes réparties sur deux colonnes."

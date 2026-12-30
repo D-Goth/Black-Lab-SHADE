@@ -39,6 +39,7 @@ jobs:
           pip install --quiet pillow psutil
           python scripts/essai.py target/release/shade.exe essai
           python scripts/essai_depart.py target/release/shade.exe depart
+          python scripts/essai_taches.py target/release/shade.exe taches
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows' && !cancelled()
         with:
@@ -47,3 +48,4 @@ jobs:
             target/release/shade.exe
             essai/*.png
             depart/*.png
+            taches/*.png

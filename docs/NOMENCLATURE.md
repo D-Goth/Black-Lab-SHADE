@@ -22,6 +22,17 @@ ne pas le modifier à la main.
 
 | Préfixe | Périmètre | Codes |
 |---|---|---|
+| [`GDT`](#gdt) | Tâches (shade-core) | 9 |
+| [`HIS`](#his) | Historique des mesures (shade-core) | 8 |
+| [`MES`](#mes) | Mesures du PC | 11 |
+| [`SRV`](#srv) | Services de Windows | 4 |
+| [`CNX`](#cnx) | Connexions réseau | 2 |
+| [`DMR`](#dmr) | Programmes de démarrage | 6 |
+| [`AGI`](#agi) | Actions sur les tâches | 6 |
+| [`HIW`](#hiw) | Enregistrement de l’historique | 6 |
+| [`CPC`](#cpc) | Fiche du PC | 1 |
+| [`GES`](#ges) | Gestionnaire des tâches | 20 |
+| [`GED`](#ged) | Gestionnaire des tâches : dessin | 15 |
 | [`DEP`](#dep) | SHADE à chaque démarrage | 14 |
 | [`ANU`](#anu) | Journal des opérations à annuler (shade-core) | 5 |
 | [`ANN`](#ann) | Annulation sous Windows | 5 |
@@ -60,7 +71,7 @@ ne pas le modifier à la main.
 | [`VUE`](#vue) | Dessin de l’explorateur | 27 |
 | [`FEN`](#fen) | Fenêtre de l’explorateur | 54 |
 | [`DCK`](#dck) | Barre des tâches (shade-core) | 15 |
-| [`DAP`](#dap) | Barre : application | 50 |
+| [`DAP`](#dap) | Barre : application | 51 |
 | [`BAR`](#bar) | Barre de Windows | 8 |
 | [`TSK`](#tsk) | Fenêtres ouvertes | 4 |
 | [`ETA`](#eta) | État du PC | 3 |
@@ -104,6 +115,1845 @@ ne pas le modifier à la main.
 | [`MJW`](#mjw) | Mises à jour sous Windows | 10 |
 | [`FND`](#fnd) | Fonds d’écran (shade-core) | 7 |
 | [`FDW`](#fdw) | Fonds d’écran | 11 |
+
+## GDT
+
+Tâches (shade-core)
+
+### [GDT-01] Processus mesuré
+
+Ce qui est connu d’un processus à un instant donné.
+
+`crates/shade-core/src/tasks.rs` ligne 9
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Proc {
+    pub pid: u32,
+    pub start: i64,
+    pub file: String,
+    pub path: String,
+    pub title: String,
+    pub maker: String,
+    pub version: String,
+    pub note: String,
+    pub threads: u32,
+    pub handles: u32,
+…
+```
+
+### [GDT-02] Programme
+
+Tous les processus d’un même fichier, avec leurs totaux.
+
+`crates/shade-core/src/tasks.rs` ligne 75
+
+```rust
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    pub key: String,
+    pub name: String,
+    pub file: String,
+    pub path: String,
+    pub kind: Kind,
+    pub items: Vec<usize>,
+    pub v: [f64; 5],
+}
+```
+
+### [GDT-03] Regroupement
+
+Filtre, regroupe et trie : applications, arrière-plan, puis Windows.
+
+`crates/shade-core/src/tasks.rs` ligne 106
+
+```rust
+pub fn groups(all: &[Proc], by: Col, down: bool, query: &str) -> Vec<Group> {
+    let q = query.trim().to_lowercase();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    let mut v: Vec<Group> = Vec::new();
+    for (i, p) in all.iter().enumerate() {
+        let key = key_of(p);
+        let hit = q.is_empty() || p.pid.to_string() == q || [&p.file, &p.title, &p.path, &p.note].into_iter().any(|t| t.to_lowercase().contains(&q));
+        if !hit {
+            continue;
+        }
+        let n = *at.entry(key.clone()).or_insert_with(|| {
+            v.push(Group { key, name: p.name().to_string(), file: p.file.clone(), path: p.path.clone(), kind: Kind::System, items: Vec::new(), v: [0.0; 5] });
+…
+```
+
+### [GDT-04] Valeurs lisibles
+
+Pourcentages, tailles et débits. Un tiret remplace une valeur négligeable.
+
+`crates/shade-core/src/tasks.rs` ligne 158
+
+```rust
+pub fn percent(v: f64) -> String {
+    match v {
+        v if v < 0.05 => "–".into(),
+        v if v >= 99.95 => format!("{v:.0} %"),
+        v => comma(format!("{v:.1} %")),
+    }
+}
+```
+
+### [GDT-05] Intensité
+
+Part de couleur derrière une valeur, de 0 à 1.
+
+`crates/shade-core/src/tasks.rs` ligne 190
+
+```rust
+pub fn heat(c: Col, v: f64) -> f32 {
+    (match c {
+        Col::Nom => 0.0,
+        Col::Cpu | Col::Gpu => (v / 40.0).sqrt(),
+        Col::Memoire => (v / 4.3e9).sqrt(),
+        Col::Lecture | Col::Ecriture => (v / 2.0e8).sqrt(),
+    } as f32)
+        .clamp(0.0, 1.0)
+}
+```
+
+### [GDT-06] Programme d’une commande
+
+Isole le fichier lancé par une ligne de commande.
+
+`crates/shade-core/src/tasks.rs` ligne 211
+
+```rust
+pub fn program(line: &str) -> String {
+    let t = line.trim();
+    if let Some(r) = t.strip_prefix('"') {
+        return r.split('"').next().unwrap_or_default().to_string();
+    }
+    let low = t.to_lowercase();
+    match low.find(".exe") {
+        Some(i) if t.is_char_boundary(i + 4) => t[..i + 4].to_string(),
+        _ => t.split_whitespace().next().unwrap_or_default().to_string(),
+    }
+}
+```
+
+### [GDT-07] Réglages du gestionnaire
+
+Fichier `taches.json`. L’historique est coupé au départ.
+
+`crates/shade-core/src/tasks.rs` ligne 224
+
+```rust
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TasksConfig {
+    pub fenetre: Option<[i32; 4]>,
+    pub agrandie: bool,
+    pub epingle: bool,
+    pub tri: Col,
+    pub decroissant: bool,
+    pub historique: bool,
+    pub jours: u32,
+}
+```
+
+### [GDT-08] Ordre
+
+Action qui peut demander les droits d’administrateur.
+
+`crates/shade-core/src/tasks.rs` ligne 256
+
+```rust
+#[derive(Debug, Clone, PartialEq)]
+pub enum Order {
+    End(Vec<(u32, i64)>),
+    Service(Verb, String),
+    Startup(bool, String, String),
+    Task(bool, String),
+}
+```
+
+### [GDT-09] Ordre transmis
+
+Écrit et relit un ordre. Toute forme inattendue est refusée.
+
+`crates/shade-core/src/tasks.rs` ligne 287
+
+```rust
+pub fn args(&self) -> String {
+    let on = |b: &bool| if *b { "oui" } else { "non" };
+    match self {
+        Order::End(v) => format!("fin {}", v.iter().map(|(p, s)| format!("{p}:{s}")).collect::<Vec<_>>().join(",")),
+        Order::Service(v, n) => format!("service {} {}", ["lancer", "arreter", "relancer"][*v as usize], hexed(n)),
+        Order::Startup(b, place, n) => format!("demarrage {} {place} {}", on(b), hexed(n)),
+        Order::Task(b, n) => format!("tache {} {}", on(b), hexed(n)),
+    }
+}
+```
+
+
+## HIS
+
+Historique des mesures (shade-core)
+
+### [HIS-01] Mesure enregistrée
+
+Une ligne de l’historique, toutes les 5 secondes.
+
+`crates/shade-core/src/history.rs` ligne 8
+
+```rust
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Point {
+    pub at: u32,
+    pub cpu: f32,
+    pub mem: f32,
+    pub disk: f32,
+    pub gpu: f32,
+    pub read: u32,
+    pub write: u32,
+    pub rx: u32,
+    pub tx: u32,
+}
+```
+
+### [HIS-02] Noms numérotés
+
+Chaque nom de programme n’est écrit qu’une fois par jour.
+
+`crates/shade-core/src/history.rs` ligne 45
+
+```rust
+#[derive(Default)]
+pub struct Names {
+    ids: HashMap<String, u16>,
+}
+```
+
+### [HIS-03] Programmes gourmands
+
+Écrit les programmes qui occupent le plus le processeur et la mémoire.
+
+`crates/shade-core/src/history.rs` ligne 79
+
+```rust
+pub fn tops(&mut self, at: u32, v: &[Busy]) -> Vec<u8> {
+    let mut b = Vec::new();
+    let mut rows = Vec::new();
+    for x in v.iter().take(255) {
+        let mut n = x.name.as_str();
+        while n.len() > 120 {
+            n = &n[..(0..120).rev().find(|i| n.is_char_boundary(*i)).unwrap_or(0)];
+        }
+        let next = self.ids.len() as u16;
+        if !self.ids.contains_key(n) {
+            if next == u16::MAX {
+                continue;
+…
+```
+
+### [HIS-04] Relecture
+
+S’arrête à la première donnée illisible et garde ce qui précède.
+
+`crates/shade-core/src/history.rs` ligne 133
+
+```rust
+pub fn read(b: &[u8]) -> Day {
+    let mut d = Day::default();
+    let Some(rest) = b.strip_prefix(HEAD) else { return d };
+    let mut names: HashMap<u16, String> = HashMap::new();
+    let mut c = Cursor(rest);
+    while one(&mut c, &mut d, &mut names).is_some() {}
+    d
+}
+```
+
+### [HIS-05] Un fichier par jour
+
+Fichiers `.historique` : dossier, liste et ajout.
+
+`crates/shade-core/src/history.rs` ligne 183
+
+```rust
+pub fn file(dir: &Path, day: u32) -> PathBuf {
+    dir.join(format!("{day:06}.historique"))
+}
+```
+
+### [HIS-06] Conservation
+
+Supprime les jours trop anciens, puis les plus vieux si la place dépasse la limite.
+
+`crates/shade-core/src/history.rs` ligne 211
+
+```rust
+pub fn prune(dir: &Path, today: u32, keep: u32, most: u64) {
+    let v = days(dir);
+    let mut total: u64 = v.iter().map(|d| d.2).sum();
+    for (n, p, len) in v {
+        if n + keep <= today || (total > most && n < today) {
+            let _ = std::fs::remove_file(p);
+            total -= len;
+        }
+    }
+}
+```
+
+### [HIS-07] Fin manquante
+
+Repère un enregistrement interrompu sans fermeture normale.
+
+`crates/shade-core/src/history.rs` ligne 240
+
+```rust
+pub fn unfinished(d: &Day) -> Option<u32> {
+    let last = d.points.last().map(|p| p.at).max(d.facts.last().map(|f| f.0))?;
+    (!matches!(d.facts.last(), Some((t, Fact::Stop)) if *t >= last)).then_some(last)
+}
+```
+
+### [HIS-08] Courbe
+
+Moyenne et pointe par colonne. Les trous restent vides.
+
+`crates/shade-core/src/history.rs` ligne 267
+
+```rust
+pub fn plot(v: &[Point], m: Metric, from: u32, to: u32, n: usize) -> Vec<Option<(f32, f32)>> {
+    let mut sum = vec![(0.0f32, 0.0f32, 0u32); n.max(1)];
+    let wide = (to.saturating_sub(from)).max(1) as f64;
+    for p in v.iter().filter(|p| p.at >= from && p.at <= to) {
+        let i = (((p.at - from) as f64 / wide * n as f64) as usize).min(sum.len() - 1);
+        let x = p.value(m);
+        sum[i] = (sum[i].0 + x, sum[i].1.max(x), sum[i].2 + 1);
+    }
+    let mut out: Vec<Option<(f32, f32)>> = sum.into_iter().map(|(s, top, k)| (k > 0).then(|| (s / k as f32, top))).collect();
+    let reach = (PACE as f64 * 2.5 / wide * n as f64).ceil() as usize;
+    let mut last: Option<usize> = None;
+    for i in 0..out.len() {
+…
+```
+
+
+## MES
+
+Mesures du PC
+
+### [MES-01] État du PC
+
+Toutes les mesures d’un même instant.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 94
+
+```rust
+#[derive(Debug, Clone, Default)]
+pub struct State {
+    pub procs: Vec<Proc>,
+    pub cpu: f32,
+    pub cores: Vec<f32>,
+    pub base: u32,
+    pub mhz: f32,
+    pub cpu_name: String,
+    pub mem: Mem,
+    pub disks: Vec<Disk>,
+    pub nets: Vec<Net>,
+    pub cards: Vec<Card>,
+…
+```
+
+### [MES-02] Question à Windows
+
+Agrandit la réserve jusqu’à recevoir toute la réponse.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 169
+
+```rust
+fn ask(class: i32, buf: &mut Vec<u64>) -> Option<usize> {
+    for _ in 0..8 {
+        let mut n = 0u32;
+        let r = unsafe { NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS(class), buf.as_mut_ptr().cast(), (buf.len() * 8) as u32, &mut n) };
+        if r.is_ok() {
+            return Some(n as usize);
+        }
+        if r.0 as u32 != 0xC000_0004 {
+            return None;
+        }
+        buf.resize((n as usize / 8 + 8192).max(buf.len() * 2), 0);
+    }
+…
+```
+
+### [MES-03] Compteurs
+
+Compteurs de performance de Windows : carte graphique, disques et vitesse du processeur.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 221
+
+```rust
+struct Counters {
+    query: PDH_HQUERY,
+    list: Vec<PDH_HCOUNTER>,
+}
+```
+
+### [MES-04] Cartes graphiques
+
+Nom et mémoire, sans les cartes simulées.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 281
+
+```rust
+fn cards() -> Vec<Card> {
+    let mut v: Vec<Card> = Vec::new();
+    let Ok(f) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else { return v };
+    for i in 0..16 {
+        let Ok(a) = (unsafe { f.EnumAdapters1(i) }) else { break };
+        let Ok(d) = (unsafe { a.GetDesc1() }) else { continue };
+        let luid = format!("luid_0x{:08x}_0x{:08x}", d.AdapterLuid.HighPart, d.AdapterLuid.LowPart);
+        if d.Flags & 2 == 0 && (d.VendorId, d.DeviceId) != (0x1414, 0x8C) && !v.iter().any(|c| c.luid == luid) {
+            v.push(Card { name: wide(&d.Description), luid, total: d.DedicatedVideoMemory as u64, ..Default::default() });
+        }
+    }
+    v
+…
+```
+
+### [MES-05] Fiche d’un programme
+
+Description, éditeur et version, lus une seule fois sur un fil à part.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 296
+
+```rust
+fn about(path: &str) -> About {
+    unsafe {
+        let p = HSTRING::from(path);
+        let n = GetFileVersionInfoSizeW(&p, None);
+        let mut b = vec![0u8; n as usize];
+        if n == 0 || GetFileVersionInfoW(&p, None, n, b.as_mut_ptr().cast()).is_err() {
+            return About::default();
+        }
+        let look = |k: &str| {
+            let (mut at, mut len) = (std::ptr::null_mut::<c_void>(), 0u32);
+            (VerQueryValueW(b.as_ptr().cast(), &HSTRING::from(k), &mut at, &mut len).as_bool() && !at.is_null() && len > 0).then_some((at, len))
+        };
+…
+```
+
+### [MES-06] Préparation
+
+Ouvre les compteurs et lance la surveillance des disques.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 352
+
+```rust
+pub fn new() -> Self {
+    let (asks, rx) = channel::<String>();
+    let abouts: Arc<Mutex<HashMap<String, About>>> = Arc::default();
+    let known = abouts.clone();
+    thread::spawn(move || {
+        while let Ok(p) = rx.recv() {
+            let a = about(&p);
+            if let Ok(mut k) = known.lock() {
+                k.insert(p, a);
+            }
+        }
+    });
+…
+```
+
+### [MES-07] Relevé
+
+Mesure le processeur, la mémoire, le réseau, la carte graphique et les processus.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 393
+
+```rust
+pub fn take(&mut self) -> State {
+    let dt = self.at.map_or(0.0, |t| t.elapsed().as_secs_f64());
+    self.at = Some(Instant::now());
+    self.turn += 1;
+    if self.turn % 15 == 1 {
+        self.names = services::by_process();
+        if self.turn > 1 {
+            self.gpu = graphics();
+        }
+    }
+    let mut s = State { base: self.base, cpu_name: self.cpu_name.clone(), uptime: unsafe { GetTickCount64() } / 1000, ..Default::default() };
+    self.processor(&mut s);
+…
+```
+
+### [MES-08] Charge graphique
+
+Par carte et par processus.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 454
+
+```rust
+fn graphics(&mut self, s: &mut State) -> HashMap<u32, f32> {
+    let mut load: HashMap<u32, HashMap<String, f64>> = HashMap::new();
+    s.cards = self.cards.clone();
+    if let Some(c) = self.gpu.as_ref().filter(|c| c.collect()) {
+        let v = c.read(0);
+        for (n, x) in v.iter().filter(|x| x.1 > 0.0) {
+            if let Some(pid) = tag(n, "pid_").and_then(|p| p.parse().ok()) {
+                *load.entry(pid).or_default().entry(tag(n, "engtype_").unwrap_or_default().to_string()).or_default() += x;
+            }
+        }
+        let used = c.read(1);
+        for card in &mut s.cards {
+…
+```
+
+### [MES-09] Relevé des processus
+
+Une seule question à Windows pour tous. Les écarts entre deux relevés donnent les débits.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 475
+
+```rust
+fn processes(&mut self, s: &mut State, dt: f64, gpu: &HashMap<u32, f32>) {
+    let mut buf = std::mem::take(&mut self.buf);
+    let got = ask(5, &mut buf);
+    let shown = windowed();
+    let cpus = self.cores.len().max(1) as f64;
+    let mut past = HashMap::with_capacity(self.past.len());
+    let mut at = 0usize;
+    let end = got.unwrap_or(0).min(buf.len() * 8);
+    while at + size_of::<Raw>() <= end {
+        let r = unsafe { &*buf.as_ptr().cast::<u8>().add(at).cast::<Raw>() };
+        let pid = r.pid as u32;
+        if pid != 0 {
+…
+```
+
+### [MES-10] Identité d’un disque
+
+Modèle, numéro de série, capacité et température, sans droits d’administrateur.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 585
+
+```rust
+fn identity(index: u32) -> Option<Disk> {
+    let f = std::fs::OpenOptions::new().access_mode(0).open(format!("\\\\.\\PhysicalDrive{index}")).ok()?;
+    let (d, raw) = control::<STORAGE_DEVICE_DESCRIPTOR>(&f, IOCTL_STORAGE_QUERY_PROPERTY, property(StorageDeviceProperty), 2048)?;
+    let bytes: Vec<u8> = raw.iter().flat_map(|w| w.to_le_bytes()).collect();
+    let text = |at: u32| {
+        let t = bytes.get(at as usize..).filter(|_| at > 0).unwrap_or_default();
+        String::from_utf8_lossy(&t[..t.iter().position(|b| *b == 0).unwrap_or(0)]).trim().to_string()
+    };
+    let size = control::<DISK_GEOMETRY_EX>(&f, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, None, 512).map_or(0, |g| g.0.DiskSize.max(0) as u64);
+    let heat = control::<STORAGE_TEMPERATURE_DATA_DESCRIPTOR>(&f, IOCTL_STORAGE_QUERY_PROPERTY, property(StorageDeviceTemperatureProperty), 512);
+    let bus = match d.BusType.0 {
+        3 => "ATA",
+…
+```
+
+### [MES-11] Disques à part
+
+Chaque disque est interrogé sur son propre fil : un disque en panne ne bloque rien.
+
+`crates/shade-win/src/taches/mesure.rs` ligne 619
+
+```rust
+fn watch_disks(out: &Arc<Mutex<Vec<Disk>>>, alive: &Arc<AtomicBool>) {
+    let (shared, live) = (out.clone(), alive.clone());
+    thread::spawn(move || {
+        let busy: Arc<Mutex<HashSet<u32>>> = Arc::default();
+        for turn in 0u32.. {
+            if !live.load(Ordering::Relaxed) {
+                return;
+            }
+            if turn.is_multiple_of(20) {
+                let now = present();
+                if let Ok(mut v) = shared.lock() {
+                    v.retain(|d| now.contains(&d.index));
+…
+```
+
+
+## SRV
+
+Services de Windows
+
+### [SRV-01] Service
+
+État, démarrage et description.
+
+`crates/shade-win/src/taches/services.rs` ligne 7
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Service {
+    pub name: String,
+    pub title: String,
+    pub about: String,
+    pub state: u32,
+    pub start: &'static str,
+    pub pid: u32,
+}
+```
+
+### [SRV-02] Liste des services
+
+Parcourt tous les services de Windows.
+
+`crates/shade-win/src/taches/services.rs` ligne 43
+
+```rust
+fn each(mut f: impl FnMut(&ENUM_SERVICE_STATUS_PROCESSW)) {
+    let Ok(m) = manager(SC_MANAGER_ENUMERATE_SERVICE) else { return };
+    let mut from = 0u32;
+    loop {
+        let mut b = vec![0u64; 32_768];
+        let (mut need, mut n) = (0, 0);
+        let len = b.len() * 8;
+        let bytes = unsafe { std::slice::from_raw_parts_mut(b.as_mut_ptr().cast::<u8>(), len) };
+        let r = unsafe {
+            EnumServicesStatusExW(m.0, SC_ENUM_PROCESS_INFO, SERVICE_WIN32, SERVICE_STATE_ALL, Some(bytes), &mut need, &mut n, Some(&mut from), PCWSTR::null())
+        };
+        let all = unsafe { std::slice::from_raw_parts(b.as_ptr().cast::<ENUM_SERVICE_STATUS_PROCESSW>(), n as usize) };
+…
+```
+
+### [SRV-03] Détail d’un service
+
+Type de démarrage et description, gardés après la première lecture.
+
+`crates/shade-win/src/taches/services.rs` ligne 82
+
+```rust
+fn detail(m: &Handle, name: &str) -> (&'static str, String) {
+    let Ok(s) = (unsafe { OpenServiceW(m.0, &HSTRING::from(name), SERVICE_QUERY_CONFIG) }).map(Handle) else { return ("", String::new()) };
+    let mut b = vec![0u64; 1024];
+    let mut n = 0;
+    let conf = b.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
+    let start = if unsafe { QueryServiceConfigW(s.0, Some(conf), 8192, &mut n) }.is_ok() {
+        let late = || {
+            let mut d = [0u8; 4];
+            let mut n = 0;
+            unsafe { QueryServiceConfig2W(s.0, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, Some(&mut d), &mut n) }.is_ok() && d[0] != 0
+        };
+        match unsafe { (*conf).dwStartType } {
+…
+```
+
+### [SRV-04] Commande d’un service
+
+Démarre, arrête ou relance, puis attend le résultat, 20 secondes au plus.
+
+`crates/shade-win/src/taches/services.rs` ligne 143
+
+```rust
+pub fn command(v: Verb, name: &str) -> Result<()> {
+    let m = manager(SC_MANAGER_CONNECT)?;
+    let rights = SERVICE_QUERY_STATUS | if v == Verb::Stop { 0 } else { SERVICE_START } | if v == Verb::Start { 0 } else { SERVICE_STOP };
+    let s = unsafe { OpenServiceW(m.0, &HSTRING::from(name), rights) }.map(Handle)?;
+    let wait = |want: SERVICE_STATUS_CURRENT_STATE| {
+        for _ in 0..100 {
+            if state_of(&s)? == want {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        Err(Error::new(windows::Win32::Foundation::ERROR_SERVICE_REQUEST_TIMEOUT.to_hresult(), "Le service n’a pas répondu à temps."))
+…
+```
+
+
+## CNX
+
+Connexions réseau
+
+### [CNX-01] Connexion
+
+Programme, adresses, ports et état.
+
+`crates/shade-win/src/taches/liens.rs` ligne 6
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Link {
+    pub pid: u32,
+    pub kind: &'static str,
+    pub near: String,
+    pub port: u16,
+    pub far: String,
+    pub to: u16,
+    pub state: u32,
+}
+```
+
+### [CNX-02] Tables de connexions
+
+TCP et UDP, IPv4 et IPv6. Lecture seule.
+
+`crates/shade-win/src/taches/liens.rs` ligne 43
+
+```rust
+fn table<T: Copy>(ask: impl Fn(Option<*mut c_void>, *mut u32) -> u32) -> Vec<T> {
+    let mut n = 0u32;
+    ask(None, &mut n);
+    for _ in 0..5 {
+        let mut b = vec![0u32; n as usize / 4 + 512];
+        n = (b.len() * 4) as u32;
+        if ask(Some(b.as_mut_ptr().cast()), &mut n) == 0 {
+            let count = (b[0] as usize).min((b.len() * 4 - 4) / size_of::<T>());
+            return unsafe { std::slice::from_raw_parts(b.as_ptr().add(1).cast::<T>(), count) }.to_vec();
+        }
+    }
+    Vec::new()
+…
+```
+
+
+## DMR
+
+Programmes de démarrage
+
+### [DMR-01] Programme de démarrage
+
+Registre, dossier Démarrage ou tâche planifiée.
+
+`crates/shade-win/src/taches/demarrage.rs` ligne 30
+
+```rust
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub name: String,
+    pub line: String,
+    pub path: String,
+    pub on: bool,
+    pub place: Place,
+    pub kind: &'static str,
+    pub key: String,
+    pub missing: bool,
+}
+```
+
+### [DMR-02] Autorisation
+
+Même réglage que le Gestionnaire des tâches de Windows.
+
+`crates/shade-win/src/taches/demarrage.rs` ligne 59
+
+```rust
+fn approved(root: HKEY, kind: &str, name: &str) -> bool {
+    let (mut b, mut n) = ([0u8; 64], 64u32);
+    let (k, v) = (HSTRING::from(format!("{APPROVED}\\{kind}")), HSTRING::from(name));
+    let r = unsafe { RegGetValueW(root, &k, &v, RRF_RT_REG_BINARY, None, Some(b.as_mut_ptr().cast()), Some(&mut n)) };
+    r != ERROR_SUCCESS || n == 0 || b[0] & 1 == 0
+}
+```
+
+### [DMR-03] Tâche planifiée
+
+Seulement celles lancées au démarrage du PC ou à l’ouverture de session.
+
+`crates/shade-win/src/taches/demarrage.rs` ligne 111
+
+```rust
+fn task(t: &IRegisteredTask) -> Result<Option<Entry>> {
+    unsafe {
+        let d = t.Definition()?;
+        let (tr, mut n) = (d.Triggers()?, 0);
+        tr.Count(&mut n)?;
+        let starts = (1..=n).filter_map(|i| tr.get_Item(i).ok()).any(|x| {
+            let mut k = TASK_TRIGGER_TYPE2::default();
+            x.Type(&mut k).is_ok() && matches!(k, TASK_TRIGGER_BOOT | TASK_TRIGGER_LOGON)
+        });
+        if !starts {
+            return Ok(None);
+        }
+…
+```
+
+### [DMR-04] Tous les programmes de démarrage
+
+Votre compte, tous les comptes, puis les tâches.
+
+`crates/shade-win/src/taches/demarrage.rs` ligne 161
+
+```rust
+pub fn all() -> Vec<Entry> {
+    let mut v = Vec::new();
+    keys(&mut v, HKEY_CURRENT_USER, Place::Mine, RUN, "Run");
+    folder(&mut v, HKEY_CURRENT_USER, Place::Mine, ops::known(&FOLDERID_Startup));
+    keys(&mut v, HKEY_LOCAL_MACHINE, Place::Machine, RUN, "Run");
+    keys(&mut v, HKEY_LOCAL_MACHINE, Place::Machine, RUN32, "Run32");
+    folder(&mut v, HKEY_LOCAL_MACHINE, Place::Machine, ops::known(&FOLDERID_CommonStartup));
+    let _ = service().and_then(|s| unsafe { s.GetFolder(&BSTR::from("\\")) }).and_then(|f| tasks(&mut v, &f, 0));
+    v.sort_by_cached_key(|e| (e.place as u8, e.name.to_lowercase()));
+    v
+}
+```
+
+### [DMR-05] Activer ou désactiver
+
+Rien n’est supprimé.
+
+`crates/shade-win/src/taches/demarrage.rs` ligne 174
+
+```rust
+pub fn set(e: &Entry, on: bool) -> Result<()> {
+    if e.place == Place::Task {
+        set_task(&e.key, on)
+    } else {
+        approve(if e.place == Place::Mine { HKEY_CURRENT_USER } else { HKEY_LOCAL_MACHINE }, e.kind, &e.key, on)
+    }
+}
+```
+
+### [DMR-06] Chemin réparé
+
+Corrige « Démarrer avec Windows » quand `shade.exe` a été déplacé.
+
+`crates/shade-win/src/taches/demarrage.rs` ligne 203
+
+```rust
+pub fn repair() {
+    let Some(line) = reg_text(HKEY_CURRENT_USER, RUN, "SHADE") else { return };
+    let old = program(&line);
+    let here = std::env::current_exe().unwrap_or_default();
+    if lost(&old) && here.is_file() {
+        shade_win::sys::set_autostart("SHADE", true);
+        crate::depart::log("démarrage avec Windows : chemin de shade.exe corrigé");
+    }
+}
+```
+
+
+## AGI
+
+Actions sur les tâches
+
+### [AGI-01] Arrêt d’un processus
+
+Vérifie l’heure de lancement, pour ne jamais arrêter un autre programme qui aurait repris le même numéro. Refuse les processus vitaux de Windows.
+
+`crates/shade-win/src/taches/agir.rs` ligne 40
+
+```rust
+pub fn end(pid: u32, start: i64) -> Result<()> {
+    let Some(p) = open(pid, start, PROCESS_TERMINATE | PROCESS_SYNCHRONIZE)? else { return Ok(()) };
+    let mut vital = false.into();
+    if unsafe { IsProcessCritical(p.0, &mut vital) }.is_ok() && vital.as_bool() {
+        return Err(Error::new(E_ACCESSDENIED, VITAL));
+    }
+    unsafe {
+        TerminateProcess(p.0, 1)?;
+        if WaitForSingleObject(p.0, 4000) != WAIT_OBJECT_0 {
+            return Err(Error::new(windows::Win32::Foundation::E_FAIL, "Le programme ne s’est pas arrêté."));
+        }
+    }
+…
+```
+
+### [AGI-02] Priorités
+
+Lecture et changement de priorité. Le temps réel n’est pas proposé.
+
+`crates/shade-win/src/taches/agir.rs` ligne 69
+
+```rust
+pub const RANKS: [(&str, PROCESS_CREATION_FLAGS); 6] = [
+    ("Haute", HIGH_PRIORITY_CLASS),
+    ("Supérieure à la normale", ABOVE_NORMAL_PRIORITY_CLASS),
+    ("Normale", NORMAL_PRIORITY_CLASS),
+    ("Inférieure à la normale", BELOW_NORMAL_PRIORITY_CLASS),
+    ("Basse", IDLE_PRIORITY_CLASS),
+    ("Temps réel", REALTIME_PRIORITY_CLASS),
+];
+```
+
+### [AGI-03] Exécution d’un ordre
+
+Commune à SHADE et à son aide avec droits d’administrateur.
+
+`crates/shade-win/src/taches/agir.rs` ligne 91
+
+```rust
+fn obey(o: &Order) -> Result<()> {
+    match o {
+        Order::End(v) => v.iter().try_for_each(|(p, s)| end(*p, *s)),
+        Order::Service(v, n) => services::command(*v, n),
+        Order::Startup(on, kind, n) => demarrage::approve(HKEY_LOCAL_MACHINE, kind, n, *on),
+        Order::Task(on, n) => demarrage::set_task(n, *on),
+    }
+}
+```
+
+### [AGI-04] Aide avec droits d’administrateur
+
+Relance SHADE pour un seul ordre, après l’accord demandé par Windows, puis se ferme.
+
+`crates/shade-win/src/taches/agir.rs` ligne 101
+
+```rust
+pub fn helper(args: &[String]) -> ! {
+    let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    std::process::exit(match Order::parse(args) {
+        Some(o) => obey(&o).map_or_else(|e| e.code().0, |_| 0),
+        None => 2,
+    })
+}
+```
+
+### [AGI-05] Ordre avec repli
+
+Essaie sans droits, puis les demande si Windows refuse.
+
+`crates/shade-win/src/taches/agir.rs` ligne 133
+
+```rust
+pub fn run(o: Order) -> bool {
+    let r = match &o {
+        Order::Startup(..) => Err(Error::from_hresult(E_ACCESSDENIED)),
+        o => obey(o),
+    };
+    let r = match r {
+        Err(e) if e.code() == E_ACCESSDENIED && e.message() != VITAL => elevated(&o),
+        r => r,
+    };
+    match r {
+        Ok(()) => true,
+        Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => false,
+…
+```
+
+### [AGI-06] Fin de tâche
+
+Demande confirmation et prévient si c’est SHADE lui-même.
+
+`crates/shade-win/src/taches/agir.rs` ligne 158
+
+```rust
+pub fn finish(name: &str, all: &[&Proc]) -> bool {
+    let ids: Vec<(u32, i64)> = all.iter().map(|p| (p.pid, p.start)).collect();
+    if vital(&ids) {
+        sys::alert(&format!("« {name} » ne peut pas être arrêté.\n\n{VITAL}"));
+        return false;
+    }
+    let mine = all.iter().any(|p| p.file.eq_ignore_ascii_case("shade.exe") || p.file.eq_ignore_ascii_case("garde.exe"));
+    let t = match (mine, ids.len()) {
+        (true, _) => "C’est SHADE lui-même : la barre, les modules et cette fenêtre se fermeront.".to_string(),
+        (_, 1) => "Le travail non enregistré dans ce programme sera perdu.".to_string(),
+        (_, n) => format!("Ses {n} processus seront arrêtés. Le travail non enregistré sera perdu."),
+    };
+…
+```
+
+
+## HIW
+
+Enregistrement de l’historique
+
+### [HIW-01] Dossier de l’historique
+
+Dans `%LOCALAPPDATA%\SHADE\historique`.
+
+`crates/shade-win/src/taches/journal.rs` ligne 31
+
+```rust
+pub fn dir() -> Option<PathBuf> {
+    match std::env::var_os("SHADE_REGLAGES") {
+        Some(p) => PathBuf::from(p).parent().map(|d| d.join("historique")),
+        None => std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("SHADE").join("historique")),
+    }
+}
+```
+
+### [HIW-02] Heure locale
+
+Tient compte de l’heure d’été.
+
+`crates/shade-win/src/taches/journal.rs` ligne 43
+
+```rust
+pub fn local(at: u32) -> SYSTEMTIME {
+    let n = (at as u64 + 11_644_473_600) * 10_000_000;
+    let f = FILETIME { dwLowDateTime: n as u32, dwHighDateTime: (n >> 32) as u32 };
+    let (mut u, mut l) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    unsafe {
+        let _ = FileTimeToSystemTime(&f, &mut u);
+        if SystemTimeToTzSpecificLocalTime(None, &u, &mut l).is_err() {
+            return u;
+        }
+    }
+    l
+}
+```
+
+### [HIW-03] Début et fin
+
+L’arrêt normal est noté, y compris à l’extinction de Windows.
+
+`crates/shade-win/src/taches/journal.rs` ligne 69
+
+```rust
+pub fn start() {
+    if !config().historique || ON.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::spawn(move || record(turn));
+}
+```
+
+### [HIW-04] Arrêt précédent
+
+Note un arrêt brutal si le PC a redémarré sans fermeture normale.
+
+`crates/shade-win/src/taches/journal.rs` ligne 85
+
+```rust
+fn close_last(t: u32) {
+    let Some(d) = dir() else { return };
+    let Some(last) = history::unfinished(&history::range(&d, t.saturating_sub(40 * 86_400), t)) else { return };
+    let boot = t.saturating_sub((unsafe { GetTickCount64() } / 1000) as u32);
+    write(last, &history::fact(last, if boot > last { Fact::Crash } else { Fact::Stop }));
+}
+```
+
+### [HIW-05] Enregistrement
+
+Une mesure toutes les 5 secondes. Un retard anormal devient un gel ou une veille.
+
+`crates/shade-win/src/taches/journal.rs` ligne 107
+
+```rust
+fn record(turn: u64) {
+    let mine = || ON.load(Ordering::SeqCst) && TURN.load(Ordering::SeqCst) == turn;
+    let t = now();
+    close_last(t);
+    write(t, &history::fact(t, Fact::Start));
+    let mut s = Sampler::new();
+    let (mut names, mut day) = (Names::default(), 0);
+    s.take();
+    for n in 0u64.. {
+        let (from, slept) = (Instant::now(), awake());
+        while from.elapsed().as_secs() < PACE as u64 {
+            std::thread::sleep(Duration::from_millis(250));
+…
+```
+
+### [HIW-06] Effacement
+
+Supprime toutes les mesures.
+
+`crates/shade-win/src/taches/journal.rs` ligne 162
+
+```rust
+pub fn erase() {
+    let Some(d) = dir() else { return };
+    let _pen = PEN.lock();
+    for (_, p, _) in history::days(&d) {
+        let _ = std::fs::remove_file(p);
+    }
+    TURN.fetch_add(1, Ordering::SeqCst);
+    ON.store(false, Ordering::SeqCst);
+}
+```
+
+
+## CPC
+
+Fiche du PC
+
+### [CPC-01] Fiche du PC
+
+Système, matériel, affichage et disques.
+
+`crates/shade-win/src/taches/pc.rs` ligne 29
+
+```rust
+pub fn cards(s: &State) -> Vec<Card> {
+    let nt = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+    let bios = "HARDWARE\\DESCRIPTION\\System\\BIOS";
+    let build = read(nt, "CurrentBuildNumber");
+    let mut name = read(nt, "ProductName");
+    if build.parse::<u32>().is_ok_and(|b| b >= 22_000) {
+        name = name.replace("Windows 10", "Windows 11");
+    }
+    let two = |a: &str, b: &str| format!("{} {}", read(bios, a), read(bios, b)).trim().to_string();
+    let line = |a: &str, b: String| (a.to_string(), b);
+    let mut v: Vec<Card> = vec![
+        ("Système", vec![line("Nom", host()), line("Windows", name), line("Version", format!("{}  ·  {build}", read(nt, "DisplayVersion")))]),
+…
+```
+
+
+## GES
+
+Gestionnaire des tâches
+
+### [GES-01] Ouverture
+
+Une seule fenêtre à la fois.
+
+`crates/shade-win/src/taches/mod.rs` ligne 66
+
+```rust
+pub fn open() {
+    match WINDOW.compare_exchange(0, ALONE, Ordering::SeqCst, Ordering::SeqCst) {
+        Ok(_) => {
+            std::thread::spawn(|| {
+                if let Err(e) = run() {
+                    sys::alert(&format!("Le gestionnaire des tâches n’a pas pu s’ouvrir.\n\n{e}"));
+                }
+                WINDOW.store(0, Ordering::SeqCst);
+                host::ended();
+            });
+        }
+        Err(h) if h != ALONE => {
+…
+```
+
+### [GES-02] Fil des mesures
+
+Une mesure par seconde, seulement quand la fenêtre est ouverte.
+
+`crates/shade-win/src/taches/mod.rs` ligne 234
+
+```rust
+fn meter(h: isize, tx: Sender<News>, stop: Arc<AtomicBool>, held: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        let mut s = Sampler::new();
+        s.take();
+        std::thread::sleep(Duration::from_millis(250));
+        while !stop.load(Ordering::Relaxed) {
+            let from = Instant::now();
+            if !held.load(Ordering::Relaxed) && (tx.send(News::State(Box::new(s.take()))).is_err() || !bus::post(h, NEWS, 0, 0)) {
+                return;
+            }
+            while from.elapsed() < Duration::from_millis(1000) && !stop.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(50));
+…
+```
+
+### [GES-03] Fil des lectures
+
+Services, connexions, démarrage et historique, sans bloquer la fenêtre.
+
+`crates/shade-win/src/taches/mod.rs` ligne 252
+
+```rust
+fn reader(h: isize, rx: Receiver<Ask>, tx: Sender<News>) {
+    std::thread::spawn(move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        while let Ok(a) = rx.recv() {
+            let n = match a {
+                Ask::Services(old) => News::Services(services::all(&old)),
+                Ask::Links => News::Links(liens::all()),
+                Ask::Start => News::Start(demarrage::all()),
+                Ask::Past(a, b) => News::Past(Box::new(journal::dir().map(|d| shade_core::history::range(&d, a, b)).unwrap_or_default())),
+                Ask::Pc(s) => News::Pc(pc::cards(&s)),
+            };
+            if tx.send(n).is_err() || !bus::post(h, NEWS, 0, 0) {
+…
+```
+
+### [GES-04] Fenêtre
+
+Reprend sa place et sa taille.
+
+`crates/shade-win/src/taches/mod.rs` ligne 271
+
+```rust
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    unsafe {
+        OleInitialize(None)?;
+        let inst = GetModuleHandleW(None)?;
+        let class = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
+            style: CS_DBLCLKS,
+            lpfnWndProc: Some(proc),
+            hInstance: inst.into(),
+            hIcon: sys::icon(true),
+            hIconSm: sys::icon(false),
+            hCursor: LoadCursorW(None, IDC_ARROW)?,
+…
+```
+
+### [GES-05] Messages de la fenêtre
+
+Souris, clavier, taille et nouvelles mesures.
+
+`crates/shade-win/src/taches/mod.rs` ligne 351
+
+```rust
+unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let at = with(|a| (l.0 as i16 as f32 / a.k, (l.0 >> 16) as i16 as f32 / a.k)).unwrap_or_default();
+    match m {
+        WM_NCCALCSIZE if w.0 != 0 => {
+            if unsafe { IsZoomed(h) }.as_bool() {
+                let p = unsafe { &mut *(l.0 as *mut NCCALCSIZE_PARAMS) };
+                let d = unsafe { GetDpiForWindow(h) };
+                let e = unsafe { GetSystemMetricsForDpi(SM_CXFRAME, d) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, d) };
+                p.rgrc[0].left += e;
+                p.rgrc[0].right -= e;
+                p.rgrc[0].top += e;
+                p.rgrc[0].bottom -= e;
+…
+```
+
+### [GES-06] Clic
+
+Actions qui touchent la fenêtre, puis celles des pages.
+
+`crates/shade-win/src/taches/mod.rs` ligne 486
+
+```rust
+fn press(h: HWND, x: Hit) {
+    match x {
+        Hit::Close => {
+            bus::post(h.0 as isize, WM_CLOSE, 0, 0);
+        }
+        Hit::Shrink => {
+            let _ = unsafe { ShowWindow(h, SW_MINIMIZE) };
+        }
+        Hit::Grow => {
+            let _ = unsafe { ShowWindow(h, if IsZoomed(h).as_bool() { SW_RESTORE } else { SW_MAXIMIZE }) };
+        }
+        Hit::Pin => {
+…
+```
+
+### [GES-07] Actions
+
+Lancées sur un autre fil : la fenêtre reste utilisable.
+
+`crates/shade-win/src/taches/mod.rs` ligne 532
+
+```rust
+fn act(h: HWND, d: Do) {
+    match d {
+        Do::End | Do::Again => {
+            let Some(Some(t)) = with(|a| a.target()) else { return };
+            later(h, move || {
+                let v: Vec<&Proc> = t.all.iter().collect();
+                if d == Do::Again {
+                    agir::relaunch(&t.name, &v, &t.path);
+                    return true;
+                }
+                agir::finish(&t.name, &v)
+            });
+…
+```
+
+### [GES-08] Menu contextuel
+
+Selon la page et la ligne choisie.
+
+`crates/shade-win/src/taches/mod.rs` ligne 621
+
+```rust
+fn options(h: HWND) {
+    let rows = with(|a| a.menu()).unwrap_or_default();
+    match menu::show(rows, Place::Cursor) {
+        Some(Act::Do(d)) => act(h, d),
+        Some(Act::Rank(f)) => {
+            if let Some(Some(t)) = with(|a| a.target()) {
+                rank(&t, f);
+            }
+        }
+        Some(Act::Fold) => {
+            with(|a| {
+                let k = a.pick.key.clone();
+…
+```
+
+### [GES-09] Préparation de la fenêtre
+
+État de départ et fils de travail.
+
+`crates/shade-win/src/taches/mod.rs` ligne 649
+
+```rust
+fn new(hwnd: HWND, cfg: TasksConfig) -> Result<Self, Box<dyn std::error::Error>> {
+    let (tx, rx) = channel();
+    let (asks, arx) = channel();
+    let (stop, held): (Arc<AtomicBool>, Arc<AtomicBool>) = Default::default();
+    let id = hwnd.0 as isize;
+    reader(id, arx, tx.clone());
+    meter(id, tx, stop.clone(), held.clone());
+    let glass = look::config().verre;
+    let mut a = Self {
+        hwnd,
+        frame: Frame::new(1, 1),
+        brush: Some(police::brush().ok_or("police introuvable")?),
+…
+```
+
+### [GES-10] Verre
+
+Suit les réglages d’apparence de SHADE.
+
+`crates/shade-win/src/taches/mod.rs` ligne 732
+
+```rust
+fn reglass(&mut self) {
+    self.glass = look::config().verre;
+    let mut r = RECT::default();
+    let _ = unsafe { GetWindowRect(self.hwnd, &mut r) };
+    let all = screen::monitors();
+    let m = all.iter().find(|m| m.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2)).or(all.first()).cloned();
+    self.back = m.filter(|_| self.glass.actif).and_then(|m| screen::shared(&m, &all, self.glass.flou).map(|b| (b.0, m)));
+    self.ink = if text_is_dark(&self.glass, self.back.as_ref().map(|b| &*b.0)) { Color::INK } else { Color::WHITE };
+    self.accent = Color::hex(&self.glass.accent).unwrap_or(Color::WHITE);
+    self.based = None;
+    self.dirty();
+}
+```
+
+### [GES-11] Réception
+
+Range chaque nouvelle à sa place.
+
+`crates/shade-win/src/taches/mod.rs` ligne 809
+
+```rust
+fn receive(&mut self) {
+    while let Ok(n) = self.rx.try_recv() {
+        if !matches!(n, News::State(_)) {
+            self.waiting = self.waiting.saturating_sub(1);
+        }
+        match n {
+            News::State(s) => self.adopt(*s),
+            News::Services(v) => {
+                self.services = v;
+                self.arrange();
+            }
+            News::Links(v) => {
+…
+```
+
+### [GES-12] Nouvelle mesure
+
+Met à jour les courbes de la dernière minute.
+
+`crates/shade-win/src/taches/mod.rs` ligne 836
+
+```rust
+fn adopt(&mut self, s: State) {
+    self.turn += 1;
+    let (disk, read, write) = s.disk();
+    let (rx, tx) = s.net();
+    let q = &mut self.series;
+    let mut add = |k: &str, a: f32, b: f32| mesure::push(q, k, [a, b]);
+    add("cpu", s.cpu, 0.0);
+    add("mem", s.mem.part(), 0.0);
+    add("disk", disk, (read + write) as f32);
+    add("net", (rx + tx) as f32, 0.0);
+    add("gpu", s.gpu(), 0.0);
+    s.cores.iter().enumerate().for_each(|(i, c)| add(&format!("core{i}"), *c, 0.0));
+…
+```
+
+### [GES-13] Actualisation
+
+Une seule lecture en attente à la fois.
+
+`crates/shade-win/src/taches/mod.rs` ligne 888
+
+```rust
+fn refresh(&mut self) {
+    if self.waiting > 0 {
+        return;
+    }
+    let a = match self.page {
+        SERVICES => Ask::Services(self.services.clone()),
+        LINKS => Ask::Links,
+        START => Ask::Start,
+        PC => Ask::Pc(Box::new(self.state.clone())),
+        PAST => {
+            self.past.asked = Instant::now();
+            self.past.to = journal::now();
+…
+```
+
+### [GES-14] Tri et recherche
+
+L’ordre ne bouge pas sous la souris.
+
+`crates/shade-win/src/taches/mod.rs` ligne 913
+
+```rust
+fn arrange(&mut self) {
+    let q = self.query.text();
+    let low = q.trim().to_lowercase();
+    let has = |v: &[&str]| low.is_empty() || v.iter().any(|t| t.to_lowercase().contains(&low));
+    let (by, down) = self.sorts[self.page];
+    let turn = |o: std::cmp::Ordering| if down { o.reverse() } else { o };
+    let fold = |t: &str| t.to_lowercase();
+    match self.page {
+        PROCS | PERF => {
+            let mut v = groups(&self.state.procs, self.cfg.tri, self.cfg.decroissant, &q);
+            if self.steady() {
+                let was: HashMap<&str, usize> = self.groups.iter().enumerate().map(|(i, g)| (g.key.as_str(), i)).collect();
+…
+```
+
+### [GES-15] Cible
+
+Processus visés par une action.
+
+`crates/shade-win/src/taches/mod.rs` ligne 1004
+
+```rust
+fn target(&self) -> Option<Target> {
+    let all: Vec<Proc> = match self.pick.one {
+        Some(o) => self.state.procs.iter().filter(|p| (p.pid, p.start) == o).cloned().collect(),
+        None => self.state.procs.iter().filter(|p| key_of(p) == self.pick.key).cloned().collect(),
+    };
+    let p = all.first()?;
+    Some(Target { name: p.name().to_string(), path: p.path.clone(), all })
+}
+```
+
+### [GES-16] Navigation
+
+Pages, tris, choix et réglages d’affichage.
+
+`crates/shade-win/src/taches/mod.rs` ligne 1029
+
+```rust
+fn go(&mut self, x: Hit) {
+    self.typing = x == Hit::Find;
+    match x {
+        Hit::Page(n) if n != self.page => {
+            self.page = n;
+            self.query = Edit::default();
+            self.chosen = None;
+            self.order.clear();
+            self.refresh();
+            self.arrange();
+        }
+        Hit::Wipe => {
+…
+```
+
+### [GES-17] Souris
+
+Ligne visée, double-clic et barre de défilement.
+
+`crates/shade-win/src/taches/mod.rs` ligne 1109
+
+```rust
+fn down(&mut self, p: (f32, f32)) -> Option<Hit> {
+    let hit = self.under(p);
+    if hit.is_none() && self.full > self.view.h && p.0 > self.view.x + self.view.w - 14.0 && self.view.has(p.0, p.1) {
+        self.bar = Some((p.1, self.scroll[self.page]));
+        unsafe { SetCapture(self.hwnd) };
+    }
+    if hit == Some(Hit::Graph) {
+        self.point(p);
+        return None;
+    }
+    if hit != Some(Hit::Find) && self.typing {
+        self.typing = false;
+…
+```
+
+### [GES-18] Clavier
+
+Ctrl+F, Suppr, flèches, F5, Ctrl+Tab. Écrire lance la recherche.
+
+`crates/shade-win/src/taches/mod.rs` ligne 1193
+
+```rust
+fn key(&mut self, k: VIRTUAL_KEY) -> Option<Hit> {
+    let down = |k: VIRTUAL_KEY| unsafe { GetKeyState(k.0 as i32) } < 0;
+    let (ctrl, shift) = (down(VK_CONTROL), down(VK_SHIFT));
+    let page = |n: usize| Some(Hit::Page(n % PAGES));
+    match k {
+        VK_TAB if ctrl => return page(self.page + if shift { PAGES - 1 } else { 1 }),
+        VK_F if ctrl => return Some(Hit::Find),
+        VK_F5 => self.refresh(),
+        VK_ESCAPE if !self.query.is_empty() || self.typing => {
+            self.query = Edit::default();
+            self.typing = false;
+            self.arrange();
+…
+```
+
+### [GES-19] Parcours au clavier
+
+Saute les titres et garde la ligne visible.
+
+`crates/shade-win/src/taches/mod.rs` ligne 1254
+
+```rust
+fn walk(&mut self, next: bool) {
+    let real = |l: &Line| !matches!(l, Line::Title(_));
+    let (n, now) = if self.page == PROCS {
+        let me = |l: &Line| match l {
+            Line::Group(g) => self.pick.one.is_none() && self.groups[*g].key == self.pick.key,
+            Line::Child(_, p) => self.pick.one == Some((self.state.procs[*p].pid, self.state.procs[*p].start)),
+            Line::Title(_) => false,
+        };
+        (self.lines.len(), self.lines.iter().position(me))
+    } else {
+        (self.order.len(), self.order.iter().position(|i| self.name_at(*i) == self.chosen))
+    };
+…
+```
+
+### [GES-20] Lignes du menu
+
+Actions possibles pour le choix en cours.
+
+`crates/shade-win/src/taches/mod.rs` ligne 1296
+
+```rust
+fn menu(&self) -> Vec<Row<Act>> {
+    let copy = |n: &str, t: String| (!t.is_empty()).then(|| Row::new(n, Act::Copy(t)));
+    let mut v = Vec::new();
+    match self.page {
+        PROCS => {
+            let (Some(t), Some(g)) = (self.target(), self.picked()) else { return v };
+            let now = t.all.first().map_or("", |p| agir::rank(p.pid, p.start));
+            if g.items.len() > 1 && self.pick.one.is_none() {
+                v.push(Row::new(if self.unfolded.contains(&g.key) { "Replier" } else { "Déplier" }, Act::Fold).icon(icons::CHEVRON));
+                v.push(Row::Line);
+            }
+            v.push(Row::new("Fin de tâche\tSuppr", Act::Do(Do::End)).icon(icons::CLOSE));
+…
+```
+
+
+## GED
+
+Gestionnaire des tâches : dessin
+
+### [GED-01] Crayon
+
+Dessin en unités de maquette, à toute échelle.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 40
+
+```rust
+struct Pen {
+    f: Frame,
+    b: Brush,
+    k: f32,
+    ink: Color,
+    accent: Color,
+    hits: Vec<(Box2, Hit)>,
+    hot: Option<Hit>,
+}
+```
+
+### [GED-02] Courbe
+
+Dernière minute, la plus récente à droite.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 91
+
+```rust
+fn plot(&mut self, r: Box2, v: impl ExactSizeIterator<Item = f32>, c: Color, whole: bool) {
+    let v: Vec<f32> = v.collect();
+    if v.is_empty() {
+        return;
+    }
+    let r = self.at(r);
+    let keep = mesure::KEEP;
+    let n = (keep - 1) as f32;
+    let gap = keep.saturating_sub(v.len()) as f32;
+    let at = |x: f32| {
+        let p = x / r.w * n - gap;
+        if p < 0.0 {
+…
+```
+
+### [GED-03] Page entière
+
+Cadre, page choisie et barre de défilement.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 149
+
+```rust
+pub(super) fn draw(&mut self) {
+    let Some(b) = self.brush.take() else { return };
+    let f = std::mem::replace(&mut self.frame, Frame::new(1, 1));
+    let (w, h) = (f.w as f32 / self.k, f.h as f32 / self.k);
+    let mut p = Pen { f, b, k: self.k, ink: self.ink, accent: self.accent, hits: Vec::new(), hot: self.hot };
+    self.shell(&mut p, w, h);
+    let room = Box2::new(SIDE + 18.0, TOP, w - SIDE - 36.0, h - TOP - 44.0);
+    self.view = room;
+    self.full = 0.0;
+    match self.page {
+        PROCS => self.processes(&mut p, room),
+        PERF => self.performance(&mut p, room),
+…
+```
+
+### [GED-04] Cadre
+
+Pages, recherche, boutons de fenêtre et pied.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 188
+
+```rust
+fn shell(&mut self, p: &mut Pen, w: f32, h: f32) {
+    let dark = Color { r: 255 - self.ink.r, g: 255 - self.ink.g, b: 255 - self.ink.b, a: 1.0 };
+    p.fill(Box2::new(0.0, 0.0, w, h), dark.alpha(0.22));
+    p.fill(Box2::new(0.0, 0.0, SIDE, h), dark.alpha(0.24));
+    p.text(24.0, 38.0, 17.0, "SHADE", Align::Left, true, 1.0);
+    let accent = self.accent;
+    p.fill(Box2::new(24.0, 48.0, 26.0, 2.0), accent);
+    for (i, (n, d)) in NAMES.into_iter().enumerate() {
+        let r = Box2::new(12.0, 68.0 + i as f32 * 42.0, SIDE - 24.0, 36.0);
+        let hot = p.hit(r, Hit::Page(i));
+        let on = i == self.page;
+        if on || hot {
+…
+```
+
+### [GED-05] Résumé
+
+Cinq tuiles : processeur, mémoire, disque, réseau, carte graphique.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 284
+
+```rust
+fn tiles(&self, p: &mut Pen, x: f32, w: f32) {
+    let s = &self.state;
+    let (disk, read, write) = s.disk();
+    let (rx, tx) = s.net();
+    let zero = |t: String| if t == "–" { "0 Ko/s".to_string() } else { t };
+    let net = zero(rate(rx + tx));
+    let (net, unit) = net.split_once(' ').unwrap_or((&net, ""));
+    let g = |b: u64| format!("{:.1}", b as f64 / 1_073_741_824.0).replace('.', ",");
+    let vram: (u64, u64) = s.cards.iter().fold((0, 0), |a, c| (a.0 + c.used, a.1.max(c.total)));
+    let v = [
+        ("Processeur", format!("{:.0}", s.cpu), " %".to_string(), format!("{:.2} GHz", s.mhz / 1000.0).replace('.', ","), "cpu", 100.0),
+        ("Mémoire", g(s.mem.total - s.mem.free), format!(" / {} Go", g(s.mem.total)), format!("{} Go libres", g(s.mem.free)), "mem", 100.0),
+…
+```
+
+### [GED-06] Liste des processus
+
+Seules les lignes visibles sont dessinées.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 338
+
+```rust
+fn processes(&mut self, p: &mut Pen, room: Box2) {
+    self.tiles(p, room.x, room.w);
+    let side = if room.w > 940.0 { 286.0 } else { 0.0 };
+    let y = room.y + 124.0;
+    let t = Box2::new(room.x, y, room.w - if side > 0.0 { side + 12.0 } else { 0.0 }, room.h - 124.0);
+    let c = p.ink.alpha(0.05);
+    p.round(t, 14.0, c);
+    let (accent, ink) = (self.accent, self.ink);
+    let step = ((t.w - 260.0) / 5.0).clamp(58.0, 88.0);
+    let at = |i: usize| t.x + t.w - 22.0 - (4 - i) as f32 * step;
+    let n = self.groups.iter().map(|g| g.items.len()).sum::<usize>();
+    let head = Box2::new(t.x, t.y, at(0) - step - t.x, 48.0);
+…
+```
+
+### [GED-07] Fiche du programme choisi
+
+Courbes, détails et actions.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 440
+
+```rust
+fn about(&mut self, p: &mut Pen, r: Box2) {
+    let (accent, ink) = (self.accent, self.ink);
+    p.round(r, 14.0, ink.alpha(0.05));
+    let Some(t) = self.target() else {
+        p.icon(icons::ROWS, r.x + r.w / 2.0 - 13.0, r.y + r.h / 2.0 - 44.0, 26.0, ink.alpha(0.35));
+        p.text(r.x + r.w / 2.0, r.y + r.h / 2.0 + 6.0, 13.0, "Choisissez un programme", Align::Center, false, 0.55);
+        return;
+    };
+    let px = (30.0 * p.k).round() as u32;
+    match (!t.path.is_empty()).then(|| self.icons.get(&t.path, px, || t.path.clone())).flatten() {
+        Some(img) => p.f.image(img, (r.x + 20.0) * p.k, (r.y + 22.0) * p.k),
+        None => p.icon(icons::APP, r.x + 20.0, r.y + 22.0, 30.0, accent),
+…
+```
+
+### [GED-08] Éléments mesurés
+
+Un par processeur, mémoire, carte, réseau et disque.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 508
+
+```rust
+pub(super) fn sides(&self) -> Vec<(String, String, String, &'static str)> {
+    let s = &self.state;
+    let g = |b: u64| format!("{:.1}", b as f64 / 1_073_741_824.0).replace('.', ",");
+    let mut v = vec![
+        ("cpu".to_string(), "Processeur".to_string(), format!("{:.0} %  ·  {:.2} GHz", s.cpu, s.mhz / 1000.0).replace('.', ","), CHIP),
+        ("mem".into(), "Mémoire".into(), format!("{} / {} Go  ·  {:.0} %", g(s.mem.total - s.mem.free), g(s.mem.total), s.mem.part()), icons::ROWS),
+    ];
+    for c in &s.cards {
+        let t = if c.total > 0 { format!("{:.0} %  ·  {} / {} Go", c.load, g(c.used), g(c.total)) } else { format!("{:.0} %", c.load) };
+        v.push((format!("gpu:{}", c.luid), "Carte graphique".into(), t, icons::MONITOR));
+    }
+    let zero = |x: f64| if x < 512.0 { "0 Ko/s".into() } else { rate(x) };
+…
+```
+
+### [GED-09] Performances
+
+Un disque qui ne répond plus est signalé.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 535
+
+```rust
+fn performance(&mut self, p: &mut Pen, room: Box2) {
+    let (accent, ink) = (self.accent, self.ink);
+    let list = self.sides();
+    if !list.iter().any(|s| s.0 == self.side) {
+        self.side = "cpu".into();
+    }
+    self.view = Box2::new(room.x, room.y, 280.0, room.h);
+    self.full = list.len() as f32 * 72.0 - 8.0;
+    p.clip(Some(self.view));
+    for (i, (key, n, m, d)) in list.iter().enumerate() {
+        let r = Box2::new(room.x, room.y + i as f32 * 72.0 - self.scroll[PERF], 268.0, 64.0);
+        if r.y + r.h < room.y || r.y > room.y + room.h {
+…
+```
+
+### [GED-10] Démarrage
+
+Un interrupteur par programme. Les fichiers manquants sont signalés.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 718
+
+```rust
+fn startup(&mut self, p: &mut Pen, room: Box2) {
+    let (accent, ink) = (self.accent, self.ink);
+    self.full = self.order.len().checked_sub(1).map_or(self.above(), |i| self.row_at(i).0 + CARD) + 12.0;
+    p.clip(Some(room));
+    let mut y = room.y - self.scroll[START];
+    let w = room.w - 14.0;
+    if self.query.is_empty() {
+        p.text(room.x + 8.0, y + 20.0, 12.5, "Bureau", Align::Left, true, 0.6);
+        let r = Box2::new(room.x, y + 32.0, w, CARD);
+        p.round(r, 14.0, ink.alpha(0.055));
+        let on = depart::on();
+        p.icon(icons::DESKTOP, r.x + 20.0, r.y + 18.0, 20.0, if on { accent } else { ink.alpha(0.5) });
+…
+```
+
+### [GED-11] Tableau
+
+Colonnes triables, commun aux services et aux connexions.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 784
+
+```rust
+fn table(&mut self, p: &mut Pen, t: Box2, cols: &[(&str, f32, Align)], rows: &dyn Fn(usize) -> (Vec<String>, Option<Color>), foot: &str) {
+    let (accent, ink) = (self.accent, self.ink);
+    p.round(t, 14.0, ink.alpha(0.05));
+    let whole: f32 = cols.iter().map(|c| c.1).sum();
+    let mut x = t.x + 12.0;
+    let edges: Vec<(f32, f32)> = cols
+        .iter()
+        .map(|c| {
+            let w = (t.w - 36.0) * c.1 / whole;
+            x += w;
+            (x - w, w)
+        })
+…
+```
+
+### [GED-12] Services
+
+Tableau et commandes.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 848
+
+```rust
+fn services(&mut self, p: &mut Pen, room: Box2) {
+    use Align::{Left, Right};
+    let all = self.services.clone();
+    let on = all.iter().filter(|s| s.state == 4).count();
+    let cols = [("Service", 3.0, Left), ("Nom", 1.7, Left), ("PID", 0.8, Right), ("État", 1.2, Left), ("Démarrage", 1.5, Left), ("Description", 3.6, Left)];
+    let row = |i: usize| {
+        let s: &Service = &all[i];
+        let pid = if s.pid == 0 { String::new() } else { s.pid.to_string() };
+        let c = if s.state == 4 { Color::GREEN } else { Color::WHITE.alpha(0.3) };
+        (vec![s.title.clone(), s.name.clone(), pid, s.state().into(), s.start.into(), s.about.clone()], Some(c))
+    };
+    let picked = self.chosen.as_ref().and_then(|c| all.iter().find(|s| s.name == *c)).cloned();
+…
+```
+
+### [GED-13] Connexions
+
+Tableau relié aux processus.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 879
+
+```rust
+fn links(&mut self, p: &mut Pen, room: Box2) {
+    use Align::{Left, Right};
+    let ink = self.ink;
+    let names: HashMap<u32, String> = self.state.procs.iter().map(|p| (p.pid, p.name().to_string())).collect();
+    let all = self.links.clone();
+    let n = |f: &dyn Fn(&&Link) -> bool| all.iter().filter(f).count();
+    let foot = format!(
+        "En écoute {}  ·  Établies {}  ·  UDP {}      Double-clic : voir le processus",
+        n(&|l| l.state == 2),
+        n(&|l| l.state == 5),
+        n(&|l| l.kind.starts_with("UDP"))
+    );
+…
+```
+
+### [GED-14] Historique
+
+Courbe, événements, et programmes au moment choisi.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 917
+
+```rust
+fn past(&mut self, p: &mut Pen, room: Box2) {
+    let (accent, ink) = (self.accent, self.ink);
+    let on = self.cfg.historique;
+    let top = Box2::new(room.x, room.y, room.w, 54.0);
+    p.round(top, 14.0, ink.alpha(0.055));
+    p.text(top.x + 18.0, top.y + 23.0, 13.5, if on { "Enregistrement en cours" } else { "Enregistrement coupé" }, Align::Left, true, 1.0);
+    let t = "Une mesure toutes les 5 s et les programmes les plus gourmands, sur ce PC seulement. Rien n’est envoyé.";
+    p.fit(top.x + 18.0, top.y + 41.0, 12.0, t, Align::Left, false, 0.55, top.w - 350.0);
+    p.switch(top.x + top.w - 60.0, top.y + 15.0, on, Hit::Do(Do::Record));
+    let keep = if self.cfg.jours == 1 { "Gardé 1 jour".to_string() } else { format!("Gardé {} jours", self.cfg.jours) };
+    p.button(Box2::new(top.x + top.w - 210.0, top.y + 10.0, 136.0, 34.0), icons::CALENDAR, &keep, false, true, Hit::Do(Do::Keep));
+    p.button(
+…
+```
+
+### [GED-15] Ce PC
+
+Cartes réparties sur deux colonnes.
+
+`crates/shade-win/src/taches/dessin.rs` ligne 1064
+
+```rust
+fn computer(&mut self, p: &mut Pen, room: Box2) {
+    let (accent, ink) = (self.accent, self.ink);
+    let cols = if room.w > 820.0 { 2 } else { 1 };
+    let cw = (room.w - 14.0 - (cols - 1) as f32 * 12.0) / cols as f32;
+    let mut y = vec![0.0f32; cols];
+    p.clip(Some(room));
+    for (t, rows) in &self.cards {
+        let c = (0..cols).min_by(|a, b| y[*a].total_cmp(&y[*b])).unwrap_or(0);
+        let r = Box2::new(room.x + c as f32 * (cw + 12.0), room.y + y[c] - self.scroll[PC], cw, 52.0 + rows.len() as f32 * 28.0);
+        p.round(r, 14.0, ink.alpha(0.055));
+        p.text(r.x + 20.0, r.y + 28.0, 14.0, t, Align::Left, true, 1.0);
+        p.fill(Box2::new(r.x + 20.0, r.y + 36.0, 18.0, 2.0), accent);
+…
+```
+
 
 ## DEP
 
@@ -329,7 +2179,7 @@ Registre du compte et de la machine, sans ceux désactivés dans le Gestionnaire
 `crates/shade-win/src/depart.rs` ligne 257
 
 ```rust
-fn values(root: HKEY, key: &str) -> Vec<(String, String)> {
+pub fn values(root: HKEY, key: &str) -> Vec<(String, String)> {
     let mut v = Vec::new();
     let mut h = HKEY::default();
     unsafe {
@@ -9915,7 +11765,7 @@ Lance la barre, le gardien (`--gardien`) ou la remise en état (`--rendre`).
 
 Déplacement en cours.
 
-`crates/shade-win/src/dock/app.rs` ligne 63
+`crates/shade-win/src/dock/app.rs` ligne 65
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -9931,7 +11781,7 @@ pub struct Drag {
 
 Action à faire une fois l’état libéré, et contenu des menus.
 
-`crates/shade-win/src/dock/app.rs` ligne 72
+`crates/shade-win/src/dock/app.rs` ligne 74
 
 ```rust
 pub enum Then {
@@ -9950,7 +11800,7 @@ pub enum Then {
 
 État complet de la barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 124
+`crates/shade-win/src/dock/app.rs` ligne 127
 
 ```rust
 pub struct Dock {
@@ -9972,7 +11822,7 @@ pub struct Dock {
 
 Démarre le gardien avant toute modification de Windows.
 
-`crates/shade-win/src/dock/app.rs` ligne 191
+`crates/shade-win/src/dock/app.rs` ligne 195
 
 ```rust
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -9994,7 +11844,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 Note qu’une fenêtre a changé ; la liste est relue ensuite, une seule fois.
 
-`crates/shade-win/src/dock/app.rs` ligne 251
+`crates/shade-win/src/dock/app.rs` ligne 255
 
 ```rust
 unsafe extern "system" fn event(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, _: i32, _: u32, _: u32) {
@@ -10008,7 +11858,7 @@ unsafe extern "system" fn event(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, 
 
 Ouvre le menu SHADE sur un appui seul. Les autres touches passent sans être lues ni gardées.
 
-`crates/shade-win/src/dock/app.rs` ligne 258
+`crates/shade-win/src/dock/app.rs` ligne 262
 
 ```rust
 unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -10017,12 +11867,12 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     }
     let i = unsafe { &*(l.0 as *const KBDLLHOOKSTRUCT) };
     if n == HC_ACTION as i32 && KEY.load(Ordering::Relaxed) && i.dwExtraInfo != OURS {
+        let menu = MENU.load(Ordering::Relaxed);
+        if menu != 0 && i.vkCode == VK_ESCAPE.0 as u32 && w.0 as u32 == WM_KEYDOWN && unsafe { GetForegroundWindow() }.0 as isize != menu {
+            bus::post(ROOT.load(Ordering::Relaxed), SHUT, 0, 0);
+            return LRESULT(1);
+        }
         let win = matches!(VIRTUAL_KEY(i.vkCode as u16), VK_LWIN | VK_RWIN);
-        let press = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-        let key = KEYS.iter().position(|k| k.0 as u32 == i.vkCode).filter(|_| session::alone() && TAP.with_borrow(WinTap::held));
-        let lone = TAP.with_borrow_mut(|t| t.key(win, press));
-        if let Some(n) = key {
-            if press {
 …
 ```
 
@@ -10030,7 +11880,7 @@ unsafe extern "system" fn keyboard(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
 
 Fil réservé, pour ne jamais ralentir la frappe.
 
-`crates/shade-win/src/dock/app.rs` ligne 285
+`crates/shade-win/src/dock/app.rs` ligne 294
 
 ```rust
 fn watch_key(on: bool) {
@@ -10052,7 +11902,7 @@ fn watch_key(on: bool) {
 
 Envoie une combinaison de touches.
 
-`crates/shade-win/src/dock/app.rs` ligne 303
+`crates/shade-win/src/dock/app.rs` ligne 312
 
 ```rust
 pub fn tap(keys: &[(u16, bool)]) {
@@ -10074,7 +11924,7 @@ pub fn tap(keys: &[(u16, bool)]) {
 
 Prépare l’état et reprend les épingles de Windows au premier lancement.
 
-`crates/shade-win/src/dock/app.rs` ligne 333
+`crates/shade-win/src/dock/app.rs` ligne 342
 
 ```rust
 fn new() -> Result<Self, Box<dyn std::error::Error>> {
@@ -10096,7 +11946,7 @@ fn new() -> Result<Self, Box<dyn std::error::Error>> {
 
 Écran, fond, taille.
 
-`crates/shade-win/src/dock/app.rs` ligne 423
+`crates/shade-win/src/dock/app.rs` ligne 433
 
 ```rust
 fn place(&mut self) {
@@ -10118,7 +11968,7 @@ fn place(&mut self) {
 
 Garde la barre de Windows masquée et la place réservée. Abandonne après quatre refus.
 
-`crates/shade-win/src/dock/app.rs` ligne 450
+`crates/shade-win/src/dock/app.rs` ligne 460
 
 ```rust
 fn keep(&mut self) {
@@ -10140,7 +11990,7 @@ fn keep(&mut self) {
 
 Relit les fenêtres ouvertes.
 
-`crates/shade-win/src/dock/app.rs` ligne 481
+`crates/shade-win/src/dock/app.rs` ligne 491
 
 ```rust
 fn refresh(&mut self) {
@@ -10162,7 +12012,7 @@ fn refresh(&mut self) {
 
 Relit la liste sur un fil séparé.
 
-`crates/shade-win/src/dock/app.rs` ligne 500
+`crates/shade-win/src/dock/app.rs` ligne 510
 
 ```rust
 fn refresh_apps(&mut self) {
@@ -10183,7 +12033,7 @@ fn refresh_apps(&mut self) {
 
 Traite les icônes, l’état du PC et les applications reçus.
 
-`crates/shade-win/src/dock/app.rs` ligne 514
+`crates/shade-win/src/dock/app.rs` ligne 524
 
 ```rust
 fn wake(&mut self) {
@@ -10205,11 +12055,12 @@ fn wake(&mut self) {
 
 Contrôles périodiques.
 
-`crates/shade-win/src/dock/app.rs` ligne 551
+`crates/shade-win/src/dock/app.rs` ligne 561
 
 ```rust
 fn tick(&mut self) {
     self.ticks = self.ticks.wrapping_add(1);
+    self.keep_start();
     if let Some(t) = &mut self.trace {
         t.tick(&self.windows);
     }
@@ -10219,7 +12070,6 @@ fn tick(&mut self) {
         self.front = f.0 as isize;
         self.flash.remove(&self.front);
         DIRTY.store(true, Ordering::Relaxed);
-    }
 …
 ```
 
@@ -10227,7 +12077,7 @@ fn tick(&mut self) {
 
 Reconnaît un jeu ou une vidéo en plein écran.
 
-`crates/shade-win/src/dock/app.rs` ligne 595
+`crates/shade-win/src/dock/app.rs` ligne 606
 
 ```rust
 fn fullscreen(&self, f: HWND) -> bool {
@@ -10246,7 +12096,7 @@ fn fullscreen(&self, f: HWND) -> bool {
 
 Ouvre et ferme les aperçus, les autres icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 647
+`crates/shade-win/src/dock/app.rs` ligne 658
 
 ```rust
 fn hovering(&mut self) {
@@ -10268,7 +12118,7 @@ fn hovering(&mut self) {
 
 Survol et déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 692
+`crates/shade-win/src/dock/app.rs` ligne 703
 
 ```rust
 fn motion(&mut self, x: f32, y: f32) {
@@ -10290,7 +12140,7 @@ fn motion(&mut self, x: f32, y: f32) {
 
 Anime le survol au rythme de l’écran.
 
-`crates/shade-win/src/dock/app.rs` ligne 712
+`crates/shade-win/src/dock/app.rs` ligne 723
 
 ```rust
 fn next(&mut self) {
@@ -10306,7 +12156,7 @@ fn next(&mut self) {
 
 Début d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 721
+`crates/shade-win/src/dock/app.rs` ligne 732
 
 ```rust
 fn press(&mut self, x: f32, y: f32) {
@@ -10323,7 +12173,7 @@ fn press(&mut self, x: f32, y: f32) {
 
 Fin d’un clic ou d’un déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 731
+`crates/shade-win/src/dock/app.rs` ligne 742
 
 ```rust
 fn release(&mut self, x: f32, y: f32) -> Then {
@@ -10345,7 +12195,7 @@ fn release(&mut self, x: f32, y: f32) -> Then {
 
 Applique la règle de clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 785
+`crates/shade-win/src/dock/app.rs` ligne 796
 
 ```rust
 fn click(&mut self, i: usize, mid: i32) -> Then {
@@ -10367,7 +12217,7 @@ fn click(&mut self, i: usize, mid: i32) -> Then {
 
 Menu d’une icône.
 
-`crates/shade-win/src/dock/app.rs` ligne 808
+`crates/shade-win/src/dock/app.rs` ligne 819
 
 ```rust
 fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
@@ -10389,7 +12239,7 @@ fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
 
 Assistants choisis par l’utilisateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 840
+`crates/shade-win/src/dock/app.rs` ligne 851
 
 ```rust
 fn ai(&self) -> Vec<Row<Act>> {
@@ -10411,7 +12261,7 @@ fn ai(&self) -> Vec<Row<Act>> {
 
 Affiche ou range les modules de bureau.
 
-`crates/shade-win/src/dock/app.rs` ligne 868
+`crates/shade-win/src/dock/app.rs` ligne 879
 
 ```rust
 fn drawer(&self) -> Vec<Row<Act>> {
@@ -10427,7 +12277,7 @@ fn drawer(&self) -> Vec<Row<Act>> {
 
 Réglages de la barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 877
+`crates/shade-win/src/dock/app.rs` ligne 888
 
 ```rust
 pub fn settings(&self) -> Vec<Row<Act>> {
@@ -10449,7 +12299,7 @@ pub fn settings(&self) -> Vec<Row<Act>> {
 
 Ouvre ou ferme le menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 929
+`crates/shade-win/src/dock/app.rs` ligne 940
 
 ```rust
 fn toggle(&mut self) {
@@ -10462,8 +12312,8 @@ fn toggle(&mut self) {
     self.refresh_apps();
     self.search();
     self.start.show(true);
-    self.paint_bar();
-    self.paint_tip();
+    MENU.store(self.start.hwnd.0 as isize, Ordering::Relaxed);
+    self.held = 0;
 …
 ```
 
@@ -10471,7 +12321,7 @@ fn toggle(&mut self) {
 
 Épingles et réglages.
 
-`crates/shade-win/src/dock/app.rs` ligne 988
+`crates/shade-win/src/dock/app.rs` ligne 1028
 
 ```rust
 fn act(&mut self, a: Act) {
@@ -10493,7 +12343,7 @@ fn act(&mut self, a: Act) {
 
 Affiche un menu Windows.
 
-`crates/shade-win/src/dock/app.rs` ligne 1068
+`crates/shade-win/src/dock/app.rs` ligne 1108
 
 ```rust
 fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
@@ -10515,7 +12365,7 @@ fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
 
 Lance une cible.
 
-`crates/shade-win/src/dock/app.rs` ligne 1083
+`crates/shade-win/src/dock/app.rs` ligne 1123
 
 ```rust
 fn launch(t: &str) {
@@ -10537,7 +12387,7 @@ fn launch(t: &str) {
 
 Lance une commande tapée.
 
-`crates/shade-win/src/dock/app.rs` ligne 1121
+`crates/shade-win/src/dock/app.rs` ligne 1162
 
 ```rust
 fn command(t: &str) {
@@ -10556,7 +12406,7 @@ fn command(t: &str) {
 
 Met une fenêtre au premier plan.
 
-`crates/shade-win/src/dock/app.rs` ligne 1133
+`crates/shade-win/src/dock/app.rs` ligne 1174
 
 ```rust
 fn reveal(h: isize) {
@@ -10574,7 +12424,7 @@ fn reveal(h: isize) {
 
 Verrouiller, veille, session, redémarrage, arrêt.
 
-`crates/shade-win/src/dock/app.rs` ligne 1144
+`crates/shade-win/src/dock/app.rs` ligne 1185
 
 ```rust
 fn power(p: Power) {
@@ -10596,7 +12446,7 @@ fn power(p: Power) {
 
 Exécute l’action choisie, hors de l’état.
 
-`crates/shade-win/src/dock/app.rs` ligne 1160
+`crates/shade-win/src/dock/app.rs` ligne 1201
 
 ```rust
 fn perform(a: Act) {
@@ -10618,7 +12468,7 @@ fn perform(a: Act) {
 
 Exécute la suite d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 1276
+`crates/shade-win/src/dock/app.rs` ligne 1318
 
 ```rust
 fn then(t: Option<Then>) {
@@ -10640,7 +12490,7 @@ fn then(t: Option<Then>) {
 
 Clavier et souris du menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 1314
+`crates/shade-win/src/dock/app.rs` ligne 1356
 
 ```rust
 fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -10662,7 +12512,7 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/dock/app.rs` ligne 1551
+`crates/shade-win/src/dock/app.rs` ligne 1593
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -10684,7 +12534,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Applique aussitôt un changement de couleur ou de verre.
 
-`crates/shade-win/src/dock/app.rs` ligne 582
+`crates/shade-win/src/dock/app.rs` ligne 593
 
 ```rust
 fn relook(&mut self) {
@@ -10704,7 +12554,7 @@ fn relook(&mut self) {
 
 Indique si SHADE tient lieu de barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 607
+`crates/shade-win/src/dock/app.rs` ligne 618
 
 ```rust
 pub fn replacing(&self) -> bool {
@@ -10716,7 +12566,7 @@ pub fn replacing(&self) -> bool {
 
 Lance ou arrête l’hôte et relit les icônes.
 
-`crates/shade-win/src/dock/app.rs` ligne 612
+`crates/shade-win/src/dock/app.rs` ligne 623
 
 ```rust
 fn notify(&mut self) -> bool {
@@ -10738,7 +12588,7 @@ fn notify(&mut self) -> bool {
 
 Distingue le double clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 776
+`crates/shade-win/src/dock/app.rs` ligne 787
 
 ```rust
 fn notice(&mut self, i: usize, t: Touch) {
@@ -10754,7 +12604,7 @@ fn notice(&mut self, i: usize, t: Touch) {
 
 Souris sur les aperçus, les icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 1389
+`crates/shade-win/src/dock/app.rs` ligne 1431
 
 ```rust
 fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
@@ -10776,7 +12626,7 @@ fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
 
 Win+E, R, S, I, X, D et flèches, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1478
+`crates/shade-win/src/dock/app.rs` ligne 1520
 
 ```rust
 fn shortcut(k: VIRTUAL_KEY) {
@@ -10798,7 +12648,7 @@ fn shortcut(k: VIRTUAL_KEY) {
 
 Moitié d’écran, agrandir, rétablir ou réduire.
 
-`crates/shade-win/src/dock/app.rs` ligne 1504
+`crates/shade-win/src/dock/app.rs` ligne 1546
 
 ```rust
 fn snap(k: VIRTUAL_KEY) {
@@ -10820,7 +12670,7 @@ fn snap(k: VIRTUAL_KEY) {
 
 Volume et lecture, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1539
+`crates/shade-win/src/dock/app.rs` ligne 1581
 
 ```rust
 fn command_key(l: LPARAM) {
@@ -10839,7 +12689,7 @@ fn command_key(l: LPARAM) {
 
 Réduit toutes les fenêtres, puis les rétablit.
 
-`crates/shade-win/src/dock/app.rs` ligne 946
+`crates/shade-win/src/dock/app.rs` ligne 985
 
 ```rust
 fn desktop(&mut self) {
@@ -10861,7 +12711,7 @@ fn desktop(&mut self) {
 
 Souris et molette.
 
-`crates/shade-win/src/dock/app.rs` ligne 1455
+`crates/shade-win/src/dock/app.rs` ligne 1497
 
 ```rust
 fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -10883,7 +12733,7 @@ fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Accès direct aux outils d’administration.
 
-`crates/shade-win/src/dock/app.rs` ligne 1102
+`crates/shade-win/src/dock/app.rs` ligne 1142
 
 ```rust
 fn windows_tools() -> Row<Act> {
@@ -10896,8 +12746,8 @@ fn windows_tools() -> Row<Act> {
         ("Gestionnaire de périphériques", "devmgmt.msc"),
         ("Services", "services.msc"),
         ("Observateur d’événements", "eventvwr.msc"),
+        ("Gestionnaire des tâches de Windows", "taskmgr.exe"),
         ("Moniteur de ressources", "resmon.exe"),
-        ("Planificateur de tâches", "taskschd.msc"),
 …
 ```
 
@@ -10905,7 +12755,7 @@ fn windows_tools() -> Row<Act> {
 
 Transmet une action à la barre, ou l’écrit dans son fichier si elle est fermée.
 
-`crates/shade-win/src/dock/app.rs` ligne 1240
+`crates/shade-win/src/dock/app.rs` ligne 1282
 
 ```rust
 pub fn send(a: Act) {
@@ -10927,7 +12777,7 @@ pub fn send(a: Act) {
 
 Met la barre à jour et montre la bulle.
 
-`crates/shade-win/src/dock/app.rs` ligne 977
+`crates/shade-win/src/dock/app.rs` ligne 1017
 
 ```rust
 fn hear(&mut self, level: u32, muted: bool) {
@@ -10939,6 +12789,28 @@ fn hear(&mut self, level: u32, muted: bool) {
     }
     self.paint_tip();
 }
+```
+
+### [DAP-52] Menu SHADE toujours refermable
+
+Redemande le clavier à Windows. Ferme le menu au clic à côté ou au changement de fenêtre, même si Windows a refusé.
+
+`crates/shade-win/src/dock/app.rs` ligne 963
+
+```rust
+fn keep_start(&mut self) {
+    if !self.open {
+        return;
+    }
+    let front = unsafe { GetForegroundWindow() };
+    let ours = |h: HWND| h == self.start.hwnd || h == self.bar.hwnd || taskbar::class(h) == "ShadeMenu";
+    let tapped = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } != 0;
+    let pressed = tapped(VK_LBUTTON) | tapped(VK_RBUTTON);
+    let away = pressed && !ours(unsafe { GetAncestor(WindowFromPoint(cursor()), GA_ROOT) });
+    if away || self.held == u32::MAX && !ours(front) && !front.is_invalid() {
+        return self.close_start();
+    }
+…
 ```
 
 
@@ -11052,7 +12924,7 @@ pub fn give_back() {
 
 Lance le gardien hors du groupe de la barre, pour qu’il lui survive.
 
-`crates/shade-win/src/host.rs` ligne 384
+`crates/shade-win/src/host.rs` ligne 405
 
 ```rust
 pub fn start_guard() -> bool {
@@ -11074,7 +12946,7 @@ pub fn start_guard() -> bool {
 
 Attend la fin de la barre, même en cas de plantage, puis remet Windows en état.
 
-`crates/shade-win/src/host.rs` ligne 405
+`crates/shade-win/src/host.rs` ligne 426
 
 ```rust
 pub fn guard(pid: Option<u32>) {
@@ -11126,7 +12998,7 @@ Fenêtres ouvertes
 `crates/shade-win/src/dock/tasks.rs` ligne 20
 
 ```rust
-fn shown(h: HWND) -> bool {
+pub fn shown(h: HWND) -> bool {
     unsafe {
         if !IsWindowVisible(h).as_bool() {
             return false;
@@ -11894,7 +13766,7 @@ Application
 
 Une seule application : barre, fenêtres, menus et modules.
 
-`crates/shade-win/src/main.rs` ligne 28
+`crates/shade-win/src/main.rs` ligne 30
 
 ```rust
 #[cfg(windows)]
@@ -11905,10 +13777,10 @@ fn main() {
         Some(session::RUN) => return std::env::current_exe().iter().for_each(|e| session::run(e, false)),
         Some(depart::START) => return depart::run(args.get(1).cloned()),
         Some(shade_core::assist::RELAY) => return shade_win::assist::relay(),
+        Some(taches::agir::ORDER) => taches::agir::helper(&args[1..]),
         Some("--rendre") => return depart::give_back(),
         _ => {}
     }
-    journal();
 …
 ```
 
@@ -11916,7 +13788,7 @@ fn main() {
 
 Barre et modules, chacun sur son fil.
 
-`crates/shade-win/src/host.rs` ligne 42
+`crates/shade-win/src/host.rs` ligne 43
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -11931,7 +13803,7 @@ pub enum Part {
 
 Une partie se lance ou s’arrête sans toucher aux autres.
 
-`crates/shade-win/src/host.rs` ligne 66
+`crates/shade-win/src/host.rs` ligne 67
 
 ```rust
 fn start(p: Part) {
@@ -11953,7 +13825,7 @@ fn start(p: Part) {
 
 Garde le choix dans les réglages.
 
-`crates/shade-win/src/host.rs` ligne 93
+`crates/shade-win/src/host.rs` ligne 94
 
 ```rust
 pub fn enable(p: Part, on: bool) {
@@ -11969,7 +13841,7 @@ pub fn enable(p: Part, on: bool) {
 
 Dossier reçu au lancement.
 
-`crates/shade-win/src/host.rs` ligne 142
+`crates/shade-win/src/host.rs` ligne 143
 
 ```rust
 fn target(args: &[String]) -> Option<PathBuf> {
@@ -11985,7 +13857,7 @@ fn target(args: &[String]) -> Option<PathBuf> {
 
 Un second lancement passe sa demande à l’application déjà ouverte. Avec un dossier et sans SHADE ouvert, seule la fenêtre s’ouvre.
 
-`crates/shade-win/src/host.rs` ligne 160
+`crates/shade-win/src/host.rs` ligne 161
 
 ```rust
 pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
@@ -11996,10 +13868,10 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     }
     let center = args.first().is_some_and(|a| a == SETTINGS);
     let snip = args.first().is_some_and(|a| a == CAPTURE);
-    let path = target(&args).filter(|_| !desk && !center && !snip);
+    let tasks = args.first().is_some_and(|a| a == taches::OPEN);
+    let path = target(&args).filter(|_| !desk && !center && !snip && !tasks);
     if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
         match &path {
-            Some(p) => send(h, OPEN, &p.to_string_lossy()),
 …
 ```
 
@@ -12007,7 +13879,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
 
 Lit les réglages, puis lance les parties choisies.
 
-`crates/shade-win/src/host.rs` ligne 230
+`crates/shade-win/src/host.rs` ligne 241
 
 ```rust
 fn resident() -> Result<(), Box<dyn std::error::Error>> {
@@ -12029,7 +13901,7 @@ fn resident() -> Result<(), Box<dyn std::error::Error>> {
 
 Remplace les réglages laissés par les anciens programmes séparés.
 
-`crates/shade-win/src/host.rs` ligne 255
+`crates/shade-win/src/host.rs` ligne 267
 
 ```rust
 fn adopt() {
@@ -12041,6 +13913,7 @@ fn adopt() {
         let _ = fichiers::ops::set_default(true);
     }
     depart::refresh();
+    taches::repair();
 }
 ```
 
@@ -12048,7 +13921,7 @@ fn adopt() {
 
 Icône près de l’horloge de Windows.
 
-`crates/shade-win/src/host.rs` ligne 267
+`crates/shade-win/src/host.rs` ligne 280
 
 ```rust
 fn tray(h: HWND, on: bool) {
@@ -12070,7 +13943,7 @@ fn tray(h: HWND, on: bool) {
 
 Parties, apparence et démarrage.
 
-`crates/shade-win/src/host.rs` ligne 304
+`crates/shade-win/src/host.rs` ligne 318
 
 ```rust
 fn open_menu() {
@@ -12078,13 +13951,13 @@ fn open_menu() {
     let mut rows = vec![
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
         Row::new("Capturer l’écran\tImpr. écran", Act::Snip).icon(icons::CAMERA),
+        Row::new("Gestionnaire des tâches", Act::Tasks).icon(icons::TREND),
         Row::new("Centre de commande…", Act::Center).icon(icons::SETTINGS),
         Row::Line,
         Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)).when(!session::alone()),
         Row::new("Modules de bureau", Act::Part(Part::Modules)).check(running(Part::Modules)),
         look::rows(&c.verre, Act::Look),
         Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
-        Row::Line,
 …
 ```
 
@@ -12092,7 +13965,7 @@ fn open_menu() {
 
 Messages de l’hôte.
 
-`crates/shade-win/src/host.rs` ligne 336
+`crates/shade-win/src/host.rs` ligne 352
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -12114,7 +13987,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Écrit la ligne en cause dans `plantage.txt`, sur ce PC seulement.
 
-`crates/shade-win/src/main.rs` ligne 53
+`crates/shade-win/src/main.rs` ligne 56
 
 ```rust
 #[cfg(windows)]
@@ -12133,7 +14006,7 @@ fn journal() {
 
 Une image va à la visionneuse, le reste à l’explorateur.
 
-`crates/shade-win/src/host.rs` ligne 151
+`crates/shade-win/src/host.rs` ligne 152
 
 ```rust
 fn visit(p: PathBuf, new: bool) {
@@ -12149,7 +14022,7 @@ fn visit(p: PathBuf, new: bool) {
 
 Demande quoi faire si un transfert est en cours.
 
-`crates/shade-win/src/host.rs` ligne 102
+`crates/shade-win/src/host.rs` ligne 103
 
 ```rust
 pub fn free() -> bool {

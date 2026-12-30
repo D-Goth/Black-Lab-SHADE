@@ -255,7 +255,7 @@ fn folder(d: &Path) {
 }
 
 // [DEP-12]
-fn values(root: HKEY, key: &str) -> Vec<(String, String)> {
+pub fn values(root: HKEY, key: &str) -> Vec<(String, String)> {
     let mut v = Vec::new();
     let mut h = HKEY::default();
     unsafe {

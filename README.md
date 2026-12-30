@@ -83,7 +83,7 @@ En dernier recours : Ctrl+Maj+Échap, puis « Exécuter une nouvelle tâche » e
 
 Limites actuelles : l’historique du presse-papiers (Win+V) et la vue des fenêtres (Win+Tab) ne sont pas disponibles.
 
-En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage.txt`. Ce fichier reste sur votre PC.
+En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage.txt`. Ce fichier reste sur votre PC. Avec SHADE à chaque démarrage, chaque prise de place et chaque retour à Windows est noté dans `journal-demarrage.txt`, au même endroit.
 
 ![Bureau de SHADE](docs/images/session.jpg)
 

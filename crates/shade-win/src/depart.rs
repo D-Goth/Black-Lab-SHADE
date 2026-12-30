@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,6 +9,7 @@ use shade_win::sys;
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS};
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::System::Threading::{CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
 use windows::Win32::UI::Shell::{FOLDERID_CommonStartup, FOLDERID_Startup, ShellExecuteW};
@@ -88,6 +90,7 @@ pub fn set(want: bool) -> Result<(), String> {
             None => drop_value(HKEY_CURRENT_USER, LOGON, "Shell"),
         };
         count(0);
+        log(if ok { "option coupée" } else { "option : Windows a refusé de la couper" });
         return if ok { Ok(()) } else { Err("Windows a refusé de retirer SHADE du démarrage.".into()) };
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -99,7 +102,9 @@ pub fn set(want: bool) -> Result<(), String> {
     }
     count(0);
     let l = line(&exe).ok_or("dossier du gardien introuvable")?;
-    if put(LOGON, "Shell", &l) && on() { Ok(()) } else { Err("Windows a refusé d’inscrire SHADE au démarrage.".into()) }
+    let ok = put(LOGON, "Shell", &l) && on();
+    log(if ok { "option activée" } else { "option : Windows a refusé de l’activer" });
+    if ok { Ok(()) } else { Err("Windows a refusé d’inscrire SHADE au démarrage.".into()) }
 }
 
 // [DEP-04]
@@ -116,6 +121,27 @@ pub fn refresh() {
 
 fn ledger() -> Option<PathBuf> {
     sys::config_path().map(|p| p.with_file_name("demarrage.txt"))
+}
+
+fn diary() -> Option<PathBuf> {
+    sys::config_path().map(|p| p.with_file_name("journal-demarrage.txt"))
+}
+
+// [DEP-14]
+pub fn log(s: &str) {
+    let Some(p) = diary() else { return };
+    let t = unsafe { GetLocalTime() };
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(p) {
+        let _ = writeln!(f, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} {s}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    }
+}
+
+pub fn trim() {
+    let Some((p, all)) = diary().and_then(|p| fs::read_to_string(&p).ok().map(|t| (p, t))) else { return };
+    let v: Vec<&str> = all.lines().collect();
+    if v.len() > 300 {
+        let _ = fs::write(p, v[v.len() - 200..].join("\n") + "\n");
+    }
 }
 
 // [DEP-05]
@@ -136,7 +162,10 @@ pub fn run(target: Option<String>) {
         std::thread::sleep(Duration::from_millis(400));
         shift()
     };
+    trim();
+    log(&format!("ouverture de session, gardien {}", env!("CARGO_PKG_VERSION")));
     if safe || held {
+        log(if safe { "mode sans échec : place laissée à Windows" } else { "Maj maintenue : place laissée à Windows" });
         session::back();
         return;
     }
@@ -158,6 +187,7 @@ pub fn run(target: Option<String>) {
 }
 
 pub fn give_up(why: &str) {
+    log(&format!("abandon : {why}"));
     let _ = set(false);
     session::back();
     sys::crisis(why);
@@ -168,6 +198,7 @@ pub fn settled() {
     std::thread::spawn(|| {
         std::thread::sleep(Duration::from_secs(45));
         count(0);
+        log("démarrage réussi");
     });
 }
 

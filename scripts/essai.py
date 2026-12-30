@@ -1350,10 +1350,29 @@ for n9 in os.listdir(base9):
     if n9.lower().endswith(".dll"):
         shutil.copy(os.path.join(base9, n9), fake)
 intrus = subprocess.Popen([os.path.join(fake, "explorer.exe"), code], env={**os.environ, "PYTHONHOME": base9})
-seen9 = until(lambda: pixel(700, 200) == (0, 0, 0), 8)
+
+
+def there9():
+    h = None
+    while h := user.FindWindowExW(None, h, "Progman", None):
+        pid = ctypes.c_ulong()
+        user.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(pid))
+        if pid.value == intrus.pid:
+            return h
+    return 0
+
+
+user.FindWindowExW.restype = ctypes.c_void_p
+user.FindWindowExW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p]
+check("session : un autre bureau s’ouvre", until(there9, 8))
+t9, dark9 = time.time(), 0
+while time.time() - t9 < 4:
+    dark9 += pixel(700, 200) == (0, 0, 0)
+    time.sleep(0.05)
 shot("10c-intrus")
-check("session : un autre bureau passe devant", seen9)
-check("session : l’Explorateur revenu est écarté", until(lambda: pixel(700, 200) == clear, 6), pixel(700, 200))
+check("session : l’Explorateur revenu est caché aussitôt", dark9 <= 6 and there9() and pixel(700, 200) == clear, (dark9, pixel(700, 200)))
+j9 = open(os.path.join(home, "journal-demarrage.txt"), encoding="utf-8").read()
+check("session : le journal dit qui l’a lancé", "est revenu, lancé par python" in j9 and "SHADE prêt en" in j9, j9[-600:])
 intrus.kill()
 
 plain = Image.new("RGB", (800, 600), (20, 160, 90))

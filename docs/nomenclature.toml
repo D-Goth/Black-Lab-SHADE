@@ -3784,3 +3784,15 @@ definition = "Met la barre à jour et montre la bulle."
 [codes.DOC-12]
 titre = "Bulle du volume"
 definition = "Icône, niveau et pourcentage au-dessus de la barre."
+
+[codes.DEP-14]
+titre = "Journal du démarrage"
+definition = "Note chaque prise et chaque retour de place dans `journal-demarrage.txt`, à côté des réglages. Rien n’est envoyé. 300 lignes au plus."
+
+[codes.SES-16]
+titre = "Origine de l’Explorateur"
+definition = "Retrouve le programme qui a relancé l’Explorateur."
+
+[codes.SES-17]
+titre = "Explorateur caché aussitôt"
+definition = "Réagit dès que son bureau ou sa barre s’affiche, sans attendre le prochain contrôle."

@@ -19,6 +19,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryPoint, FOLDERID_Desktop, FOLDERID_PublicDesktop, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -159,12 +160,19 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         DragAcceptFiles(root, true);
         SetTimer(Some(root), 1, 1500, None);
+        let hook = session::alone().then(|| {
+            session::uncover();
+            SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, None, Some(session::shown), 0, 0, WINEVENT_OUTOFCONTEXT)
+        });
         host::root(host::Part::Desk, root);
         bus::join(root);
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
+        }
+        if let Some(h) = hook {
+            let _ = UnhookWinEvent(h);
         }
         bus::leave(root);
         if let Some(p) = PLAN.with(|a| a.borrow_mut().take()) {

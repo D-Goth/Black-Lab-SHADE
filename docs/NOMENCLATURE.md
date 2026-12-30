@@ -22,7 +22,7 @@ ne pas le modifier à la main.
 
 | Préfixe | Périmètre | Codes |
 |---|---|---|
-| [`DEP`](#dep) | SHADE à chaque démarrage | 13 |
+| [`DEP`](#dep) | SHADE à chaque démarrage | 14 |
 | [`ANU`](#anu) | Journal des opérations à annuler (shade-core) | 5 |
 | [`ANN`](#ann) | Annulation sous Windows | 5 |
 | [`CSQ`](#csq) | Casques et enceintes Bluetooth | 4 |
@@ -78,7 +78,7 @@ ne pas le modifier à la main.
 | [`ZNE`](#zne) | Zone de notification (shade-core) | 5 |
 | [`ZNT`](#znt) | Zone de notification | 6 |
 | [`APV`](#apv) | Aperçus des fenêtres | 3 |
-| [`SES`](#ses) | Session sans l’Explorateur | 15 |
+| [`SES`](#ses) | Session sans l’Explorateur | 17 |
 | [`PLN`](#pln) | Bureau (shade-core) | 3 |
 | [`PLA`](#pla) | Bureau | 17 |
 | [`ARC`](#arc) | Archives (shade-core) | 10 |
@@ -113,7 +113,7 @@ SHADE à chaque démarrage
 
 Copie de SHADE à part : supprimer shade.exe ne laisse pas un écran vide.
 
-`crates/shade-win/src/depart.rs` ligne 39
+`crates/shade-win/src/depart.rs` ligne 41
 
 ```rust
 fn keeper() -> Option<PathBuf> {
@@ -129,7 +129,7 @@ fn keeper() -> Option<PathBuf> {
 
 Remplace la copie même si l’ancienne est en cours d’utilisation.
 
-`crates/shade-win/src/depart.rs` ligne 60
+`crates/shade-win/src/depart.rs` ligne 62
 
 ```rust
 fn install(exe: &Path) -> std::io::Result<()> {
@@ -151,7 +151,7 @@ fn install(exe: &Path) -> std::io::Result<()> {
 
 Bureau du compte seulement. Une valeur qui existait avant est gardée puis rendue.
 
-`crates/shade-win/src/depart.rs` ligne 80
+`crates/shade-win/src/depart.rs` ligne 82
 
 ```rust
 pub fn set(want: bool) -> Result<(), String> {
@@ -164,8 +164,8 @@ pub fn set(want: bool) -> Result<(), String> {
             None => drop_value(HKEY_CURRENT_USER, LOGON, "Shell"),
         };
         count(0);
+        log(if ok { "option coupée" } else { "option : Windows a refusé de la couper" });
         return if ok { Ok(()) } else { Err("Windows a refusé de retirer SHADE du démarrage.".into()) };
-    }
 …
 ```
 
@@ -173,7 +173,7 @@ pub fn set(want: bool) -> Result<(), String> {
 
 Suit un déplacement de shade.exe et met le gardien à la même version.
 
-`crates/shade-win/src/depart.rs` ligne 105
+`crates/shade-win/src/depart.rs` ligne 110
 
 ```rust
 pub fn refresh() {
@@ -192,7 +192,7 @@ pub fn refresh() {
 
 Écrit avant chaque démarrage, effacé quand tout va bien.
 
-`crates/shade-win/src/depart.rs` ligne 121
+`crates/shade-win/src/depart.rs` ligne 147
 
 ```rust
 pub fn count(n: u32) {
@@ -205,7 +205,7 @@ pub fn count(n: u32) {
 
 Mode sans échec, Maj, programme absent et essais ratés sont vérifiés avant de lancer SHADE.
 
-`crates/shade-win/src/depart.rs` ligne 131
+`crates/shade-win/src/depart.rs` ligne 157
 
 ```rust
 pub fn run(target: Option<String>) {
@@ -215,11 +215,11 @@ pub fn run(target: Option<String>) {
         std::thread::sleep(Duration::from_millis(400));
         shift()
     };
+    trim();
+    log(&format!("ouverture de session, gardien {}", env!("CARGO_PKG_VERSION")));
     if safe || held {
+        log(if safe { "mode sans échec : place laissée à Windows" } else { "Maj maintenue : place laissée à Windows" });
         session::back();
-        return;
-    }
-    let Some(exe) = target.map(PathBuf::from).filter(|p| p.is_file()) else {
 …
 ```
 
@@ -227,13 +227,14 @@ pub fn run(target: Option<String>) {
 
 SHADE a tenu 45 secondes.
 
-`crates/shade-win/src/depart.rs` ligne 166
+`crates/shade-win/src/depart.rs` ligne 196
 
 ```rust
 pub fn settled() {
     std::thread::spawn(|| {
         std::thread::sleep(Duration::from_secs(45));
         count(0);
+        log("démarrage réussi");
     });
 }
 ```
@@ -242,7 +243,7 @@ pub fn settled() {
 
 Drapeaux de Windows posés avant tout, pour que rien ne soit lancé deux fois.
 
-`crates/shade-win/src/depart.rs` ligne 201
+`crates/shade-win/src/depart.rs` ligne 232
 
 ```rust
 pub fn programs() {
@@ -261,7 +262,7 @@ pub fn programs() {
 
 Celui du compte et celui de la machine.
 
-`crates/shade-win/src/depart.rs` ligne 213
+`crates/shade-win/src/depart.rs` ligne 244
 
 ```rust
 fn folder(d: &Path) {
@@ -281,7 +282,7 @@ fn folder(d: &Path) {
 
 Commande de réparation.
 
-`crates/shade-win/src/depart.rs` ligne 295
+`crates/shade-win/src/depart.rs` ligne 326
 
 ```rust
 pub fn give_back() {
@@ -303,7 +304,7 @@ pub fn give_back() {
 
 Explique les façons de revenir avant d’activer.
 
-`crates/shade-win/src/depart.rs` ligne 311
+`crates/shade-win/src/depart.rs` ligne 342
 
 ```rust
 pub fn choose() {
@@ -325,7 +326,7 @@ pub fn choose() {
 
 Registre du compte et de la machine, sans ceux désactivés dans le Gestionnaire des tâches.
 
-`crates/shade-win/src/depart.rs` ligne 226
+`crates/shade-win/src/depart.rs` ligne 257
 
 ```rust
 fn values(root: HKEY, key: &str) -> Vec<(String, String)> {
@@ -347,7 +348,7 @@ fn values(root: HKEY, key: &str) -> Vec<(String, String)> {
 
 Depuis le dossier du compte, sans droits supplémentaires.
 
-`crates/shade-win/src/depart.rs` ligne 271
+`crates/shade-win/src/depart.rs` ligne 302
 
 ```rust
 fn launch(line: &str) {
@@ -360,6 +361,22 @@ fn launch(line: &str) {
             let _ = CloseHandle(pi.hProcess);
             let _ = CloseHandle(pi.hThread);
         }
+    }
+}
+```
+
+### [DEP-14] Journal du démarrage
+
+Note chaque prise et chaque retour de place dans `journal-demarrage.txt`, à côté des réglages. Rien n’est envoyé. 300 lignes au plus.
+
+`crates/shade-win/src/depart.rs` ligne 130
+
+```rust
+pub fn log(s: &str) {
+    let Some(p) = diary() else { return };
+    let t = unsafe { GetLocalTime() };
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(p) {
+        let _ = writeln!(f, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} {s}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     }
 }
 ```
@@ -13207,7 +13224,7 @@ Session sans l’Explorateur
 
 Indique que SHADE tient lieu de bureau et masque les fenêtres réduites.
 
-`crates/shade-win/src/session.rs` ligne 29
+`crates/shade-win/src/session.rs` ligne 31
 
 ```rust
 pub fn alone() -> bool {
@@ -13219,7 +13236,7 @@ pub fn alone() -> bool {
 
 Signale que le bureau est prêt ; si le gardien manque, SHADE relance lui-même l’Explorateur.
 
-`crates/shade-win/src/session.rs` ligne 46
+`crates/shade-win/src/session.rs` ligne 48
 
 ```rust
 pub fn ready() {
@@ -13236,7 +13253,7 @@ pub fn ready() {
 
 Programme qui tient le bureau de Windows.
 
-`crates/shade-win/src/session.rs` ligne 88
+`crates/shade-win/src/session.rs` ligne 90
 
 ```rust
 pub fn holder() -> Option<(HWND, u32, String)> {
@@ -13257,7 +13274,7 @@ pub fn holder() -> Option<(HWND, u32, String)> {
 
 Lui demande de se fermer, comme sa propre commande « Quitter ». Rien n’est forcé.
 
-`crates/shade-win/src/session.rs` ligne 127
+`crates/shade-win/src/session.rs` ligne 129
 
 ```rust
 fn close_explorer() -> bool {
@@ -13279,7 +13296,7 @@ fn close_explorer() -> bool {
 
 Lance le composant de Windows nécessaire aux Paramètres et aux applications du Store.
 
-`crates/shade-win/src/session.rs` ligne 153
+`crates/shade-win/src/session.rs` ligne 155
 
 ```rust
 fn start_runtime() {
@@ -13296,7 +13313,7 @@ fn start_runtime() {
 
 Relance l’Explorateur et vérifie qu’il a repris sa place, trois essais au plus.
 
-`crates/shade-win/src/session.rs` ligne 245
+`crates/shade-win/src/session.rs` ligne 283
 
 ```rust
 pub fn back() -> bool {
@@ -13318,7 +13335,7 @@ pub fn back() -> bool {
 
 Relance SHADE après un plantage. Après trois plantages en une minute, rend la place à l’Explorateur.
 
-`crates/shade-win/src/session.rs` ligne 266
+`crates/shade-win/src/session.rs` ligne 304
 
 ```rust
 pub fn running() -> bool {
@@ -13330,7 +13347,7 @@ pub fn running() -> bool {
 
 Attend la fin de SHADE, un démarrage trop long ou Ctrl+Alt+Maj+E.
 
-`crates/shade-win/src/session.rs` ligne 320
+`crates/shade-win/src/session.rs` ligne 373
 
 ```rust
 fn watch(exe: &Path, first: bool) -> Option<i32> {
@@ -13348,7 +13365,7 @@ fn watch(exe: &Path, first: bool) -> Option<i32> {
 
 Explique l’essai et demande l’accord.
 
-`crates/shade-win/src/session.rs` ligne 394
+`crates/shade-win/src/session.rs` ligne 454
 
 ```rust
 pub fn propose() {
@@ -13370,7 +13387,7 @@ pub fn propose() {
 
 Recherche ou menu Démarrer ouverts empêchent l’Explorateur de se fermer : ils sont refermés d’abord.
 
-`crates/shade-win/src/session.rs` ligne 117
+`crates/shade-win/src/session.rs` ligne 119
 
 ```rust
 fn fold_menus() {
@@ -13387,7 +13404,7 @@ fn fold_menus() {
 
 Windows relance parfois l’Explorateur juste après sa fermeture. Pendant les 90 premières secondes, le gardien le referme. Il relance aussi la brique `ShellAppRuntime` si elle s’arrête. Plus tard, c’est sans doute un choix de l’utilisateur : SHADE lui rend la place et continue à côté.
 
-`crates/shade-win/src/session.rs` ligne 380
+`crates/shade-win/src/session.rs` ligne 440
 
 ```rust
 fn again(born: Instant) -> bool {
@@ -13408,7 +13425,7 @@ fn again(born: Instant) -> bool {
 
 Repère un bureau de l’Explorateur, même s’il n’est pas le bureau officiel.
 
-`crates/shade-win/src/session.rs` ligne 172
+`crates/shade-win/src/session.rs` ligne 174
 
 ```rust
 fn intruder() -> Vec<HWND> {
@@ -13430,28 +13447,29 @@ fn intruder() -> Vec<HWND> {
 
 Cache ce qui recouvre le bureau de SHADE.
 
-`crates/shade-win/src/session.rs` ligne 191
+`crates/shade-win/src/session.rs` ligne 211
 
 ```rust
 pub fn uncover() {
+    static LAST: AtomicU32 = AtomicU32::new(0);
     hide_runtime();
     if held_by("explorer.exe") {
         return;
     }
-    for h in intruder() {
-        if unsafe { IsWindowVisible(h) }.as_bool() {
-            super::trace::note(&format!("l’Explorateur de Windows est revenu : {} caché", taskbar::class(h)));
-            let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
-        }
-    }
-}
+    let found = intruder();
+    if let Some(h) = found.first() {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(*h, Some(&mut pid)) };
+        if LAST.swap(pid, Ordering::Relaxed) != pid {
+            let s = format!("l’Explorateur de Windows est revenu, lancé par {}", origin(pid));
+…
 ```
 
 ### [SES-14] Explorateur écarté
 
 Demande sa fermeture, quatre fois au plus.
 
-`crates/shade-win/src/session.rs` ligne 205
+`crates/shade-win/src/session.rs` ligne 243
 
 ```rust
 fn expel(tries: &mut u32) {
@@ -13466,13 +13484,49 @@ fn expel(tries: &mut u32) {
 
 Demande au gardien de relancer SHADE sans rendre la place à l’Explorateur.
 
-`crates/shade-win/src/session.rs` ligne 68
+`crates/shade-win/src/session.rs` ligne 70
 
 ```rust
 pub fn renew() -> bool {
     let ok = kept();
     FRESH.store(ok, Ordering::Relaxed);
     ok
+}
+```
+
+### [SES-16] Origine de l’Explorateur
+
+Retrouve le programme qui a relancé l’Explorateur.
+
+`crates/shade-win/src/session.rs` ligne 193
+
+```rust
+fn origin(pid: u32) -> String {
+    let mut v: Vec<(u32, u32, String)> = Vec::new();
+    unsafe {
+        if let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) {
+            let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            let mut ok = Process32FirstW(s, &mut e).is_ok();
+            while ok {
+                v.push((e.th32ProcessID, e.th32ParentProcessID, sys::wide(&e.szExeFile)));
+                ok = Process32NextW(s, &mut e).is_ok();
+            }
+            let _ = CloseHandle(s);
+        }
+…
+```
+
+### [SES-17] Explorateur caché aussitôt
+
+Réagit dès que son bureau ou sa barre s’affiche, sans attendre le prochain contrôle.
+
+`crates/shade-win/src/session.rs` ligne 236
+
+```rust
+pub unsafe extern "system" fn shown(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, _: i32, _: u32, _: u32) {
+    if object == 0 && !h.is_invalid() && matches!(taskbar::class(h).as_str(), "Progman" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
+        uncover();
+    }
 }
 ```
 
@@ -13535,7 +13589,7 @@ Bureau
 
 Élément du bureau.
 
-`crates/shade-win/src/plan/mod.rs` ligne 42
+`crates/shade-win/src/plan/mod.rs` ligne 43
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -13550,7 +13604,7 @@ struct Item {
 
 Écrans, icônes et sélection.
 
-`crates/shade-win/src/plan/mod.rs` ligne 57
+`crates/shade-win/src/plan/mod.rs` ligne 58
 
 ```rust
 struct Plan {
@@ -13572,7 +13626,7 @@ struct Plan {
 
 Affiche Ce PC et la Corbeille selon le choix fait dans Windows.
 
-`crates/shade-win/src/plan/mod.rs` ligne 87
+`crates/shade-win/src/plan/mod.rs` ligne 88
 
 ```rust
 fn number(key: &str, name: &str) -> Option<u32> {
@@ -13587,7 +13641,7 @@ fn number(key: &str, name: &str) -> Option<u32> {
 
 Une fenêtre par écran, toujours derrière les autres.
 
-`crates/shade-win/src/plan/mod.rs` ligne 122
+`crates/shade-win/src/plan/mod.rs` ligne 123
 
 ```rust
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -13609,7 +13663,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 Relit les deux dossiers du bureau.
 
-`crates/shade-win/src/plan/mod.rs` ligne 208
+`crates/shade-win/src/plan/mod.rs` ligne 216
 
 ```rust
 fn reload(&mut self) {
@@ -13625,7 +13679,7 @@ fn reload(&mut self) {
 
 Le fond n’est gardé en mémoire que cinq secondes.
 
-`crates/shade-win/src/plan/mod.rs` ligne 256
+`crates/shade-win/src/plan/mod.rs` ligne 264
 
 ```rust
 fn paint(&mut self, h: HWND) {
@@ -13647,7 +13701,7 @@ fn paint(&mut self, h: HWND) {
 
 Icônes et noms.
 
-`crates/shade-win/src/plan/mod.rs` ligne 290
+`crates/shade-win/src/plan/mod.rs` ligne 298
 
 ```rust
 fn draw(&mut self, f: &mut Frame) {
@@ -13669,7 +13723,7 @@ fn draw(&mut self, f: &mut Frame) {
 
 Garde la nouvelle place d’une icône.
 
-`crates/shade-win/src/plan/mod.rs` ligne 330
+`crates/shade-win/src/plan/mod.rs` ligne 338
 
 ```rust
 fn moved(&mut self, x: f32, y: f32, v: &[PathBuf]) {
@@ -13691,7 +13745,7 @@ fn moved(&mut self, x: f32, y: f32, v: &[PathBuf]) {
 
 Ouvre les éléments choisis.
 
-`crates/shade-win/src/plan/mod.rs` ligne 374
+`crates/shade-win/src/plan/mod.rs` ligne 382
 
 ```rust
 fn open(h: HWND, v: Vec<Item>) {
@@ -13713,7 +13767,7 @@ fn open(h: HWND, v: Vec<Item>) {
 
 Menu d’une icône ou du bureau.
 
-`crates/shade-win/src/plan/mod.rs` ligne 439
+`crates/shade-win/src/plan/mod.rs` ligne 447
 
 ```rust
 fn context(h: HWND) {
@@ -13735,7 +13789,7 @@ fn context(h: HWND) {
 
 Exécute l’action choisie.
 
-`crates/shade-win/src/plan/mod.rs` ligne 512
+`crates/shade-win/src/plan/mod.rs` ligne 520
 
 ```rust
 fn act(h: HWND, a: Act) {
@@ -13757,7 +13811,7 @@ fn act(h: HWND, a: Act) {
 
 Souris, clavier, écrans et fichiers déposés.
 
-`crates/shade-win/src/plan/mod.rs` ligne 637
+`crates/shade-win/src/plan/mod.rs` ligne 645
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -13779,7 +13833,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Chaque fois que le bureau reçoit le clavier, tous ses écrans sont remis derrière les applications.
 
-`crates/shade-win/src/plan/mod.rs` ligne 36
+`crates/shade-win/src/plan/mod.rs` ligne 37
 
 ```rust
 const SINK: u32 = WM_APP + 28;
@@ -13789,7 +13843,7 @@ const SINK: u32 = WM_APP + 28;
 
 Choix de SHADE, sinon celui déjà fait dans Windows.
 
-`crates/shade-win/src/plan/mod.rs` ligne 203
+`crates/shade-win/src/plan/mod.rs` ligne 211
 
 ```rust
 fn hidden(&self) -> bool {
@@ -13801,7 +13855,7 @@ fn hidden(&self) -> bool {
 
 Redessine un écran dont le fond a changé.
 
-`crates/shade-win/src/plan/mod.rs` ligne 354
+`crates/shade-win/src/plan/mod.rs` ligne 362
 
 ```rust
 fn walls(&mut self) {
@@ -13819,7 +13873,7 @@ fn walls(&mut self) {
 
 Prépare le fond d’un écran et le note au journal.
 
-`crates/shade-win/src/plan/mod.rs` ligne 246
+`crates/shade-win/src/plan/mod.rs` ligne 254
 
 ```rust
 fn picture(&self, n: usize, all: &[Monitor]) -> Vec<u32> {
@@ -13836,7 +13890,7 @@ fn picture(&self, n: usize, all: &[Monitor]) -> Vec<u32> {
 
 Écran visé par le menu du bureau.
 
-`crates/shade-win/src/plan/mod.rs` ligne 432
+`crates/shade-win/src/plan/mod.rs` ligne 440
 
 ```rust
 fn under(h: HWND) -> Option<usize> {

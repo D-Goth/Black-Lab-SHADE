@@ -175,6 +175,9 @@ def alert():
     return r
 
 
+close("ShadeHote")
+check("rien d’ouvert avant de commencer", until(lambda: not named("shade.exe") and not named("garde.exe"), 40), [p.info for p in named("shade.exe")])
+until(windows, 30)
 shutil.copy(src, exe)
 say = lambda n: f'cmd /c echo {n}>>"{trace}"'
 for n in ("un", "coupe"):

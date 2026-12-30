@@ -38,6 +38,7 @@ jobs:
         run: |
           pip install --quiet pillow psutil
           python scripts/essai.py target/release/shade.exe essai
+          python scripts/essai_styles.py target/release/shade.exe styles
           python scripts/essai_depart.py target/release/shade.exe depart
           python scripts/essai_taches.py target/release/shade.exe taches
       - uses: actions/upload-artifact@v4
@@ -47,5 +48,6 @@ jobs:
           path: |
             target/release/shade.exe
             essai/*.png
+            styles/*.png
             depart/*.png
             taches/*.png

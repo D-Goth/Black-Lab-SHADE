@@ -1,0 +1,72 @@
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import time
+
+import psutil
+from PIL import ImageGrab
+
+exe, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+user = ctypes.windll.user32
+user.SetProcessDPIAware()
+os.makedirs(out, exist_ok=True)
+conf = os.path.join(out, "reglages.json")
+faults = []
+
+
+def check(name, ok, more=""):
+    print("OK     " if ok else "ÉCHEC  ", "styles :", name, more, flush=True)
+    if not ok:
+        faults.append(name)
+
+
+def modules():
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(h, _):
+        name = ctypes.create_unicode_buffer(32)
+        user.GetClassNameW(ctypes.c_void_p(h), name, 32)
+        if name.value == "ShadeModule" and user.IsWindowVisible(ctypes.c_void_p(h)):
+            found.append(h)
+        return True
+
+    user.EnumWindows(each, None)
+    return len(found)
+
+
+def change(**d):
+    with open(conf, encoding="utf-8") as f:
+        now = json.load(f)
+    with open(conf, "w", encoding="utf-8") as f:
+        json.dump({**now, **d}, f)
+
+
+with open(conf, "w", encoding="utf-8") as f:
+    json.dump({"modules_actifs": True, "taille": 60, "meteo": {"ville": "Paris"}}, f)
+p = subprocess.Popen([exe], env=os.environ | {"SHADE_REGLAGES": conf})
+time.sleep(8)
+front = user.FindWindowW("CASCADIA_HOSTING_WINDOW_CLASS", None)
+user.ShowWindow(front, 6)
+q = psutil.Process(p.pid)
+for style, police in (("monolith", "doto"), ("orbit", "doto"), ("filament", "dmsans"), ("capsule", "dmsans"), ("pellicule", "doto")):
+    change(style=style, police=police)
+    time.sleep(8)
+    check(f"{style}, tous les modules affichés", modules() == 9, modules())
+    ImageGrab.grab(all_screens=True).save(os.path.join(out, f"{style}.png"))
+    q.cpu_percent()
+    time.sleep(4)
+    print(f"MESURE {style} : {q.memory_info().private / 2**20:.1f} Mo privés, {q.cpu_percent() / psutil.cpu_count():.2f} % du processeur")
+user.ShowWindow(front, 9)
+user.PostMessageW(user.FindWindowW("ShadeHote", None), 0x10, 0, 0)
+f = os.path.join(out, "plantage.txt")
+check("aucun plantage", not os.path.exists(f), os.path.exists(f) and open(f, encoding="utf-8").read())
+try:
+    p.wait(12)
+except subprocess.TimeoutExpired:
+    p.kill()
+    check("programme terminé", False)
+if faults:
+    sys.exit("échecs : " + ", ".join(faults))

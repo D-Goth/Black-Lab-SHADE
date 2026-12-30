@@ -205,19 +205,6 @@ check("barre et modules dans un seul programme", until(lambda: find("ShadeDock",
 time.sleep(6)
 shot("1-ensemble")
 weigh(p, "barre et modules")
-front = [h for c in ("Notepad", "CASCADIA_HOSTING_WINDOW_CLASS") if (h := find(c))]
-for h in front:
-    user.ShowWindow(h, 6)
-for style, police in (("filament", "dmsans"), ("capsule", "dmsans"), ("pellicule", "doto")):
-    write("reglages.json", {**read("reglages.json"), "style": style, "police": police})
-    time.sleep(8)
-    check(f"style {style} : tous les modules affichés", modules() == 9, modules())
-    shot(f"1-{style}")
-    weigh(p, f"style {style}")
-write("reglages.json", {**read("reglages.json"), "style": "monolith"})
-for h in reversed(front):
-    user.ShowWindow(h, 9)
-time.sleep(7)
 print(f"MESURE explorateur dans l’appli : fenêtre affichée en {timed(['--fichiers', folder]):.0f} ms")
 time.sleep(2)
 f = find("ShadeFichiers")

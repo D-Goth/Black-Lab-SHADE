@@ -3,3 +3,5 @@
 /depart
 *.log
 __pycache__/
+/styles
+/taches

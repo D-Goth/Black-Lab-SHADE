@@ -1,4 +1,7 @@
 [prefixes]
+FIL = "Style Filament (shade-core)"
+CPS = "Style Capsule (shade-core)"
+PEL = "Style Pellicule (shade-core)"
 CLP = "Historique du presse-papiers (shade-core)"
 ENS = "Placement des fenêtres (shade-core)"
 CLA = "Clavier des panneaux"
@@ -4288,3 +4291,99 @@ definition = "Flèches, Tab, Suppr et recherche."
 [codes.VUF-07]
 titre = "Dessin de la vue"
 definition = "Fond flouté, titre et icône. Les fenêtres réduites sont montrées par leur icône."
+
+[codes.MOD-36]
+titre = "Fond d’un module"
+definition = "Verre, film ou presque rien selon le style. Sans fond, un voile invisible garde le module saisissable à la souris."
+
+[codes.MOD-37]
+titre = "Couleur du texte d’un module"
+definition = "Sans fond, elle suit l’image placée juste derrière le module."
+
+[codes.MOD-38]
+titre = "Ligne sous la souris"
+definition = "Article ou service visé, pour les styles en liste."
+
+[codes.MOD-39]
+titre = "Mesures de la machine"
+definition = "Processeur, mémoire, carte vidéo et adresses, communes aux styles."
+
+[codes.MOD-40]
+titre = "Niveaux étalés"
+definition = "Sept bandes de son réparties sur un nombre libre de barres."
+
+[codes.MOD-41]
+titre = "Service en attente"
+definition = "Texte court d’un service absent ou en cours de lecture."
+
+[codes.MOD-42]
+titre = "État de l’assistant"
+definition = "Texte et couleur de l’état en cours."
+
+[codes.CFG-19]
+titre = "Changement de style"
+definition = "Remet les modules en place et apporte la police du style, sauf si l’utilisateur en a choisi une autre."
+
+[codes.GLS-09]
+titre = "Couleur sous une zone"
+definition = "Moyenne de l’image derrière un rectangle de l’écran."
+
+[codes.LAY-07]
+titre = "Colonnes"
+definition = "Modules empilés depuis un bord, avec une nouvelle colonne quand la hauteur manque."
+
+[codes.LAY-08]
+titre = "Placement Capsule"
+definition = "Une rangée centrée en haut, le reste en colonne à droite."
+
+[codes.FIL-01]
+titre = "Texte sans fond"
+definition = "Ombre légère sous le texte clair."
+
+[codes.FIL-02]
+titre = "Fil de mesure"
+definition = "Trait fin, partie remplie et perle au bout."
+
+[codes.FIL-03]
+titre = "Onde sonore"
+definition = "Traits fins centrés, avec la partie déjà lue en couleur."
+
+[codes.FIL-04]
+titre = "Style Filament"
+definition = "Modules sans fond ni bordure."
+
+[codes.CPS-01]
+titre = "Emplacement des capsules"
+definition = "Nombre, position et largeur des capsules d’un module."
+
+[codes.CPS-02]
+titre = "Bouton d’une capsule"
+definition = "Icône ronde, avec un anneau quand il y a une mesure."
+
+[codes.CPS-03]
+titre = "Capsule remplie"
+definition = "Remplissage qui suit l’arrondi du bord."
+
+[codes.CPS-04]
+titre = "Barres sonores d’une capsule"
+definition = "Barres sonores d’une capsule."
+
+[codes.CPS-05]
+titre = "Style Capsule"
+definition = "Modules en pastilles d’une ligne."
+
+[codes.PEL-01]
+titre = "Fond de pellicule"
+definition = "Film continu d’un module à l’autre, avec des perforations percées dans le verre."
+
+[codes.PEL-02]
+titre = "Jauge en blocs"
+definition = "Jauge en blocs."
+
+[codes.PEL-03]
+titre = "Colonnes sonores"
+definition = "Colonnes sonores."
+
+[codes.PEL-04]
+titre = "Style Pellicule"
+definition = "Modules en vues numérotées d’un film photo."

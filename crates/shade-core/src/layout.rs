@@ -19,16 +19,22 @@ pub struct Item {
 // [LAY-03]
 pub fn arrange(area: Area, items: &[Item]) -> Vec<(f32, f32)> {
     let mut out = vec![(0.0, 0.0); items.len()];
-    let tiles: Vec<usize> = (0..items.len()).filter(|i| items[*i].style == Style::Monolith).collect();
-    let discs: Vec<usize> = (0..items.len()).filter(|i| items[*i].style == Style::Orbit).collect();
-    monolith(area, items, &tiles, &mut out);
-    orbit(area, items, &discs, &mut out);
+    let of = |s: Style| (0..items.len()).filter(|i| items[*i].style == s).collect::<Vec<usize>>();
+    monolith(area, items, &of(Style::Monolith), &mut out);
+    orbit(area, items, &of(Style::Orbit), &mut out);
+    monolith(area, items, &of(Style::Pellicule), &mut out);
+    let left = |i: &usize| matches!(items[*i].kind, Kind::Clock | Kind::System | Kind::Disk | Kind::Usage | Kind::Sites);
+    let (a, b): (Vec<usize>, Vec<usize>) = of(Style::Filament).into_iter().partition(left);
+    columns(area, items, &a, (40.0, 24.0, 22.0), false, &mut out);
+    columns(area, items, &b, (40.0, 24.0, 22.0), true, &mut out);
+    capsule(area, items, &of(Style::Capsule), &mut out);
     out
 }
 
 // [LAY-04]
 fn monolith(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
-    let side = |k: Kind| matches!(k, Kind::Mic | Kind::Volume);
+    let film = ids.first().is_some_and(|i| items[*i].style == Style::Pellicule);
+    let side = |k: Kind| !film && matches!(k, Kind::Mic | Kind::Volume);
     let mut rows: Vec<Vec<usize>> = Vec::new();
     let mut used = f32::MAX;
     for &i in ids.iter().filter(|i| !side(items[**i].kind)) {
@@ -84,6 +90,45 @@ fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
     }
 }
 
+// [LAY-07]
+fn columns(area: Area, items: &[Item], ids: &[usize], (margin, top, gap): (f32, f32, f32), right: bool, out: &mut [(f32, f32)]) {
+    let (mut edge, mut y, mut wide) = (margin, top, 0.0f32);
+    for &i in ids {
+        let it = items[i];
+        if y > top && y + it.h > area.h - 8.0 {
+            (edge, y, wide) = (edge + wide + gap, top, 0.0);
+        }
+        out[i] = (if right { area.w - edge - it.w } else { edge }.clamp(0.0, (area.w - it.w).max(0.0)), y);
+        (y, wide) = (y + it.h + gap, wide.max(it.w));
+    }
+}
+
+// [LAY-08]
+fn capsule(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
+    let gap = 10.0;
+    let (head, rest): (Vec<usize>, Vec<usize>) = ids.iter().partition(|i| matches!(items[**i].kind, Kind::Clock | Kind::System | Kind::Media | Kind::Weather));
+    let mut rows: Vec<(f32, Vec<usize>)> = Vec::new();
+    for i in head {
+        match rows.last_mut() {
+            Some((w, r)) if *w + gap + items[i].w <= area.w - 2.0 * gap => {
+                *w += gap + items[i].w;
+                r.push(i);
+            }
+            _ => rows.push((items[i].w, vec![i])),
+        }
+    }
+    let mut y = gap;
+    for (w, r) in rows {
+        let mut x = ((area.w - w) / 2.0).max(0.0);
+        for i in &r {
+            out[*i] = (x, y);
+            x += items[*i].w + gap;
+        }
+        y += r.iter().map(|i| items[*i].h).fold(0.0, f32::max) + gap;
+    }
+    columns(area, items, &rest, (gap, y + gap, gap), true, out);
+}
+
 // [LAY-06]
 pub fn snap(v: f32, size: f32, limit: f32, others: &[(f32, f32)]) -> f32 {
     let mut best = (12.0, v);
@@ -110,7 +155,7 @@ mod tests {
 
     #[test]
     fn rien_ne_se_chevauche() {
-        for style in [Style::Monolith, Style::Orbit] {
+        for style in Style::ALL {
             for w in [1920.0, 2560.0] {
                 let area = Area { w, h: 1040.0 };
                 let items: Vec<Item> = Kind::ALL

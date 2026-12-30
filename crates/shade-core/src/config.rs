@@ -22,6 +22,23 @@ pub enum ConfigError {
 pub enum Style {
     Monolith,
     Orbit,
+    Filament,
+    Capsule,
+    Pellicule,
+}
+
+impl Style {
+    pub const ALL: [Style; 5] = [Style::Monolith, Style::Orbit, Style::Filament, Style::Capsule, Style::Pellicule];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Style::Monolith => "Monolith",
+            Style::Orbit => "Orbit",
+            Style::Filament => "Filament",
+            Style::Capsule => "Capsule",
+            Style::Pellicule => "Pellicule",
+        }
+    }
 }
 
 // [CFG-03]
@@ -316,6 +333,15 @@ impl Config {
     pub fn style_of(&self, p: &Placement) -> Style {
         p.style.unwrap_or(self.style)
     }
+
+    // [CFG-19]
+    pub fn wear(&mut self, s: Style) {
+        self.style = s;
+        self.modules.iter_mut().for_each(|p| (p.style, p.position) = (None, None));
+        if matches!(self.police.as_str(), "doto" | "dmsans") {
+            self.police = if matches!(s, Style::Filament | Style::Capsule) { "dmsans" } else { "doto" }.into();
+        }
+    }
 }
 
 // [CFG-16]
@@ -358,6 +384,19 @@ mod tests {
         assert_eq!(c.verre.flou, 60.0);
         assert_eq!(c.modules[0].variante, 0);
         assert_eq!(c.modules.len(), Kind::ALL.len());
+    }
+
+    #[test]
+    fn le_style_apporte_sa_police_sauf_choix_personnel() {
+        let mut c = Config::default();
+        c.modules[0].position = Some((1.0, 2.0));
+        c.wear(Style::Filament);
+        assert_eq!((c.style, c.police.as_str(), c.modules[0].position), (Style::Filament, "dmsans", None));
+        c.wear(Style::Pellicule);
+        assert_eq!(c.police, "doto");
+        c.police = "Consolas".into();
+        c.wear(Style::Capsule);
+        assert_eq!(c.police, "Consolas");
     }
 
     #[test]

@@ -174,6 +174,8 @@ pub fn sway(p: Pose, step: u32) -> Sway {
 pub fn tall(s: Style, variant: usize) -> f32 {
     match (s, variant) {
         (Style::Orbit, _) => 130.0,
+        (Style::Capsule, _) => 56.0,
+        (Style::Pellicule, _) => 140.0,
         (_, 1) => 236.0,
         _ => 200.0,
     }

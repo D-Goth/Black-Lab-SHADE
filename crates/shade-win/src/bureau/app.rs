@@ -7,9 +7,9 @@ use std::time::{Duration, Instant, SystemTime};
 use shade_core::buddy::{self, Pose, RATE, Sprites, Sway, sway};
 use shade_core::config::{Config, Kind, Placement, Style};
 use shade_core::feeds::Headline;
-use shade_core::glass::{Backdrop, render, text_is_dark};
+use shade_core::glass::Backdrop;
 use shade_core::layout::{Area, Item, arrange, snap};
-use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, beat, draw, gliding, shapes, size};
+use shade_core::modules::{Look, Moment, Remote, Snapshot, animated, base, beat, draw, gliding, ink, row, size};
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
 use shade_core::watch::{Health, Probe, probe};
@@ -43,6 +43,7 @@ struct Module {
     scale: f32,
     at: (i32, i32),
     glass: Pixmap,
+    ink: Color,
     shown: Levels,
     sway: Sway,
     late: bool,
@@ -252,7 +253,9 @@ impl App {
     // [APP-10]
     fn rebuild(&mut self) {
         let monitors = screen::monitors();
-        self.backs = monitors.iter().map(|m| self.cfg.verre.actif.then(|| screen::shared(m, &monitors, self.cfg.verre.flou)).flatten().map(|b| b.0)).collect();
+        let bare = self.cfg.modules.iter().any(|p| p.visible && self.cfg.style_of(p) == Style::Filament);
+        self.backs =
+            monitors.iter().map(|m| (self.cfg.verre.actif || bare).then(|| screen::shared(m, &monitors, self.cfg.verre.flou)).flatten().map(|b| b.0)).collect();
         self.monitors = monitors;
         self.layout();
     }
@@ -300,7 +303,18 @@ impl App {
             if n >= self.modules.len() {
                 let Some(hwnd) = window() else { continue };
                 let Some(glass) = Pixmap::new(1, 1) else { continue };
-                self.modules.push(Module { hwnd, index: *index, screen, scale, at, glass, shown: Levels::default(), sway: Sway::default(), late: false });
+                self.modules.push(Module {
+                    hwnd,
+                    index: *index,
+                    screen,
+                    scale,
+                    at,
+                    glass,
+                    ink: Color::WHITE,
+                    shown: Levels::default(),
+                    sway: Sway::default(),
+                    late: false,
+                });
             }
             let m = &mut self.modules[n];
             (m.index, m.screen, m.scale, m.at) = (*index, screen, scale, at);
@@ -334,7 +348,8 @@ impl App {
         let r = self.monitors.get(m.screen).map(|s| s.rect).unwrap_or_default();
         let origin = ((m.at.0 - r.left) as f32, (m.at.1 - r.top) as f32);
         let back = self.backs.get(m.screen).and_then(Option::as_deref);
-        render(&mut pix, back, origin, &shapes(p.module, style, self.drives, m.scale), &self.cfg.verre, m.scale);
+        base(&mut pix, back, origin, p.module, style, self.drives, &self.cfg.verre, m.scale);
+        m.ink = ink(style, back, (origin.0, origin.1, pix.width() as f32, pix.height() as f32), &self.cfg.verre);
         m.glass = pix;
     }
 
@@ -344,8 +359,7 @@ impl App {
         m.late = false;
         let p = &self.cfg.modules[m.index];
         let mut pix = m.glass.clone();
-        let back = self.backs.get(m.screen).and_then(Option::as_deref);
-        self.look.fg = if text_is_dark(&self.cfg.verre, back) { Color::INK } else { Color::WHITE };
+        self.look.fg = m.ink;
         let Ok(mut s) = self.snap.lock().map(|s| s.clone()) else { return };
         s.phase = self.born.elapsed().as_secs_f32() % 3600.0;
         s.drives.resize_with(self.drives, Default::default);
@@ -615,8 +629,8 @@ impl App {
             Action::Hide => own.into_iter().for_each(|p| p.visible = false),
             Action::Send(s) => own.into_iter().for_each(|p| (p.ecran, p.position) = (Some(s.clone()), None)),
             Action::Style(s) => {
-                c.style = s;
-                c.modules.iter_mut().for_each(|p| (p.style, p.position) = (None, None));
+                c.wear(s);
+                self.font = font_of(&c.police);
             }
             Action::Toggle(k) => {
                 let on = c.modules.iter().any(|p| p.module == k && p.visible);
@@ -657,12 +671,10 @@ impl App {
     // [APP-23]
     fn headline(&self, index: usize, y: f32) -> Option<Headline> {
         let p = self.cfg.modules.get(index)?;
-        if p.module != Kind::Rss || self.cfg.style_of(p) != Style::Monolith || !(52.0..245.0).contains(&y) {
-            return None;
-        }
+        let at = row(p.module, self.cfg.style_of(p), y).filter(|_| p.module == Kind::Rss)?;
         let s = self.snap.lock().ok()?;
         match &s.news {
-            Remote::Ready(v) if !v.is_empty() => v.get((s.news_at + ((y - 52.0) / 48.0) as usize) % v.len()).cloned(),
+            Remote::Ready(v) if !v.is_empty() => v.get((s.news_at + at) % v.len()).cloned(),
             _ => None,
         }
     }
@@ -673,12 +685,11 @@ impl App {
         let s = self.snap.lock().ok()?;
         let Remote::Ready(v) = &s.sites else { return None };
         let n = match self.cfg.style_of(p) {
-            Style::Monolith if (44.0..230.0).contains(&y) => {
-                let row = ((y - 44.0) / 45.0) as usize;
-                (row < v.len()).then_some(if v.len() > 4 { (s.news_at + row) % v.len() } else { row })?
+            Style::Orbit | Style::Capsule => v.iter().position(|s| s.health == Health::Down).unwrap_or(0),
+            style => {
+                let at = row(Kind::Sites, style, y).filter(|n| *n < v.len())?;
+                if v.len() > 4 { (s.news_at + at) % v.len() } else { at }
             }
-            Style::Orbit => v.iter().position(|s| s.health == Health::Down).unwrap_or(0),
-            Style::Monolith => return None,
         };
         match probe(&v.get(n)?.target)? {
             Probe::Web(u) => Some(u),

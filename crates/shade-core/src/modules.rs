@@ -1,12 +1,16 @@
+mod capsule;
+mod filament;
+mod pellicule;
+
 use std::time::Instant;
 
 use tiny_skia::{ColorU8, Pixmap};
 
 use crate::assist::{Gauge, State, Usage, ago, span};
 use crate::buddy::{self, RATE, Sprites, sway};
-use crate::config::{Kind, Style};
+use crate::config::{Glass, Kind, Style};
 use crate::feeds::{Forecast, Headline, Quote, Sky};
-use crate::glass::Shape;
+use crate::glass::{Backdrop, Shape, render, text_is_dark};
 use crate::icons;
 use crate::paint::{Align, Canvas, Color};
 use crate::spectrum::Levels;
@@ -154,6 +158,36 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
             let long = n * DISC + (n - 1.0) * GAP;
             if k == Kind::System { (DISC, long) } else { (long, DISC) }
         }
+        Style::Filament => match k {
+            Kind::Clock => (480.0, 184.0),
+            Kind::System => (480.0, 100.0),
+            Kind::Disk => (480.0, 12.0 + 36.0 * drives.clamp(1, 6) as f32),
+            Kind::Usage => (480.0, 126.0),
+            Kind::Sites => (480.0, 176.0),
+            Kind::Weather => (330.0, 220.0),
+            Kind::Media => (330.0, 124.0),
+            Kind::Mic => (330.0, 72.0),
+            Kind::Volume => (330.0, 56.0),
+            Kind::Network | Kind::Date | Kind::Ip => (330.0, 130.0),
+            Kind::Rss => (330.0, 192.0),
+            Kind::Stocks => (330.0, 184.0),
+            Kind::Buddy => (230.0, TILE_H),
+        },
+        Style::Capsule => {
+            let far = |p: &(f32, f32, f32)| (p.0 + p.2, p.1 + capsule::PILL);
+            capsule::pills(k, drives).iter().map(far).fold((0.0, 0.0), |a, b| (a.0.max(b.0), a.1.max(b.1)))
+        }
+        Style::Pellicule => (
+            pellicule::PITCH
+                * match k {
+                    Kind::Clock | Kind::Weather | Kind::Stocks | Kind::Usage => 9.0,
+                    Kind::Disk | Kind::System | Kind::Sites => 11.0,
+                    Kind::Rss => 13.0,
+                    Kind::Mic | Kind::Volume => 7.0,
+                    _ => 8.0,
+                },
+            pellicule::FILM,
+        ),
     }
 }
 
@@ -171,7 +205,42 @@ pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
                 if k == Kind::System { Shape::Disc { x: c, y: d, r: c } } else { Shape::Disc { x: d, y: c, r: c } }
             })
             .collect(),
+        Style::Capsule => {
+            capsule::pills(k, drives).into_iter().map(|(x, y, w)| Shape::Tile { x: x * scale, y: y * scale, w: w * scale, h: capsule::PILL * scale }).collect()
+        }
+        Style::Filament | Style::Pellicule => Vec::new(),
     }
+}
+
+// [MOD-36]
+pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Kind, s: Style, drives: usize, g: &Glass, scale: f32) {
+    match s {
+        Style::Filament => pix.fill(tiny_skia::Color::from_rgba8(0, 0, 0, 1)),
+        Style::Pellicule => pellicule::film(pix, back, origin, size(k, s, drives).0, g, scale),
+        Style::Capsule => render(pix, back, origin, &shapes(k, s, drives, scale), &Glass { arrondi: capsule::PILL / 2.0, ..g.clone() }, scale),
+        _ => render(pix, back, origin, &shapes(k, s, drives, scale), g, scale),
+    }
+}
+
+// [MOD-37]
+pub fn ink(s: Style, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &Glass) -> Color {
+    let dark = if s == Style::Filament { back.is_some_and(|b| b.under(spot).luminance() > 0.3) } else { text_is_dark(g, back) };
+    if dark { Color::INK } else { Color::WHITE }
+}
+
+// [MOD-38]
+pub fn row(k: Kind, s: Style, y: f32) -> Option<usize> {
+    let (top, step) = match (k, s) {
+        (Kind::Rss, Style::Monolith) => (52.0, 48.0),
+        (Kind::Rss, Style::Filament) => (2.0, 48.0),
+        (Kind::Rss, Style::Pellicule) => (60.0, 42.0),
+        (Kind::Sites, Style::Monolith) => (44.0, 45.0),
+        (Kind::Sites, Style::Filament) => (2.0, 44.0),
+        (Kind::Sites, Style::Pellicule) => (58.0, 42.0),
+        _ => return None,
+    };
+    let n = ((y - top) / step).floor();
+    (0.0..4.0).contains(&n).then_some(n as usize)
 }
 
 // [MOD-10]
@@ -197,15 +266,80 @@ pub fn beat(hz: u32) -> u32 {
 
 // [MOD-27]
 pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
-    s == Style::Monolith && (k == Kind::Network || k == Kind::System && variant == 0)
+    s != Style::Orbit && k == Kind::Network || s == Style::Monolith && k == Kind::System && variant == 0
 }
 
 // [MOD-11]
 pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: &Look) {
+    c.font.thin = s == Style::Filament;
     let mut p = Pen { c, d, l, v: variant };
     match s {
         Style::Monolith => p.tile(k),
         Style::Orbit => p.orbit(k),
+        Style::Filament => p.filament(k),
+        Style::Capsule => p.capsule(k),
+        Style::Pellicule => p.pellicule(k),
+    }
+    p.c.font.thin = false;
+}
+
+// [MOD-39]
+fn machine(d: &Snapshot) -> [(&'static str, Option<f32>, &str); 3] {
+    [("CPU", Some(d.cpu), &d.cpu_name), ("RAM", Some(d.ram), &d.ram_text), ("GPU", d.gpu, &d.gpu_name)]
+}
+
+fn address(d: &Snapshot) -> [(&'static str, String); 4] {
+    let ext = match &d.ip_public {
+        Remote::Ready(s) => s.clone(),
+        Remote::Unset => "désactivée".into(),
+        _ => "…".into(),
+    };
+    [("Machine", d.host.clone()), ("Interne", d.ip_local.clone()), ("Externe", ext), ("Actif", d.uptime.clone())]
+}
+
+// [MOD-40]
+fn blend(lv: Levels, i: usize, n: usize) -> f32 {
+    let last = lv.0.len() - 1;
+    let t = i as f32 * last as f32 / (n.max(2) - 1) as f32;
+    let a = (t as usize).min(last);
+    let f = t - a as f32;
+    (lv.0[a] * (1.0 - f) + lv.0[(a + 1).min(last)] * f).clamp(0.0, 1.0)
+}
+
+fn mirror(lv: Levels, i: usize, n: usize) -> f32 {
+    blend(lv, (2 * i).abs_diff(n.max(1) - 1), n)
+}
+
+fn lowest(v: &[f32]) -> f32 {
+    if v.is_empty() { 0.0 } else { v.iter().cloned().fold(f32::MAX, f32::min) }
+}
+
+fn title(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
+fn past(s: &Site, n: usize) -> Option<Health> {
+    (n + s.past.len()).checked_sub(KEPT).and_then(|n| s.past.get(n)).copied()
+}
+
+// [MOD-41]
+fn waiting(s: &Remote<()>) -> (&'static str, &'static str) {
+    match s {
+        Remote::Unset => ("À configurer :", "clic droit, Services"),
+        Remote::Loading => ("Chargement…", ""),
+        _ => ("Indisponible,", "nouvel essai bientôt"),
+    }
+}
+
+// [MOD-42]
+fn working(u: &Usage, now: u64, fg: Color, ac: Color) -> (&'static str, Color) {
+    match u.state(now) {
+        Some((State::Attend, _)) => ("Attend votre réponse", Color::AMBER),
+        Some((State::Travaille, _)) => ("Travaille", ac),
+        Some((State::Erreur, _)) => ("Arrêt sur erreur", Color::RED),
+        Some(_) => ("Terminé", Color::GREEN),
+        None => ("Au repos", fg.alpha(0.4)),
     }
 }
 
@@ -610,13 +744,7 @@ impl Pen<'_, '_> {
                         }
                         let trend: Vec<f32> = u.courbe.iter().map(|p| p.1).collect();
                         self.spark(18.0, 180.0, 194.0, 24.0, &trend, 1.8, ac, 0.0);
-                        let (t, col) = match u.state(d.clock) {
-                            Some((State::Attend, _)) => ("Attend votre réponse", Color::AMBER),
-                            Some((State::Travaille, _)) => ("Travaille", ac),
-                            Some((State::Erreur, _)) => ("Arrêt sur erreur", Color::RED),
-                            Some(_) => ("Terminé", Color::GREEN),
-                            None => ("Au repos", fg.alpha(0.4)),
-                        };
+                        let (t, col) = working(u, d.clock, fg, ac);
                         self.c.disc(22.0, 221.0, 4.0, col);
                         self.c.text(33.0, 226.0, 14.0, t, Align::Left, false, fg);
                         self.c.text(
@@ -975,6 +1103,30 @@ mod tests {
     }
 
     #[test]
+    fn ligne_visee_dans_les_styles_en_liste() {
+        for s in [Style::Monolith, Style::Filament, Style::Pellicule] {
+            for k in [Kind::Rss, Kind::Sites] {
+                let h = size(k, s, 1).1;
+                let seen: Vec<usize> = (0..h as i32).filter_map(|y| row(k, s, y as f32)).collect();
+                assert!((0..4).all(|n| seen.contains(&n)) && row(k, s, -1.0).is_none(), "{k:?} {s:?}");
+            }
+        }
+        assert_eq!((row(Kind::Rss, Style::Capsule, 30.0), row(Kind::Clock, Style::Monolith, 90.0)), (None, None));
+    }
+
+    #[test]
+    fn encre_sans_fond_selon_l_image() {
+        let mut p = Pixmap::new(100, 40).unwrap();
+        p.fill(tiny_skia::Color::BLACK);
+        let mut white = tiny_skia::Paint::default();
+        white.set_color_rgba8(255, 255, 255, 255);
+        p.fill_rect(tiny_skia::Rect::from_xywh(50.0, 0.0, 50.0, 40.0).unwrap(), &white, Transform::identity(), None);
+        let b = Backdrop::new(p, 1, 0.0);
+        let at = |x| ink(Style::Filament, Some(&b), (x, 0.0, 50.0, 40.0), &Glass::default());
+        assert_eq!((at(0.0), at(50.0)), (Color::WHITE, Color::INK));
+    }
+
+    #[test]
     fn chaque_module_se_dessine_meme_vide() {
         let mut f = Font::doto().unwrap();
         let look = Look { fg: Color::WHITE, accent: Color::GREEN, logos: None, buddy: None };
@@ -983,10 +1135,12 @@ mod tests {
             Snapshot { drives: vec![Drive::default(); 9], news: Remote::Ready(vec![]), quotes: Remote::Ready(vec![]), ..Default::default() },
         ] {
             for k in Kind::ALL {
-                for s in [Style::Monolith, Style::Orbit] {
+                for s in Style::ALL {
                     for v in 0..k.variants().len().max(1) {
                         let (w, h) = size(k, s, d.drives.len());
                         let mut p = Pixmap::new(w as u32, h as u32).unwrap();
+                        base(&mut p, None, (0.0, 0.0), k, s, d.drives.len(), &Glass::default(), 1.0);
+                        assert!(p.pixels().iter().any(|c| c.alpha() > 0), "{k:?} {s:?}");
                         draw(&mut Canvas { pix: &mut p, font: &mut f, t: Transform::identity() }, k, s, v, &d, &look);
                     }
                 }

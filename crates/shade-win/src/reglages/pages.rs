@@ -1,4 +1,4 @@
-use shade_core::config::{ACCENTS, Config, Kind, Style, TINTS};
+use shade_core::config::{ACCENTS, Config, Kind, TINTS};
 use shade_core::dock::DockConfig;
 use shade_core::files::FilesConfig;
 use shade_core::icons;
@@ -347,7 +347,11 @@ impl State {
                 title: "Ensemble",
                 lines: vec![
                     line("Modules de bureau", "", vec![switch(self.modules, Flag::Modules)]),
-                    line("Style", "Dalles ou cercles.", vec![Ctl::Pick(style(self.cfg.style).into(), Cmd::Choose(List::Style))]),
+                    line(
+                        "Style",
+                        "Dalles, cercles, sans fond, capsules ou film photo.",
+                        vec![Ctl::Pick(self.cfg.style.label().into(), Cmd::Choose(List::Style))],
+                    ),
                     line("Taille", "", vec![self.slider(Knob::Modules)]),
                     line("Position", "Chaque module se déplace à la souris, sur l’écran de votre choix.", vec![push("Tout replacer", Go::Reset)]),
                 ],
@@ -511,13 +515,6 @@ pub fn pace(n: u32) -> String {
         1440 => "Chaque jour".into(),
         n if n % 60 == 0 => format!("Toutes les {} heures", n / 60),
         n => format!("Toutes les {n} min"),
-    }
-}
-
-pub fn style(s: Style) -> &'static str {
-    match s {
-        Style::Monolith => "Monolith",
-        Style::Orbit => "Orbit",
     }
 }
 

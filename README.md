@@ -242,7 +242,12 @@ Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode.
 
 Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau, infos IP, média, micro, volume, météo, flux RSS, bourse, services web et compagnon.
 
-- **Deux styles** : *Monolith* (dalles jointives) et *Orbit* (cercles). Chaque module peut avoir le sien.
+- **Cinq styles**, au choix pour chaque module :
+  - *Monolith* : dalles jointives
+  - *Orbit* : cercles
+  - *Filament* : ni fond ni bordure, les informations sont posées sur l’image. Le texte devient clair ou sombre selon ce qu’il y a derrière.
+  - *Capsule* : pastilles d’une ligne
+  - *Pellicule* : vues numérotées d’un film photo
 - **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye et Vox Box, chacun avec sa version inversée).
 - **Stockage** : les disques sont trouvés automatiquement, jusqu’à six. Trois présentations (anneaux, barres, segments), et le choix des disques affichés.
 - **Services web** : état, temps de réponse et historique de vos sites ou machines. Une adresse `https://…`, ou une machine et son port (`192.168.1.10:445`). Un clic ouvre le site.
@@ -253,7 +258,11 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 - **Compagnon** (facultatif) : un petit robot animé, avec ou sans les jauges. Quand Claude Code travaille, il lit, cherche, tape au clavier, lance des commandes ou réfléchit ; il vous fait signe si une réponse est attendue et fête la fin. Le reste du temps, il écoute la musique, suit vos copies, boit un café ou dort. SHADE ne garde que la sorte d’outil utilisée, jamais les commandes ni les fichiers. Il reste immobile si les animations de Windows sont coupées.
 - **Verre réglable** : teinte, accent, dureté, flou, arrondi, taille et police. Le verre peut être désactivé.
 
-![Modules en style Orbit](docs/images/orbit.jpg)
+| Orbit | Filament |
+| --- | --- |
+| ![Modules en style Orbit](docs/images/orbit.jpg) | ![Modules en style Filament](docs/images/filament.jpg) |
+| **Capsule** | **Pellicule** |
+| ![Modules en style Capsule](docs/images/capsule.jpg) | ![Modules en style Pellicule](docs/images/pellicule.jpg) |
 
 ## Utilisation des modules
 

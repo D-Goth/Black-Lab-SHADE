@@ -359,12 +359,9 @@ fn choose(l: List, cmd: Cmd) {
             look::change(|c| *(if l == List::Font { &mut c.police } else { &mut c.interface }) = v);
         }
         List::Style => {
-            let all = [Style::Monolith, Style::Orbit].map(|s| (pages::style(s).to_string(), s));
+            let all = Style::ALL.map(|s| (s.label().to_string(), s));
             if let Some(s) = pick(all.into(), |s| *s == c.style, at) {
-                look::change(|c| {
-                    c.style = s;
-                    c.modules.iter_mut().for_each(|p| (p.style, p.position) = (None, None));
-                });
+                look::change(|c| c.wear(s));
             }
         }
         List::Variant(k) => {

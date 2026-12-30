@@ -4,9 +4,9 @@ use shade_core::assist::{Gauge, Gesture, Session, State, Usage};
 use shade_core::buddy::{self, Pose, Sprites};
 use shade_core::config::{Config, Kind, Style};
 use shade_core::feeds::{Forecast, Headline, Quote, Sky};
-use shade_core::glass::{Backdrop, render};
+use shade_core::glass::Backdrop;
 use shade_core::layout::{Area, Item, arrange};
-use shade_core::modules::{Drive, Look, Moment, Remote, Snapshot, Track, draw, shapes, size};
+use shade_core::modules::{Drive, Look, Moment, Remote, Snapshot, Track, base, draw, ink, size};
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
 use shade_core::watch::{Health, Site};
@@ -99,9 +99,9 @@ fn sample() -> Snapshot {
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let (Some(wall), Some(out)) = (args.next(), args.next()) else {
-        return Err("usage : planche <fond.png> <sortie.png> [monolith|orbit] [variante] [police] [pose]".into());
+        return Err("usage : planche <fond.png> <sortie.png> [monolith|orbit|filament|capsule|pellicule] [variante] [police] [pose]".into());
     };
-    let style = if args.next().as_deref() == Some("orbit") { Style::Orbit } else { Style::Monolith };
+    let style = args.next().and_then(|n| Style::ALL.into_iter().find(|s| s.label().eq_ignore_ascii_case(&n))).unwrap_or(Style::Monolith);
     let variant: usize = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut font = if args.next().as_deref() == Some("sans") { Font::sans()? } else { Font::doto()? };
     let (cfg, snap) = (Config::default(), sample());
@@ -114,7 +114,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let pose = args.next().and_then(|n| n.parse::<usize>().ok()).and_then(|n| Pose::ALL.get(n).copied());
     let mut look = Look { accent: Color::hex(&cfg.verre.accent).ok_or("accent")?, ..Look::new(include_bytes!("../../../assets/img/fiole.png")) };
     let n = snap.drives.len();
-    let scale = if style == Style::Monolith { page.width() as f32 / 1920.0 } else { page.height() as f32 / 1200.0 };
+    let scale = if style == Style::Orbit { page.height() as f32 / 1200.0 } else { page.width() as f32 / 1920.0 };
     let items: Vec<Item> = Kind::ALL
         .iter()
         .map(|k| {
@@ -126,7 +126,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (it, (x, y)) in items.iter().zip(spots) {
         let mut p = Pixmap::new(it.w.ceil() as u32, it.h.ceil() as u32).ok_or("taille")?;
         let v = variant.min(it.kind.variants().len().max(1) - 1);
-        render(&mut p, Some(&back), (x, y), &shapes(it.kind, style, n, scale), &cfg.verre, scale);
+        base(&mut p, Some(&back), (x, y), it.kind, style, n, &cfg.verre, scale);
+        look.fg = ink(style, Some(&back), (x, y, it.w, it.h), &cfg.verre);
         if it.kind == Kind::Buddy {
             Sprites::fresh(&mut look.buddy, pose.unwrap_or(buddy::mood(&snap).0), (buddy::tall(style, v) * scale).round() as u32);
         }

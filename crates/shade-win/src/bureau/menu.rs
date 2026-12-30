@@ -39,11 +39,9 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
         }
         v.push(Row::sub(
             "Style de ce module",
-            vec![
-                Row::new("Comme les autres", ModuleStyle(None)).check(p.style.is_none()),
-                Row::new("Monolith", ModuleStyle(Some(Style::Monolith))).check(p.style == Some(Style::Monolith)),
-                Row::new("Orbit", ModuleStyle(Some(Style::Orbit))).check(p.style == Some(Style::Orbit)),
-            ],
+            std::iter::once(Row::new("Comme les autres", ModuleStyle(None)).check(p.style.is_none()))
+                .chain(Style::ALL.iter().map(|s| Row::new(s.label(), ModuleStyle(Some(*s))).check(p.style == Some(*s))))
+                .collect(),
         ));
         if p.module == Kind::Disk {
             v.push(Row::new("Disques affichés…", Disks).icon(icons::DRIVE));
@@ -57,13 +55,7 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
     }
     let shown = |k: Kind| cfg.modules.iter().any(|p| p.module == k && p.visible);
     v.push(Row::sub("Modules", Kind::ALL.iter().map(|k| Row::new(k.label(), Toggle(*k)).check(shown(*k))).collect()).icon(icons::BLOCKS));
-    v.push(Row::sub(
-        "Style général",
-        vec![
-            Row::new("Monolith", Action::Style(Style::Monolith)).check(cfg.style == Style::Monolith),
-            Row::new("Orbit", Action::Style(Style::Orbit)).check(cfg.style == Style::Orbit),
-        ],
-    ));
+    v.push(Row::sub("Style général", Style::ALL.iter().map(|s| Row::new(s.label(), Action::Style(*s)).check(cfg.style == *s)).collect()));
     let sizes = [60.0, 75.0, 90.0, 100.0, 110.0, 125.0, 150.0];
     v.push(Row::sub("Taille des modules", sizes.iter().map(|s| Row::new(&format!("{s:.0} %"), Size(*s)).check((cfg.taille - s).abs() < 0.5)).collect()));
     v.push(Row::sub(

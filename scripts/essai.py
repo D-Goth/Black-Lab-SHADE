@@ -90,10 +90,18 @@ def find(cls, title=None):
 
 
 def modules():
-    h, n = 0, 0
-    while h := user.FindWindowExW(None, h, "ShadeModule", None):
-        n += bool(user.IsWindowVisible(h))
-    return n
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(h, _):
+        name = ctypes.create_unicode_buffer(32)
+        user.GetClassNameW(ctypes.c_void_p(h), name, 32)
+        if name.value == "ShadeModule" and user.IsWindowVisible(ctypes.c_void_p(h)):
+            found.append(h)
+        return True
+
+    user.EnumWindows(each, None)
+    return len(found)
 
 
 def area():
@@ -197,6 +205,14 @@ check("barre et modules dans un seul programme", until(lambda: find("ShadeDock",
 time.sleep(6)
 shot("1-ensemble")
 weigh(p, "barre et modules")
+for style in ("filament", "capsule", "pellicule"):
+    write("reglages.json", {**read("reglages.json"), "style": style})
+    time.sleep(8)
+    check(f"style {style} : tous les modules affichés", modules() == 9, modules())
+    shot(f"1-{style}")
+    weigh(p, f"style {style}")
+write("reglages.json", {**read("reglages.json"), "style": "monolith"})
+time.sleep(7)
 print(f"MESURE explorateur dans l’appli : fenêtre affichée en {timed(['--fichiers', folder]):.0f} ms")
 time.sleep(2)
 f = find("ShadeFichiers")

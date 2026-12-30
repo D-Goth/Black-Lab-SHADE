@@ -69,8 +69,21 @@ impl Backdrop {
     }
 
     pub fn average(&self) -> Color {
-        let (mut s, n) = ([0u64; 3], self.pix.pixels().len().max(1) as u64);
-        for p in self.pix.pixels() {
+        self.mean(0, 0, self.pix.width(), self.pix.height())
+    }
+
+    // [GLS-09]
+    pub fn under(&self, (x, y, w, h): (f32, f32, f32, f32)) -> Color {
+        let at = |v: f32, n: u32| ((v / self.factor).max(0.0) as u32).min(n);
+        let (pw, ph) = (self.pix.width(), self.pix.height());
+        let (x0, y0) = (at(x, pw - 1), at(y, ph - 1));
+        self.mean(x0, y0, at(x + w, pw).max(x0 + 1), at(y + h, ph).max(y0 + 1))
+    }
+
+    fn mean(&self, x0: u32, y0: u32, x1: u32, y1: u32) -> Color {
+        let (all, w) = (self.pix.pixels(), self.pix.width());
+        let (mut s, n) = ([0u64; 3], ((x1 - x0) as u64 * (y1 - y0) as u64).max(1));
+        for p in (y0..y1).flat_map(|y| &all[(y * w + x0) as usize..(y * w + x1) as usize]) {
             s[0] += p.red() as u64;
             s[1] += p.green() as u64;
             s[2] += p.blue() as u64;

@@ -73,7 +73,8 @@ pub struct Font {
     dots: bool,
     weights: [f32; 2],
     scale: f32,
-    cache: HashMap<(char, bool), Glyph>,
+    pub thin: bool,
+    cache: HashMap<(char, bool, bool), Glyph>,
 }
 
 const DOTO: &[u8] = include_bytes!("../../../assets/fonts/Doto.ttf");
@@ -107,7 +108,18 @@ impl Font {
     // [PNT-05]
     pub fn from_bytes(data: Vec<u8>, weights: [f32; 2]) -> Result<Self, FontError> {
         Face::parse(&data, 0)?;
-        let mut f = Self { name: String::new(), data, strong: None, more: Vec::new(), find: None, dots: false, weights, scale: 1.0, cache: HashMap::new() };
+        let mut f = Self {
+            name: String::new(),
+            data,
+            strong: None,
+            more: Vec::new(),
+            find: None,
+            dots: false,
+            weights,
+            scale: 1.0,
+            thin: false,
+            cache: HashMap::new(),
+        };
         let sample = "0123456789% GoRAM";
         let w = f.raw_width(sample, true);
         if w > 0.0 {
@@ -161,13 +173,14 @@ impl Font {
     }
 
     fn glyph(&mut self, c: char, bold: bool) -> &Glyph {
-        if !self.cache.contains_key(&(c, bold)) {
+        let key = (c, bold, self.thin && !bold && !self.dots);
+        if !self.cache.contains_key(&key) {
             let w = if bold { 700.0 } else { 500.0 };
             let g = (self.dots && matches!(c, ':' | '.'))
                 .then(|| Self::dot(c))
                 .flatten()
                 .or_else(|| self.strong.as_ref().filter(|_| bold).and_then(|d| Self::load(d, c, 700.0)))
-                .or_else(|| Self::load(&self.data, c, self.weights[bold as usize]))
+                .or_else(|| Self::load(&self.data, c, if key.2 { self.weights[0].min(300.0) } else { self.weights[bold as usize] }))
                 .or_else(|| Self::load(SANS, c, w))
                 .or_else(|| self.more.iter().find_map(|d| Self::load(d, c, w)))
                 .or_else(|| {
@@ -178,9 +191,9 @@ impl Font {
                 })
                 .or_else(|| Self::load(SANS, '·', 500.0))
                 .unwrap_or(Glyph { path: None, advance: ADVANCE });
-            self.cache.insert((c, bold), g);
+            self.cache.insert(key, g);
         }
-        &self.cache[&(c, bold)]
+        &self.cache[&key]
     }
 
     pub fn advance(&mut self, c: char, bold: bool) -> f32 {
@@ -198,7 +211,7 @@ impl Font {
     // [PNT-06]
     pub fn fit(&mut self, t: &str, size: f32, bold: bool) -> (f32, f32) {
         let w = self.raw_width(t, bold);
-        let room = t.chars().count() as f32 * ADVANCE * size * 1.04;
+        let room = t.chars().count().max(2) as f32 * ADVANCE * size * 1.04;
         let s = size * self.scale;
         let s = if w * s > room && w > 0.0 { room / w } else { s };
         (s, w * s)

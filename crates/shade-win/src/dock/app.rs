@@ -43,6 +43,7 @@ use super::tasks::Tasks;
 use super::tray::{self, Zone};
 use crate::{fichiers, host, maj, presse, reglages, session, taches, trace, vue};
 use shade_win::panel::Panel;
+use shade_win::sys::{OURS, tap};
 
 pub const WAKE: u32 = WM_APP + 1;
 const NEXT: u32 = WM_APP + 2;
@@ -52,7 +53,6 @@ const KEYS: [VIRTUAL_KEY; 14] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT
 pub const HERE: &str = "shade:fichiers";
 const TRASH: &str = "shade:corbeille";
 const TICK: usize = 1;
-const OURS: usize = 0x5AADE;
 const CLASS: PCWSTR = w!("ShadeDock");
 
 static DIRTY: AtomicBool = AtomicBool::new(true);
@@ -319,25 +319,6 @@ fn watch_key(on: bool) {
             }
         });
     }
-}
-
-// [DAP-09]
-pub fn tap(keys: &[(u16, bool)]) {
-    let v: Vec<INPUT> = keys
-        .iter()
-        .map(|(k, press)| INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: VIRTUAL_KEY(*k),
-                    dwFlags: if *press { KEYBD_EVENT_FLAGS(0) } else { KEYEVENTF_KEYUP },
-                    dwExtraInfo: OURS,
-                    ..Default::default()
-                },
-            },
-        })
-        .collect();
-    unsafe { SendInput(&v, size_of::<INPUT>() as i32) };
 }
 
 fn cursor() -> POINT {

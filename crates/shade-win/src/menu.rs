@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use shade_core::config::Glass;
 use shade_core::files::fold;
@@ -17,7 +17,7 @@ use windows::core::{PCWSTR, w};
 
 use crate::panel::{Panel, Skin};
 use crate::screen::{self, Monitor};
-use crate::{look, police};
+use crate::{look, police, sys};
 
 pub const CLASS: PCWSTR = w!("ShadeMenu");
 const ROW: f32 = 32.0;
@@ -153,6 +153,44 @@ fn toward(from: (i32, i32), to: (i32, i32), edge: i32, side: (i32, i32)) -> bool
     }
     let y = to.1 as f32 + dy / dx * left;
     y > side.0 as f32 - 60.0 && y < side.1 as f32 + 60.0
+}
+
+// [MEN-15]
+struct Grip {
+    born: Instant,
+    before: HWND,
+    near: Instant,
+    next: Instant,
+    tries: u32,
+    held: bool,
+}
+
+impl Grip {
+    fn new() -> Self {
+        unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) };
+        let now = Instant::now();
+        Self { born: now, before: unsafe { GetForegroundWindow() }, near: now, next: now + Duration::from_millis(60), tries: 0, held: false }
+    }
+
+    fn lost(&mut self, root: HWND, front: bool, inside: bool) -> bool {
+        if front || self.held {
+            self.held = true;
+            return !front && self.born.elapsed().as_millis() > 400;
+        }
+        let now = Instant::now();
+        if inside {
+            self.near = now;
+        }
+        if self.tries < 5 && now >= self.next {
+            self.tries += 1;
+            self.next = now + Duration::from_millis(80);
+            sys::tap(&[(0xE8, true), (0xE8, false)]);
+            let _ = unsafe { SetForegroundWindow(root) };
+        }
+        let f = unsafe { GetForegroundWindow() };
+        let moved = f != self.before && f != root && !f.is_invalid() && !self.before.is_invalid();
+        moved || now - self.near > Duration::from_secs(8) || unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } != 0
+    }
 }
 
 // [MEN-12]
@@ -408,7 +446,7 @@ impl Context {
     fn pump(&mut self) -> Option<usize> {
         let root = self.levels.first()?.panel.hwnd;
         unsafe { SetTimer(Some(root), 1, 15, None) };
-        let born = Instant::now();
+        let mut grip = Grip::new();
         let (mut free, mut last) = (false, cursor());
         let mut wait: Option<(usize, Option<usize>, Instant)> = None;
         let mut m = MSG::default();
@@ -432,7 +470,7 @@ impl Context {
                         let [x, y, w, h] = l.panel.at;
                         p.x >= x && p.y >= y && p.x < x + w && p.y < y + h
                     });
-                    let lost = born.elapsed().as_millis() > 400 && !self.front();
+                    let lost = grip.lost(root, self.front(), inside);
                     if lost || pressed && free && !inside {
                         unsafe {
                             let _ = PeekMessageW(&mut m, None, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE);

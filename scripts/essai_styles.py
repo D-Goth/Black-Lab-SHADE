@@ -56,14 +56,22 @@ time.sleep(8)
 front = user.FindWindowW("CASCADIA_HOSTING_WINDOW_CLASS", None)
 user.ShowWindow(front, 6)
 q = psutil.Process(p.pid)
-for style, police in (("monolith", "doto"), ("orbit", "doto"), ("filament", "dmsans"), ("capsule", "dmsans"), ("pellicule", "doto")):
-    change(style=style, police=police)
+for name, style, police, fond in (
+    ("monolith", "monolith", "doto", None),
+    ("monolith-sans-fond", "monolith", "doto", False),
+    ("orbit", "orbit", "doto", None),
+    ("filament", "filament", "dmsans", None),
+    ("filament-avec-fond", "filament", "dmsans", True),
+    ("capsule", "capsule", "dmsans", None),
+    ("pellicule", "pellicule", "doto", None),
+):
+    change(style=style, police=police, fond=fond)
     time.sleep(8)
-    check(f"{style}, tous les modules affichés", modules() == 9, modules())
-    ImageGrab.grab(all_screens=True).save(os.path.join(out, f"{style}.png"))
+    check(f"{name}, tous les modules affichés", modules() == 9, modules())
+    ImageGrab.grab(all_screens=True).save(os.path.join(out, f"{name}.png"))
     q.cpu_percent()
     time.sleep(4)
-    print(f"MESURE {style} : {q.memory_info().private / 2**20:.1f} Mo privés, {q.cpu_percent() / psutil.cpu_count():.2f} % du processeur")
+    print(f"MESURE {name} : {q.memory_info().private / 2**20:.1f} Mo privés, {q.cpu_percent() / psutil.cpu_count():.2f} % du processeur")
 user.ShowWindow(front, 9)
 user.PostMessageW(user.FindWindowW("ShadeHote", None), 0x10, 0, 0)
 f = os.path.join(out, "plantage.txt")

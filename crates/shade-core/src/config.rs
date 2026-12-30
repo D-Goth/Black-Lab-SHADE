@@ -125,6 +125,8 @@ pub struct Placement {
     #[serde(default)]
     pub style: Option<Style>,
     #[serde(default)]
+    pub fond: Option<bool>,
+    #[serde(default)]
     pub variante: usize,
     #[serde(default = "yes")]
     pub visible: bool,
@@ -136,7 +138,7 @@ fn yes() -> bool {
 
 impl Placement {
     pub fn new(module: Kind, visible: bool) -> Self {
-        Self { module, ecran: None, position: None, style: None, variante: 0, visible }
+        Self { module, ecran: None, position: None, style: None, fond: None, variante: 0, visible }
     }
 }
 
@@ -237,6 +239,7 @@ impl Default for Snips {
 #[serde(default)]
 pub struct Config {
     pub style: Style,
+    pub fond: Option<bool>,
     pub police: String,
     pub interface: String,
     pub taille: f32,
@@ -260,6 +263,7 @@ impl Default for Config {
         let hidden = [Kind::Date, Kind::Rss, Kind::Stocks, Kind::Usage, Kind::Sites, Kind::Buddy];
         Self {
             style: Style::Monolith,
+            fond: None,
             police: "doto".into(),
             interface: "dmsans".into(),
             taille: 100.0,
@@ -334,6 +338,11 @@ impl Config {
         p.style.unwrap_or(self.style)
     }
 
+    // [CFG-20]
+    pub fn bare(&self, p: &Placement) -> bool {
+        !p.fond.or(self.fond).unwrap_or(self.style_of(p) != Style::Filament)
+    }
+
     // [CFG-19]
     pub fn wear(&mut self, s: Style) {
         self.style = s;
@@ -397,6 +406,18 @@ mod tests {
         c.police = "Consolas".into();
         c.wear(Style::Capsule);
         assert_eq!(c.police, "Consolas");
+    }
+
+    #[test]
+    fn fond_du_module_puis_general_puis_style() {
+        let mut c = Config::default();
+        assert!(!c.bare(&c.modules[0]));
+        c.wear(Style::Filament);
+        assert!(c.bare(&c.modules[0]));
+        c.fond = Some(true);
+        assert!(!c.bare(&c.modules[0]));
+        c.modules[0].fond = Some(false);
+        assert!(c.bare(&c.modules[0]) && !c.bare(&c.modules[1]));
     }
 
     #[test]

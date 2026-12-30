@@ -364,6 +364,15 @@ fn choose(l: List, cmd: Cmd) {
                 look::change(|c| c.wear(s));
             }
         }
+        List::Back => {
+            let all = pages::BACKS.map(|b| (b.0.to_string(), b.1));
+            if let Some(b) = pick(all.into(), |b| *b == c.fond, at) {
+                look::change(|c| {
+                    c.fond = b;
+                    c.modules.iter_mut().for_each(|p| p.fond = None);
+                });
+            }
+        }
         List::Variant(k) => {
             let all = k.variants().iter().enumerate().map(|(i, n)| (n.to_string(), i)).collect();
             let now = c.modules.iter().find(|p| p.module == k).map_or(0, |p| p.variante);

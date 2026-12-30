@@ -245,9 +245,10 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 - **Cinq styles**, au choix pour chaque module :
   - *Monolith* : dalles jointives
   - *Orbit* : cercles
-  - *Filament* : ni fond ni bordure, les informations sont posées sur l’image. Le texte devient clair ou sombre selon ce qu’il y a derrière.
+  - *Filament* : grandes mesures dessinées au trait, sans fond ni bordure au départ. Le texte devient clair ou sombre selon ce qu’il y a derrière.
   - *Capsule* : pastilles d’une ligne
   - *Pellicule* : vues numérotées d’un film photo
+- **Avec ou sans fond** : chaque style, ou un seul module, peut garder son fond de verre ou le perdre. Une ombre légère garde alors le texte lisible.
 - **Modules sonores** : analyse en direct du son du PC et du micro, avec quatre variantes chacun (Bullseye et Vox Box, chacun avec sa version inversée).
 - **Stockage** : les disques sont trouvés automatiquement, jusqu’à six. Trois présentations (anneaux, barres, segments), et le choix des disques affichés.
 - **Services web** : état, temps de réponse et historique de vos sites ou machines. Une adresse `https://…`, ou une machine et son port (`192.168.1.10:445`). Un clic ouvre le site.

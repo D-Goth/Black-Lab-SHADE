@@ -10,6 +10,8 @@ pub enum Action {
     Variant(usize),
     ModuleStyle(Option<Style>),
     Style(Style),
+    ModuleBack(Option<bool>),
+    Back(Option<bool>),
     Hide,
     Toggle(Kind),
     Send(String),
@@ -29,6 +31,10 @@ pub enum Action {
     Quit,
 }
 
+fn backs(auto: &str, now: Option<bool>, act: fn(Option<bool>) -> Action) -> Vec<Row<Action>> {
+    [(auto, None), ("Avec fond", Some(true)), ("Sans fond", Some(false))].map(|(t, v)| Row::new(t, act(v)).check(now == v)).into()
+}
+
 // [MNU-03]
 pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: Option<&str>) -> Option<Action> {
     use Action::{Center, City, Disks, Font, Hide, ModuleStyle, OpenConfig, PublicIp, Quit, Reset, Rss, Send, Sites, Size, Stocks, Toggle, Variant};
@@ -43,6 +49,7 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
                 .chain(Style::ALL.iter().map(|s| Row::new(s.label(), ModuleStyle(Some(*s))).check(p.style == Some(*s))))
                 .collect(),
         ));
+        v.push(Row::sub("Fond de ce module", backs("Comme les autres", p.fond, Action::ModuleBack)));
         if p.module == Kind::Disk {
             v.push(Row::new("Disques affichés…", Disks).icon(icons::DRIVE));
         }
@@ -56,6 +63,7 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
     let shown = |k: Kind| cfg.modules.iter().any(|p| p.module == k && p.visible);
     v.push(Row::sub("Modules", Kind::ALL.iter().map(|k| Row::new(k.label(), Toggle(*k)).check(shown(*k))).collect()).icon(icons::BLOCKS));
     v.push(Row::sub("Style général", Style::ALL.iter().map(|s| Row::new(s.label(), Action::Style(*s)).check(cfg.style == *s)).collect()));
+    v.push(Row::sub("Fond des modules", backs("Selon le style", cfg.fond, Action::Back)));
     let sizes = [60.0, 75.0, 90.0, 100.0, 110.0, 125.0, 150.0];
     v.push(Row::sub("Taille des modules", sizes.iter().map(|s| Row::new(&format!("{s:.0} %"), Size(*s)).check((cfg.taille - s).abs() < 0.5)).collect()));
     v.push(Row::sub(

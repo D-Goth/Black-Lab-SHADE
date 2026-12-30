@@ -10,7 +10,7 @@ use crate::assist::{Gauge, State, Usage, ago, span};
 use crate::buddy::{self, RATE, Sprites, sway};
 use crate::config::{Glass, Kind, Style};
 use crate::feeds::{Forecast, Headline, Quote, Sky};
-use crate::glass::{Backdrop, Shape, render, text_is_dark};
+use crate::glass::{Backdrop, Shape, halo, render, text_is_dark};
 use crate::icons;
 use crate::paint::{Align, Canvas, Color};
 use crate::spectrum::Levels;
@@ -100,6 +100,7 @@ pub struct Snapshot {
 pub struct Look {
     pub fg: Color,
     pub accent: Color,
+    pub bare: bool,
     pub logos: Option<[Pixmap; 2]>,
     pub buddy: Option<Sprites>,
 }
@@ -113,7 +114,7 @@ impl Look {
             }
             p
         };
-        Self { fg: Color::WHITE, accent: Color::WHITE, buddy: None, logos: Pixmap::decode_png(png).ok().map(|p| [p.clone(), ink(p)]) }
+        Self { fg: Color::WHITE, accent: Color::WHITE, bare: false, buddy: None, logos: Pixmap::decode_png(png).ok().map(|p| [p.clone(), ink(p)]) }
     }
 }
 
@@ -159,18 +160,20 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
             if k == Kind::System { (DISC, long) } else { (long, DISC) }
         }
         Style::Filament => match k {
-            Kind::Clock => (480.0, 184.0),
-            Kind::System => (480.0, 100.0),
-            Kind::Disk => (480.0, 12.0 + 36.0 * drives.clamp(1, 6) as f32),
-            Kind::Usage => (480.0, 126.0),
-            Kind::Sites => (480.0, 176.0),
-            Kind::Weather => (330.0, 220.0),
-            Kind::Media => (330.0, 124.0),
-            Kind::Mic => (330.0, 72.0),
-            Kind::Volume => (330.0, 56.0),
-            Kind::Network | Kind::Date | Kind::Ip => (330.0, 130.0),
-            Kind::Rss => (330.0, 192.0),
-            Kind::Stocks => (330.0, 184.0),
+            Kind::Clock => (588.0, 196.0),
+            Kind::System => (588.0, 132.0),
+            Kind::Disk => (588.0, 28.0 + 44.0 * drives.clamp(1, 6) as f32),
+            Kind::Usage => (588.0, 164.0),
+            Kind::Sites => (588.0, 222.0),
+            Kind::Weather => (400.0, 270.0),
+            Kind::Media => (400.0, 162.0),
+            Kind::Mic => (400.0, 92.0),
+            Kind::Volume => (400.0, 78.0),
+            Kind::Network => (400.0, 178.0),
+            Kind::Ip => (400.0, 176.0),
+            Kind::Date => (400.0, 162.0),
+            Kind::Rss => (400.0, 238.0),
+            Kind::Stocks => (400.0, 230.0),
             Kind::Buddy => (230.0, TILE_H),
         },
         Style::Capsule => {
@@ -194,7 +197,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
 // [MOD-09]
 pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
     match s {
-        Style::Monolith => {
+        Style::Monolith | Style::Filament => {
             let (w, h) = size(k, s, drives);
             vec![Shape::Tile { x: 0.0, y: 0.0, w: w * scale, h: h * scale }]
         }
@@ -208,14 +211,14 @@ pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
         Style::Capsule => {
             capsule::pills(k, drives).into_iter().map(|(x, y, w)| Shape::Tile { x: x * scale, y: y * scale, w: w * scale, h: capsule::PILL * scale }).collect()
         }
-        Style::Filament | Style::Pellicule => Vec::new(),
+        Style::Pellicule => Vec::new(),
     }
 }
 
 // [MOD-36]
-pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Kind, s: Style, drives: usize, g: &Glass, scale: f32) {
+pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Kind, s: Style, drives: usize, bare: bool, g: &Glass, scale: f32) {
     match s {
-        Style::Filament => pix.fill(tiny_skia::Color::from_rgba8(0, 0, 0, 1)),
+        _ if bare => pix.fill(tiny_skia::Color::from_rgba8(0, 0, 0, 1)),
         Style::Pellicule => pellicule::film(pix, back, origin, size(k, s, drives).0, g, scale),
         Style::Capsule => render(pix, back, origin, &shapes(k, s, drives, scale), &Glass { arrondi: capsule::PILL / 2.0, ..g.clone() }, scale),
         _ => render(pix, back, origin, &shapes(k, s, drives, scale), g, scale),
@@ -223,8 +226,8 @@ pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Ki
 }
 
 // [MOD-37]
-pub fn ink(s: Style, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &Glass) -> Color {
-    let dark = if s == Style::Filament { back.is_some_and(|b| b.under(spot).luminance() > 0.3) } else { text_is_dark(g, back) };
+pub fn ink(bare: bool, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &Glass) -> Color {
+    let dark = if bare { back.is_some_and(|b| b.under(spot).luminance() > 0.3) } else { text_is_dark(g, back) };
     if dark { Color::INK } else { Color::WHITE }
 }
 
@@ -232,10 +235,10 @@ pub fn ink(s: Style, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &Gl
 pub fn row(k: Kind, s: Style, y: f32) -> Option<usize> {
     let (top, step) = match (k, s) {
         (Kind::Rss, Style::Monolith) => (52.0, 48.0),
-        (Kind::Rss, Style::Filament) => (2.0, 48.0),
+        (Kind::Rss, Style::Filament) => (14.0, 54.0),
         (Kind::Rss, Style::Pellicule) => (60.0, 42.0),
         (Kind::Sites, Style::Monolith) => (44.0, 45.0),
-        (Kind::Sites, Style::Filament) => (2.0, 44.0),
+        (Kind::Sites, Style::Filament) => (14.0, 50.0),
         (Kind::Sites, Style::Pellicule) => (58.0, 42.0),
         _ => return None,
     };
@@ -271,7 +274,6 @@ pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
 
 // [MOD-11]
 pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: &Look) {
-    c.font.thin = s == Style::Filament;
     let mut p = Pen { c, d, l, v: variant };
     match s {
         Style::Monolith => p.tile(k),
@@ -280,7 +282,9 @@ pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: 
         Style::Capsule => p.capsule(k),
         Style::Pellicule => p.pellicule(k),
     }
-    p.c.font.thin = false;
+    if l.bare {
+        halo(p.c.pix, l.fg, p.c.t.sx);
+    }
 }
 
 // [MOD-39]
@@ -1122,14 +1126,14 @@ mod tests {
         white.set_color_rgba8(255, 255, 255, 255);
         p.fill_rect(tiny_skia::Rect::from_xywh(50.0, 0.0, 50.0, 40.0).unwrap(), &white, Transform::identity(), None);
         let b = Backdrop::new(p, 1, 0.0);
-        let at = |x| ink(Style::Filament, Some(&b), (x, 0.0, 50.0, 40.0), &Glass::default());
+        let at = |x| ink(true, Some(&b), (x, 0.0, 50.0, 40.0), &Glass::default());
         assert_eq!((at(0.0), at(50.0)), (Color::WHITE, Color::INK));
     }
 
     #[test]
     fn chaque_module_se_dessine_meme_vide() {
         let mut f = Font::doto().unwrap();
-        let look = Look { fg: Color::WHITE, accent: Color::GREEN, logos: None, buddy: None };
+        let look = Look { fg: Color::WHITE, accent: Color::GREEN, bare: false, logos: None, buddy: None };
         for d in [
             Snapshot::default(),
             Snapshot { drives: vec![Drive::default(); 9], news: Remote::Ready(vec![]), quotes: Remote::Ready(vec![]), ..Default::default() },
@@ -1139,7 +1143,7 @@ mod tests {
                     for v in 0..k.variants().len().max(1) {
                         let (w, h) = size(k, s, d.drives.len());
                         let mut p = Pixmap::new(w as u32, h as u32).unwrap();
-                        base(&mut p, None, (0.0, 0.0), k, s, d.drives.len(), &Glass::default(), 1.0);
+                        base(&mut p, None, (0.0, 0.0), k, s, d.drives.len(), false, &Glass::default(), 1.0);
                         assert!(p.pixels().iter().any(|c| c.alpha() > 0), "{k:?} {s:?}");
                         draw(&mut Canvas { pix: &mut p, font: &mut f, t: Transform::identity() }, k, s, v, &d, &look);
                     }

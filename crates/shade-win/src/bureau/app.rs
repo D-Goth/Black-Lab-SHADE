@@ -253,7 +253,7 @@ impl App {
     // [APP-10]
     fn rebuild(&mut self) {
         let monitors = screen::monitors();
-        let bare = self.cfg.modules.iter().any(|p| p.visible && self.cfg.style_of(p) == Style::Filament);
+        let bare = self.cfg.modules.iter().any(|p| p.visible && self.cfg.bare(p));
         self.backs =
             monitors.iter().map(|m| (self.cfg.verre.actif || bare).then(|| screen::shared(m, &monitors, self.cfg.verre.flou)).flatten().map(|b| b.0)).collect();
         self.monitors = monitors;
@@ -342,14 +342,14 @@ impl App {
     fn glaze(&mut self, n: usize) {
         let m = &mut self.modules[n];
         let p = &self.cfg.modules[m.index];
-        let style = self.cfg.style_of(p);
+        let (style, bare) = (self.cfg.style_of(p), self.cfg.bare(p));
         let (w, h) = size(p.module, style, self.drives);
         let Some(mut pix) = Pixmap::new((w * m.scale).ceil() as u32, (h * m.scale).ceil() as u32) else { return };
         let r = self.monitors.get(m.screen).map(|s| s.rect).unwrap_or_default();
         let origin = ((m.at.0 - r.left) as f32, (m.at.1 - r.top) as f32);
         let back = self.backs.get(m.screen).and_then(Option::as_deref);
-        base(&mut pix, back, origin, p.module, style, self.drives, &self.cfg.verre, m.scale);
-        m.ink = ink(style, back, (origin.0, origin.1, pix.width() as f32, pix.height() as f32), &self.cfg.verre);
+        base(&mut pix, back, origin, p.module, style, self.drives, bare, &self.cfg.verre, m.scale);
+        m.ink = ink(bare, back, (origin.0, origin.1, pix.width() as f32, pix.height() as f32), &self.cfg.verre);
         m.glass = pix;
     }
 
@@ -359,7 +359,7 @@ impl App {
         m.late = false;
         let p = &self.cfg.modules[m.index];
         let mut pix = m.glass.clone();
-        self.look.fg = m.ink;
+        (self.look.fg, self.look.bare) = (m.ink, self.cfg.bare(p));
         let Ok(mut s) = self.snap.lock().map(|s| s.clone()) else { return };
         s.phase = self.born.elapsed().as_secs_f32() % 3600.0;
         s.drives.resize_with(self.drives, Default::default);
@@ -626,6 +626,11 @@ impl App {
         match a {
             Action::Variant(v) => own.into_iter().for_each(|p| p.variante = v),
             Action::ModuleStyle(s) => own.into_iter().for_each(|p| (p.style, p.position) = (s, None)),
+            Action::ModuleBack(b) => own.into_iter().for_each(|p| p.fond = b),
+            Action::Back(b) => {
+                c.fond = b;
+                c.modules.iter_mut().for_each(|p| p.fond = None);
+            }
             Action::Hide => own.into_iter().for_each(|p| p.visible = false),
             Action::Send(s) => own.into_iter().for_each(|p| (p.ecran, p.position) = (Some(s.clone()), None)),
             Action::Style(s) => {

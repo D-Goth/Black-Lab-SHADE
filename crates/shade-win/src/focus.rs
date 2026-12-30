@@ -3,6 +3,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY,
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetCursorPos, GetForegroundWindow, SetForegroundWindow, WindowFromPoint};
 
 use crate::dock::{app, taskbar};
+use shade_win::sys;
 
 // [CLA-01]
 pub struct Focus {
@@ -19,7 +20,7 @@ impl Focus {
     pub fn take(hwnd: HWND) -> Self {
         app::guard(hwnd);
         let _ = tapped(VK_LBUTTON) | tapped(VK_RBUTTON);
-        app::tap(&[(0xE8, true), (0xE8, false)]);
+        sys::tap(&[(0xE8, true), (0xE8, false)]);
         let _ = unsafe { SetForegroundWindow(hwnd) };
         Self { hwnd, tries: 0, held: false }
     }
@@ -40,7 +41,7 @@ impl Focus {
             self.held = true;
         } else if self.tries < 6 {
             self.tries += 1;
-            app::tap(&[(0xE8, true), (0xE8, false)]);
+            sys::tap(&[(0xE8, true), (0xE8, false)]);
             let _ = unsafe { SetForegroundWindow(self.hwnd) };
         }
         false

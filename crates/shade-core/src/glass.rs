@@ -92,6 +92,47 @@ impl Backdrop {
     }
 }
 
+// [GLS-10]
+pub fn halo(pix: &mut Pixmap, ink: Color, scale: f32) {
+    let (w, h) = (pix.width() as usize, pix.height() as usize);
+    let (r, down) = ((1.6 * scale).round().max(1.0) as usize, scale.round().max(1.0) as usize);
+    let light = ink.luminance() > 0.5;
+    let (tone, force) = if light { (0.0, 1.5) } else { (255.0, 0.35) };
+    let mut a: Vec<u8> = pix.pixels().iter().map(|p| p.alpha().saturating_sub(1)).collect();
+    let mut tmp = vec![0u8; a.len()];
+    for _ in 0..2 {
+        thin_pass(&a, &mut tmp, w, h, 1, w, r);
+        thin_pass(&tmp, &mut a, h, w, w, 1, r);
+    }
+    for (i, p) in pix.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let s = i.checked_sub(down * w).map_or(0, |j| a[j]);
+        if s > 0 && p[3] < 255 {
+            let under = (s as f32 * force).min(230.0) * (255 - p[3]) as f32 / 255.0;
+            let add = (under * tone / 255.0) as u8;
+            for c in &mut p[..3] {
+                *c = c.saturating_add(add);
+            }
+            p[3] = p[3].saturating_add(under as u8);
+            for c in 0..3 {
+                p[c] = p[c].min(p[3]);
+            }
+        }
+    }
+}
+
+fn thin_pass(src: &[u8], dst: &mut [u8], len: usize, lines: usize, step: usize, stride: usize, r: usize) {
+    let (r, n) = (r.min(len.saturating_sub(1)), (2 * r + 1) as u32);
+    for l in 0..lines {
+        let at = |i: usize| src[l * stride + i * step] as u32;
+        let mut sum = (0..=r).map(at).sum::<u32>();
+        for i in 0..len {
+            dst[l * stride + i * step] = (sum / n) as u8;
+            sum += if i + r + 1 < len { at(i + r + 1) } else { 0 };
+            sum -= if i >= r { at(i - r) } else { 0 };
+        }
+    }
+}
+
 // [GLS-04]
 fn blur_rgba(pix: &mut Pixmap, r: usize) {
     if r == 0 {

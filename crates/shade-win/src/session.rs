@@ -121,7 +121,7 @@ fn fold_menus() {
     let f = unsafe { GetForegroundWindow() };
     let n = tasks::program(f).rsplit('\\').next().unwrap_or("").to_lowercase();
     if matches!(n.as_str(), "searchhost.exe" | "startmenuexperiencehost.exe" | "shellexperiencehost.exe" | "shellhost.exe") {
-        super::dock::app::tap(&[(0x1B, true), (0x1B, false)]);
+        shade_win::sys::tap(&[(0x1B, true), (0x1B, false)]);
         std::thread::sleep(Duration::from_millis(700));
     }
 }

@@ -27,8 +27,8 @@ use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use crate::dock::app::tap;
 use crate::focus::Focus;
+use shade_win::sys::tap;
 
 const WATCH: PCWSTR = w!("ShadePresseVeille");
 const CLASS: PCWSTR = w!("ShadePresse");

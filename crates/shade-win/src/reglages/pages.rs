@@ -88,6 +88,7 @@ pub enum List {
     Font,
     Face,
     Style,
+    Back,
     Variant(Kind),
     View,
     Every,
@@ -352,6 +353,11 @@ impl State {
                         "Dalles, cercles, sans fond, capsules ou film photo.",
                         vec![Ctl::Pick(self.cfg.style.label().into(), Cmd::Choose(List::Style))],
                     ),
+                    line(
+                        "Fond",
+                        "Sans fond, le texte est posé directement sur l’image.",
+                        vec![Ctl::Pick(BACKS.iter().find(|b| b.1 == self.cfg.fond).map_or("", |b| b.0).into(), Cmd::Choose(List::Back))],
+                    ),
                     line("Taille", "", vec![self.slider(Knob::Modules)]),
                     line("Position", "Chaque module se déplace à la souris, sur l’écran de votre choix.", vec![push("Tout replacer", Go::Reset)]),
                 ],
@@ -517,6 +523,8 @@ pub fn pace(n: u32) -> String {
         n => format!("Toutes les {n} min"),
     }
 }
+
+pub const BACKS: [(&str, Option<bool>); 3] = [("Selon le style", None), ("Avec fond", Some(true)), ("Sans fond", Some(false))];
 
 pub fn views() -> Vec<(View, &'static str)> {
     View::ALL.iter().map(|v| (*v, v.label())).collect()

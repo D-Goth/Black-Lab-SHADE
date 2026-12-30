@@ -99,7 +99,7 @@ fn sample() -> Snapshot {
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let (Some(wall), Some(out)) = (args.next(), args.next()) else {
-        return Err("usage : planche <fond.png> <sortie.png> [monolith|orbit|filament|capsule|pellicule] [variante] [police] [pose]".into());
+        return Err("usage : planche <fond.png> <sortie.png> [monolith|orbit|filament|capsule|pellicule] [variante] [police] [pose] [nu|fond]".into());
     };
     let style = args.next().and_then(|n| Style::ALL.into_iter().find(|s| s.label().eq_ignore_ascii_case(&n))).unwrap_or(Style::Monolith);
     let variant: usize = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -112,6 +112,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     small.draw_pixmap(0, 0, page.as_ref(), &q, Transform::from_scale(1.0 / k as f32, 1.0 / k as f32), None);
     let back = Backdrop::new(small, k, cfg.verre.flou);
     let pose = args.next().and_then(|n| n.parse::<usize>().ok()).and_then(|n| Pose::ALL.get(n).copied());
+    let bare = match args.next().as_deref() {
+        Some("nu") => true,
+        Some("fond") => false,
+        _ => style == Style::Filament,
+    };
     let mut look = Look { accent: Color::hex(&cfg.verre.accent).ok_or("accent")?, ..Look::new(include_bytes!("../../../assets/img/fiole.png")) };
     let n = snap.drives.len();
     let scale = if style == Style::Orbit { page.height() as f32 / 1200.0 } else { page.width() as f32 / 1920.0 };
@@ -126,8 +131,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (it, (x, y)) in items.iter().zip(spots) {
         let mut p = Pixmap::new(it.w.ceil() as u32, it.h.ceil() as u32).ok_or("taille")?;
         let v = variant.min(it.kind.variants().len().max(1) - 1);
-        base(&mut p, Some(&back), (x, y), it.kind, style, n, &cfg.verre, scale);
-        look.fg = ink(style, Some(&back), (x, y, it.w, it.h), &cfg.verre);
+        base(&mut p, Some(&back), (x, y), it.kind, style, n, bare, &cfg.verre, scale);
+        (look.bare, look.fg) = (bare, ink(bare, Some(&back), (x, y, it.w, it.h), &cfg.verre));
         if it.kind == Kind::Buddy {
             Sprites::fresh(&mut look.buddy, pose.unwrap_or(buddy::mood(&snap).0), (buddy::tall(style, v) * scale).round() as u32);
         }

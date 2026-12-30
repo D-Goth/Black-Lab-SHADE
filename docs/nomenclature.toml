@@ -4337,8 +4337,8 @@ titre = "Placement Capsule"
 definition = "Une rangée centrée en haut, le reste en colonne à droite."
 
 [codes.FIL-01]
-titre = "Texte sans fond"
-definition = "Ombre légère sous le texte clair."
+titre = "Texte de Filament"
+definition = "Les grands chiffres sont fins, le reste garde une graisse lisible."
 
 [codes.FIL-02]
 titre = "Fil de mesure"
@@ -4350,7 +4350,7 @@ definition = "Traits fins centrés, avec la partie déjà lue en couleur."
 
 [codes.FIL-04]
 titre = "Style Filament"
-definition = "Modules sans fond ni bordure."
+definition = "Modules dessinés au trait, sans fond au départ."
 
 [codes.CPS-01]
 titre = "Emplacement des capsules"
@@ -4387,3 +4387,15 @@ definition = "Colonnes sonores."
 [codes.PEL-04]
 titre = "Style Pellicule"
 definition = "Modules en vues numérotées d’un film photo."
+
+[codes.MEN-15]
+titre = "Premier plan d’un menu"
+definition = "Windows peut refuser le clavier à un menu : il reste alors ouvert et le redemande. Échap, un clic à côté, un changement de fenêtre ou huit secondes sans la souris le ferment."
+
+[codes.GLS-10]
+titre = "Halo d’un module sans fond"
+definition = "Ombre douce sous un texte clair, lueur sous un texte sombre, tirée du dessin lui-même."
+
+[codes.CFG-20]
+titre = "Module sans fond"
+definition = "Le choix du module passe avant le choix général, qui passe avant celui du style."

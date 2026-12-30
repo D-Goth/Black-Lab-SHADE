@@ -38,6 +38,7 @@ jobs:
         run: |
           pip install --quiet pillow psutil
           python scripts/essai.py target/release/shade.exe essai
+          python scripts/essai_menu.py target/release/shade.exe menu
           python scripts/essai_styles.py target/release/shade.exe styles
           python scripts/essai_depart.py target/release/shade.exe depart
           python scripts/essai_taches.py target/release/shade.exe taches

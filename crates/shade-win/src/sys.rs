@@ -3,13 +3,34 @@ use std::path::PathBuf;
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCSTR, PCWSTR, w};
 
 use crate::prompt;
 
+pub const OURS: usize = 0x5AADE;
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+
+// [DAP-09]
+pub fn tap(keys: &[(u16, bool)]) {
+    let v: Vec<INPUT> = keys
+        .iter()
+        .map(|(k, press)| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(*k),
+                    dwFlags: if *press { KEYBD_EVENT_FLAGS(0) } else { KEYEVENTF_KEYUP },
+                    dwExtraInfo: OURS,
+                    ..Default::default()
+                },
+            },
+        })
+        .collect();
+    unsafe { SendInput(&v, size_of::<INPUT>() as i32) };
+}
 
 // [SYS-01]
 pub fn alert(text: &str) {

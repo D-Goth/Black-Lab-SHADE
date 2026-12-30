@@ -8144,7 +8144,7 @@ Un seul champ, sur une ou plusieurs lignes, ou un secret masqué.
 ```rust
 pub fn ask(title: &str, help: &str, value: &str, lines: bool) -> Option<String> {
     let edit = if lines { Edit::lines(value) } else { Edit::new(value) };
-    single(title, help, icons::PENCIL, Field::Text { label: String::new(), hint: String::new(), hide: false, edit })
+    single(title, help, icons::PENCIL, Field::Text { label: String::new(), hint: String::new(), hide: false, edit }, "Enregistrer")
 }
 ```
 
@@ -14259,7 +14259,7 @@ fn then(t: Option<Then>) {
 
 Clavier et souris du menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 1358
+`crates/shade-win/src/dock/app.rs` ligne 1360
 
 ```rust
 fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -14281,7 +14281,7 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/dock/app.rs` ligne 1600
+`crates/shade-win/src/dock/app.rs` ligne 1602
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -14374,7 +14374,7 @@ fn notice(&mut self, i: usize, t: Touch) {
 
 Souris sur les aperçus, les icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 1436
+`crates/shade-win/src/dock/app.rs` ligne 1438
 
 ```rust
 fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
@@ -14396,7 +14396,7 @@ fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
 
 Win+E, R, S, I, X, D et flèches, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1525
+`crates/shade-win/src/dock/app.rs` ligne 1527
 
 ```rust
 fn shortcut(k: VIRTUAL_KEY) {
@@ -14418,7 +14418,7 @@ fn shortcut(k: VIRTUAL_KEY) {
 
 Moitié d’écran, agrandir, rétablir ou réduire.
 
-`crates/shade-win/src/dock/app.rs` ligne 1553
+`crates/shade-win/src/dock/app.rs` ligne 1555
 
 ```rust
 fn snap(k: VIRTUAL_KEY) {
@@ -14440,7 +14440,7 @@ fn snap(k: VIRTUAL_KEY) {
 
 Volume et lecture, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1588
+`crates/shade-win/src/dock/app.rs` ligne 1590
 
 ```rust
 fn command_key(l: LPARAM) {
@@ -14481,7 +14481,7 @@ fn desktop(&mut self) {
 
 Souris et molette.
 
-`crates/shade-win/src/dock/app.rs` ligne 1502
+`crates/shade-win/src/dock/app.rs` ligne 1504
 
 ```rust
 fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -17995,7 +17995,7 @@ fn open(p: &Path, want: &Want, to: &Path, name: &str, m: &Meter) -> Done {
             Err(ArchiveError::Password) => format!("{name}\nMot de passe incorrect. Réessayez."),
             r => return r,
         };
-        key = Some(prompt::secret("Mot de passe", &help).ok_or(ArchiveError::Stopped)?);
+        key = Some(prompt::secret("Mot de passe", &help, "Extraire").ok_or(ArchiveError::Stopped)?);
     }
 }
 ```

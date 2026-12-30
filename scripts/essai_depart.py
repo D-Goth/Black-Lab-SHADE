@@ -114,7 +114,7 @@ def close(cls):
         user.PostMessageW(ctypes.c_void_p(h), 0x10, 0, 0)
 
 
-def logon():
+def logon(once=None):
     close("ShadeHote")
     until(lambda: not named("shade.exe") and not named("garde.exe"), 30)
     for _ in range(3):
@@ -136,6 +136,8 @@ def logon():
     if os.path.exists(trace):
         os.remove(trace)
     time.sleep(1)
+    if once:
+        put(RUN + "Once", "unefois", once)
     subprocess.Popen([r"C:\Windows\System32\userinit.exe"], env=env)
     return time.perf_counter()
 
@@ -183,7 +185,6 @@ say = lambda n: f'cmd /c echo {n}>>"{trace}"'
 for n in ("un", "coupe"):
     put(RUN, n, say(n))
 put(RUN, "etendu", f'%ComSpec% /c echo etendu>>"{trace}"', winreg.REG_EXPAND_SZ)
-put(RUN + "Once", "unefois", say("unefois"))
 put(OK + r"\Run", "coupe", bytes([3] + [0] * 11), winreg.REG_BINARY)
 for n in ("dossier.cmd", "refuse.cmd"):
     with open(os.path.join(HOME, n), "w") as f:
@@ -193,7 +194,7 @@ put(OK + r"\StartupFolder", "refuse.cmd", bytes([3] + [0] * 11), winreg.REG_BINA
 check("option activée", enable(), value())
 check("gardien installé", os.path.exists(keeper))
 
-t0 = logon()
+t0 = logon(say("unefois"))
 check("SHADE ouvre la session", until(up, 60), f"{time.perf_counter() - t0:.1f} s")
 until(lambda: len(ran()) >= 4, 40)
 time.sleep(8)

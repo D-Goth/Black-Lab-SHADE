@@ -73,10 +73,8 @@ for name, style, police, fond in (
     time.sleep(4)
     print(f"MESURE {name} : {q.memory_info().private / 2**20:.1f} Mo privés, {q.cpu_percent() / psutil.cpu_count():.2f} % du processeur")
 change(style="monolith", police="doto", fond=None, bourse={"valeurs": ["EURUSD=X", "EURPLN=X", "^FCHI", "ZZZZ", "AIR.PA", "BTC-EUR"], "minutes": 10})
-time.sleep(1)
-with open(conf, encoding="utf-8") as f:
-    kinds = json.load(f)["modules"]
-change(modules=[{**m, "visible": m["visible"] or m["module"] == "stocks"} for m in kinds])
+shown = ("clock", "disk", "system", "media", "weather", "network", "ip", "mic", "volume", "stocks")
+change(modules=[{"module": m, "visible": True} for m in shown])
 time.sleep(14)
 ImageGrab.grab(all_screens=True).save(os.path.join(out, "bourse.png"))
 check("bourse affichée", modules() == 10, modules())

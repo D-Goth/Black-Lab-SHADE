@@ -45,7 +45,7 @@ impl Pen<'_, '_> {
         }
         let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
         let soft = fg.alpha(0.8);
-        let w = size(k, Style::Filament, d.drives.len()).0 - 2.0 * PAD;
+        let w = size(k, Style::Filament, count(k, d)).0 - 2.0 * PAD;
         let keep = self.c.t;
         self.c.t = keep.pre_translate(PAD, PAD);
         match k {
@@ -146,14 +146,13 @@ impl Pen<'_, '_> {
             },
             Kind::Stocks => match &d.quotes {
                 Remote::Ready(v) if !v.is_empty() => {
-                    for i in 0..4.min(v.len()) {
-                        let q = &v[(d.news_at + i) % v.len()];
-                        let (y, col) = (20.0 + i as f32 * 52.0, if q.change >= 0.0 { fg } else { ac });
-                        self.ink(0.0, y, 18.0, &clip(&q.symbol, 10), Left, true, fg);
-                        self.ink(0.0, y + 21.0, 15.0, &format!("{} {}", price(q), q.currency), Left, false, soft);
-                        self.spark(152.0, y - 9.0, 108.0, 28.0, &q.trend, 2.4, col, lowest(&q.trend));
-                        self.ink(w, y + 9.0, 22.0, &change(q.change), Right, false, col);
-                    }
+                    self.board(v, 8, (400.0, 52.0), |p, q, up| {
+                        let col = if up { fg } else { ac };
+                        p.ink(0.0, 20.0, 18.0, &clip(&q.symbol, 10), Left, true, fg);
+                        p.ink(0.0, 41.0, 15.0, &price(q), Left, false, soft);
+                        p.spark(152.0, 11.0, 108.0, 28.0, &q.trend, 2.4, col, lowest(&q.trend));
+                        p.ink(372.0, 29.0, 22.0, &change(q), Right, false, col);
+                    });
                 }
                 s => self.idle(w, Right, "Bourse", &s.kind()),
             },

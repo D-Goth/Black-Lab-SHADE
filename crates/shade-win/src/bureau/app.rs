@@ -265,6 +265,10 @@ impl App {
         named.unwrap_or_else(|| if p.ecran.is_none() { self.monitors.len().saturating_sub(1) } else { 0 })
     }
 
+    fn many(&self, k: Kind) -> usize {
+        if k == Kind::Stocks { self.cfg.bourse.valeurs.len() } else { self.drives }
+    }
+
     // [APP-11]
     fn layout(&mut self) {
         self.drives = self.snap.lock().map(|s| s.drives.len()).unwrap_or(0);
@@ -284,7 +288,7 @@ impl App {
                 .map(|i| {
                     let p = &self.cfg.modules[on[*i]];
                     let style = self.cfg.style_of(p);
-                    let (w, h) = size(p.module, style, self.drives);
+                    let (w, h) = size(p.module, style, self.many(p.module));
                     Item { kind: p.module, style, w: w * k, h: h * k }
                 })
                 .collect();
@@ -340,15 +344,16 @@ impl App {
 
     // [APP-13]
     fn glaze(&mut self, n: usize) {
+        let many = self.many(self.cfg.modules[self.modules[n].index].module);
         let m = &mut self.modules[n];
         let p = &self.cfg.modules[m.index];
         let (style, bare) = (self.cfg.style_of(p), self.cfg.bare(p));
-        let (w, h) = size(p.module, style, self.drives);
+        let (w, h) = size(p.module, style, many);
         let Some(mut pix) = Pixmap::new((w * m.scale).ceil() as u32, (h * m.scale).ceil() as u32) else { return };
         let r = self.monitors.get(m.screen).map(|s| s.rect).unwrap_or_default();
         let origin = ((m.at.0 - r.left) as f32, (m.at.1 - r.top) as f32);
         let back = self.backs.get(m.screen).and_then(Option::as_deref);
-        base(&mut pix, back, origin, p.module, style, self.drives, bare, &self.cfg.verre, m.scale);
+        base(&mut pix, back, origin, p.module, style, many, bare, &self.cfg.verre, m.scale);
         m.ink = ink(bare, back, (origin.0, origin.1, pix.width() as f32, pix.height() as f32), &self.cfg.verre);
         m.glass = pix;
     }
@@ -363,6 +368,7 @@ impl App {
         let Ok(mut s) = self.snap.lock().map(|s| s.clone()) else { return };
         s.phase = self.born.elapsed().as_secs_f32() % 3600.0;
         s.drives.resize_with(self.drives, Default::default);
+        s.tickers = self.cfg.bourse.valeurs.len();
         s.media = self.output.levels(Source::Output, p.variante);
         s.mic = self.input.levels(Source::Input, p.variante);
         m.shown = if p.module == Kind::Mic { s.mic } else { s.media };
@@ -625,7 +631,7 @@ impl App {
         let own = index.and_then(|i| c.modules.get_mut(i));
         match a {
             Action::Variant(v) => own.into_iter().for_each(|p| p.variante = v),
-            Action::ModuleStyle(s) => own.into_iter().for_each(|p| (p.style, p.position) = (s, None)),
+            Action::ModuleStyle(s) => index.into_iter().for_each(|i| c.dress(i, s)),
             Action::ModuleBack(b) => own.into_iter().for_each(|p| p.fond = b),
             Action::Back(b) => {
                 c.fond = b;
@@ -647,7 +653,7 @@ impl App {
                 c.police = v;
             }
             Action::PublicIp => c.ip_externe = !c.ip_externe,
-            Action::Reset => c.modules.iter_mut().for_each(|p| p.position = None),
+            Action::Reset => c.tidy(),
             _ => return,
         }
         self.save();

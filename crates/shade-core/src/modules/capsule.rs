@@ -10,6 +10,7 @@ pub fn pills(k: Kind, drives: usize) -> Vec<(f32, f32, f32)> {
     match k {
         Kind::System => (0..3).map(|i| (i as f32 * TIGHT, 0.0, TIGHT - 10.0)).collect(),
         Kind::Disk => (0..drives.clamp(1, 6)).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
+        Kind::Stocks => (0..drives.clamp(1, 20)).map(|i| ((i / 10) as f32 * 280.0, (i % 10) as f32 * STEP, 270.0)).collect(),
         Kind::Usage => (0..2).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
         Kind::Clock => vec![(0.0, 0.0, 246.0)],
         Kind::Weather => vec![(0.0, 0.0, 210.0)],
@@ -74,7 +75,7 @@ impl Pen<'_, '_> {
         use Align::{Left, Right};
         let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
         let soft = fg.alpha(0.75);
-        let spots = pills(k, d.drives.len());
+        let spots = pills(k, count(k, d));
         let w = spots[0].2;
         match k {
             Kind::Clock => {
@@ -165,12 +166,13 @@ impl Pen<'_, '_> {
             },
             Kind::Stocks => match &d.quotes {
                 Remote::Ready(v) if !v.is_empty() => {
-                    let q = &v[d.news_at % v.len()];
-                    let col = if q.change >= 0.0 { Color::GREEN } else { ac };
-                    self.knob(0.0, 0.0, icons::TREND, None, ac);
-                    self.pair(62.0, 0.0, &clip(&q.symbol, 10), &format!("{} {}", price(q), q.currency));
-                    self.spark(152.0, 18.0, 42.0, 24.0, &q.trend, 1.8, col, lowest(&q.trend));
-                    self.c.text(w - 20.0, 36.0, 14.0, &change(q.change), Right, true, col);
+                    self.board(v, 10, (280.0, STEP), |p, q, up| {
+                        let col = if up { Color::GREEN } else { ac };
+                        p.knob(0.0, 0.0, icons::TREND, None, ac);
+                        p.pair(62.0, 0.0, &clip(&q.symbol, 10), &price(q));
+                        p.spark(152.0, 18.0, 42.0, 24.0, &q.trend, 1.8, col, lowest(&q.trend));
+                        p.c.text(w - 20.0, 36.0, 14.0, &change(q), Right, true, col);
+                    });
                 }
                 s => self.unset(icons::TREND, "Bourse", &s.kind()),
             },

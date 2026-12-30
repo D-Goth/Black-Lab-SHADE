@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -17,7 +18,7 @@ pub enum ConfigError {
 }
 
 // [CFG-02]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Style {
     Monolith,
@@ -130,6 +131,15 @@ pub struct Placement {
     pub variante: usize,
     #[serde(default = "yes")]
     pub visible: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub places: BTreeMap<Style, Spot>,
+}
+
+// [CFG-22]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spot {
+    pub ecran: Option<String>,
+    pub position: (f32, f32),
 }
 
 fn yes() -> bool {
@@ -138,7 +148,21 @@ fn yes() -> bool {
 
 impl Placement {
     pub fn new(module: Kind, visible: bool) -> Self {
-        Self { module, ecran: None, position: None, style: None, fond: None, variante: 0, visible }
+        Self { module, ecran: None, position: None, style: None, fond: None, variante: 0, visible, places: BTreeMap::new() }
+    }
+
+    // [CFG-23]
+    fn swap(&mut self, from: Style, to: Style) {
+        if from == to {
+            return;
+        }
+        match self.position.take() {
+            Some(position) => self.places.insert(from, Spot { ecran: self.ecran.clone(), position }),
+            None => self.places.remove(&from),
+        };
+        if let Some(s) = self.places.get(&to) {
+            (self.ecran, self.position) = (s.ecran.clone(), Some(s.position));
+        }
     }
 }
 
@@ -312,6 +336,7 @@ impl Config {
             if m.position.is_some_and(|(x, y)| !x.is_finite() || !y.is_finite()) {
                 m.position = None;
             }
+            m.places.retain(|_, s| s.position.0.is_finite() && s.position.1.is_finite());
         }
         for k in Kind::ALL {
             if !self.modules.iter().any(|m| m.module == k) {
@@ -339,6 +364,23 @@ impl Config {
         p.style.unwrap_or(self.style)
     }
 
+    // [CFG-24]
+    pub fn dress(&mut self, i: usize, s: Option<Style>) {
+        let base = self.style;
+        if let Some(p) = self.modules.get_mut(i) {
+            let from = std::mem::replace(&mut p.style, s).unwrap_or(base);
+            p.swap(from, s.unwrap_or(base));
+        }
+    }
+
+    pub fn tidy(&mut self) {
+        let base = self.style;
+        for p in &mut self.modules {
+            p.position = None;
+            p.places.remove(&p.style.unwrap_or(base));
+        }
+    }
+
     // [CFG-20]
     pub fn bare(&self, p: &Placement) -> bool {
         !p.fond.or(self.fond).unwrap_or(self.style_of(p) != Style::Filament)
@@ -346,8 +388,11 @@ impl Config {
 
     // [CFG-19]
     pub fn wear(&mut self, s: Style) {
-        self.style = s;
-        self.modules.iter_mut().for_each(|p| (p.style, p.position) = (None, None));
+        let was = std::mem::replace(&mut self.style, s);
+        for p in &mut self.modules {
+            let from = p.style.take().unwrap_or(was);
+            p.swap(from, s);
+        }
         if matches!(self.police.as_str(), "doto" | "dmsans") {
             self.police = if matches!(s, Style::Filament | Style::Capsule) { "dmsans" } else { "doto" }.into();
         }
@@ -432,6 +477,28 @@ mod tests {
         c.police = "Consolas".into();
         c.wear(Style::Capsule);
         assert_eq!(c.police, "Consolas");
+    }
+
+    #[test]
+    fn chaque_style_garde_ses_emplacements() {
+        let mut c = Config::default();
+        c.modules[0].position = Some((1.0, 2.0));
+        c.modules[0].ecran = Some("B".into());
+        c.wear(Style::Capsule);
+        assert_eq!(c.modules[0].position, None);
+        c.modules[0].position = Some((30.0, 40.0));
+        c.modules[0].ecran = Some("A".into());
+        c.wear(Style::Monolith);
+        assert_eq!((c.modules[0].position, c.modules[0].ecran.as_deref()), (Some((1.0, 2.0)), Some("B")));
+        c.dress(0, Some(Style::Capsule));
+        assert_eq!((c.modules[0].position, c.modules[0].ecran.as_deref()), (Some((30.0, 40.0)), Some("A")));
+        let c2: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(c2, c);
+        c.tidy();
+        c.dress(0, None);
+        assert_eq!(c.modules[0].position, Some((1.0, 2.0)));
+        c.wear(Style::Capsule);
+        assert_eq!(c.modules[0].position, None);
     }
 
     #[test]

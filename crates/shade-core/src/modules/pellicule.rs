@@ -49,7 +49,7 @@ impl Pen<'_, '_> {
         use Align::{Left, Right};
         let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
         let soft = fg.alpha(0.8);
-        let (w, _) = size(k, Style::Pellicule, d.drives.len());
+        let (w, _) = size(k, Style::Pellicule, count(k, d));
         let (m, l, r) = (w / 2.0, 18.0, w - 18.0);
         let at = Kind::ALL.iter().position(|o| *o == k).unwrap_or(0) + 1;
         self.c.rrect(4.0, TOP, w - 8.0, FRAME, 6.0, fg.alpha(0.06));
@@ -163,14 +163,13 @@ impl Pen<'_, '_> {
             },
             Kind::Stocks => match &d.quotes {
                 Remote::Ready(v) if !v.is_empty() => {
-                    for i in 0..4.min(v.len()) {
-                        let q = &v[(d.news_at + i) % v.len()];
-                        let (y, col) = (76.0 + i as f32 * 42.0, if q.change >= 0.0 { Color::GREEN } else { ac });
-                        self.c.text(l, y, 14.0, &clip(&q.symbol, 9), Left, true, fg);
-                        self.c.text(l, y + 17.0, 12.0, &format!("{} {}", price(q), q.currency), Left, false, soft);
-                        self.spark(128.0, y - 8.0, 60.0, 22.0, &q.trend, 1.6, col, lowest(&q.trend));
-                        self.c.text(r, y + 8.0, 14.0, &change(q.change), Right, true, col);
-                    }
+                    self.board(v, 4, (270.0, 42.0), |p, q, up| {
+                        let col = if up { Color::GREEN } else { ac };
+                        p.c.text(l, 76.0, 14.0, &clip(&q.symbol, 9), Left, true, fg);
+                        p.c.text(l, 93.0, 12.0, &price(q), Left, false, soft);
+                        p.spark(128.0, 68.0, 60.0, 22.0, &q.trend, 1.6, col, lowest(&q.trend));
+                        p.c.text(252.0, 84.0, 14.0, &change(q), Right, true, col);
+                    });
                 }
                 s => self.state(m, 136.0, "Clic droit, Services", &s.kind()),
             },

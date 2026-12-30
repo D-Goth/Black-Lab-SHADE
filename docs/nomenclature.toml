@@ -4415,3 +4415,23 @@ definition = "Position et taille du curseur, et défilement par pixel."
 [codes.MEN-18]
 titre = "Recherche en tapant"
 definition = "Début du nom d’abord, puis n’importe où dans le nom. La même lettre passe au suivant."
+
+[codes.MOD-43]
+titre = "Nombre d’éléments d’un module"
+definition = "Disques ou valeurs de bourse suivies : la taille du module en dépend."
+
+[codes.MOD-44]
+titre = "Tableau des valeurs"
+definition = "Chaque valeur garde sa place, une colonne s’ajoute quand la hauteur manque."
+
+[codes.CFG-22]
+titre = "Emplacement retenu"
+definition = "Écran et position d’un module pour un style."
+
+[codes.CFG-23]
+titre = "Passage d’un style à l’autre"
+definition = "Retient l’emplacement du style quitté et reprend celui du style choisi."
+
+[codes.CFG-24]
+titre = "Style et emplacement d’un module"
+definition = "Changement de style d’un seul module, et remise en place automatique pour le style en cours."

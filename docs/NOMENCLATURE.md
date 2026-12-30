@@ -49,13 +49,13 @@ ne pas le modifier à la main.
 | [`CAP`](#cap) | Capture d’écran | 10 |
 | [`CAZ`](#caz) | Choix de la zone à capturer | 12 |
 | [`CAN`](#can) | Note après une capture | 5 |
-| [`CFG`](#cfg) | Réglages (shade-core) | 20 |
+| [`CFG`](#cfg) | Réglages (shade-core) | 23 |
 | [`PNT`](#pnt) | Dessin et texte (shade-core) | 17 |
 | [`GLS`](#gls) | Verre (shade-core) | 10 |
 | [`SPC`](#spc) | Analyse du son (shade-core) | 7 |
 | [`FLX`](#flx) | Flux et services (shade-core) | 11 |
 | [`LAY`](#lay) | Placement (shade-core) | 8 |
-| [`MOD`](#mod) | Modules (shade-core) | 42 |
+| [`MOD`](#mod) | Modules (shade-core) | 44 |
 | [`APP`](#app) | Application Windows | 36 |
 | [`SYS`](#sys) | Outils Windows | 9 |
 | [`SRF`](#srf) | Affichage des fenêtres | 4 |
@@ -190,7 +190,7 @@ pub(super) fn filament(&mut self, k: Kind) {
     }
     let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
     let soft = fg.alpha(0.8);
-    let w = size(k, Style::Filament, d.drives.len()).0 - 2.0 * PAD;
+    let w = size(k, Style::Filament, count(k, d)).0 - 2.0 * PAD;
     let keep = self.c.t;
     self.c.t = keep.pre_translate(PAD, PAD);
     match k {
@@ -214,6 +214,7 @@ pub fn pills(k: Kind, drives: usize) -> Vec<(f32, f32, f32)> {
     match k {
         Kind::System => (0..3).map(|i| (i as f32 * TIGHT, 0.0, TIGHT - 10.0)).collect(),
         Kind::Disk => (0..drives.clamp(1, 6)).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
+        Kind::Stocks => (0..drives.clamp(1, 20)).map(|i| ((i / 10) as f32 * 280.0, (i % 10) as f32 * STEP, 270.0)).collect(),
         Kind::Usage => (0..2).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
         Kind::Clock => vec![(0.0, 0.0, 246.0)],
         Kind::Weather => vec![(0.0, 0.0, 210.0)],
@@ -226,7 +227,7 @@ pub fn pills(k: Kind, drives: usize) -> Vec<(f32, f32, f32)> {
 
 Icône ronde, avec un anneau quand il y a une mesure.
 
-`crates/shade-core/src/modules/capsule.rs` ligne 21
+`crates/shade-core/src/modules/capsule.rs` ligne 22
 
 ```rust
 fn knob(&mut self, x: f32, y: f32, d: &str, v: Option<f32>, col: Color) {
@@ -243,7 +244,7 @@ fn knob(&mut self, x: f32, y: f32, d: &str, v: Option<f32>, col: Color) {
 
 Remplissage qui suit l’arrondi du bord.
 
-`crates/shade-core/src/modules/capsule.rs` ligne 37
+`crates/shade-core/src/modules/capsule.rs` ligne 38
 
 ```rust
 fn brim(&mut self, x: f32, y: f32, w: f32, h: f32, v: f32, col: Color) {
@@ -265,7 +266,7 @@ fn brim(&mut self, x: f32, y: f32, w: f32, h: f32, v: f32, col: Color) {
 
 Barres sonores d’une capsule.
 
-`crates/shade-core/src/modules/capsule.rs` ligne 58
+`crates/shade-core/src/modules/capsule.rs` ligne 59
 
 ```rust
 fn beats(&mut self, x: f32, n: usize, lv: Levels) {
@@ -280,14 +281,14 @@ fn beats(&mut self, x: f32, n: usize, lv: Levels) {
 
 Modules en pastilles d’une ligne.
 
-`crates/shade-core/src/modules/capsule.rs` ligne 72
+`crates/shade-core/src/modules/capsule.rs` ligne 73
 
 ```rust
 pub(super) fn capsule(&mut self, k: Kind) {
     use Align::{Left, Right};
     let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
     let soft = fg.alpha(0.75);
-    let spots = pills(k, d.drives.len());
+    let spots = pills(k, count(k, d));
     let w = spots[0].2;
     match k {
         Kind::Clock => {
@@ -369,7 +370,7 @@ pub(super) fn pellicule(&mut self, k: Kind) {
     use Align::{Left, Right};
     let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
     let soft = fg.alpha(0.8);
-    let (w, _) = size(k, Style::Pellicule, d.drives.len());
+    let (w, _) = size(k, Style::Pellicule, count(k, d));
     let (m, l, r) = (w / 2.0, 18.0, w - 18.0);
     let at = Kind::ALL.iter().position(|o| *o == k).unwrap_or(0) + 1;
     self.c.rrect(4.0, TOP, w - 8.0, FRAME, 6.0, fg.alpha(0.06));
@@ -4194,7 +4195,7 @@ Réglages (shade-core)
 
 Erreur de lecture, d’écriture ou de format du fichier de réglages.
 
-`crates/shade-core/src/config.rs` ligne 10
+`crates/shade-core/src/config.rs` ligne 11
 
 ```rust
 #[derive(Debug, Error)]
@@ -4210,10 +4211,10 @@ pub enum ConfigError {
 
 Style de présentation d’un module : dalles jointives (Monolith) ou cercles (Orbit).
 
-`crates/shade-core/src/config.rs` ligne 19
+`crates/shade-core/src/config.rs` ligne 20
 
 ```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Style {
     Monolith,
@@ -4228,7 +4229,7 @@ pub enum Style {
 
 Liste des modules disponibles, avec leur nom affiché et leurs variantes.
 
-`crates/shade-core/src/config.rs` ligne 44
+`crates/shade-core/src/config.rs` ligne 45
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -4250,7 +4251,7 @@ pub enum Kind {
 
 Un module posé : écran, position, style propre, variante et visibilité. La position est relative à l’écran, en unités indépendantes de la densité.
 
-`crates/shade-core/src/config.rs` ligne 117
+`crates/shade-core/src/config.rs` ligne 118
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4272,7 +4273,7 @@ pub struct Placement {
 
 Réglages du verre : teinte, accent, dureté, flou et arrondi.
 
-`crates/shade-core/src/config.rs` ligne 145
+`crates/shade-core/src/config.rs` ligne 169
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4291,7 +4292,7 @@ pub struct Glass {
 
 Ville choisie. Vide : aucune requête.
 
-`crates/shade-core/src/config.rs` ligne 185
+`crates/shade-core/src/config.rs` ligne 209
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -4305,7 +4306,7 @@ pub struct Weather {
 
 Adresses des flux et fréquence. Vide : aucune requête.
 
-`crates/shade-core/src/config.rs` ligne 192
+`crates/shade-core/src/config.rs` ligne 216
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4320,7 +4321,7 @@ pub struct Rss {
 
 Codes suivis et fréquence. Vide : aucune requête.
 
-`crates/shade-core/src/config.rs` ligne 206
+`crates/shade-core/src/config.rs` ligne 230
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4335,7 +4336,7 @@ pub struct Stocks {
 
 Ensemble des réglages enregistrés dans `reglages.json`.
 
-`crates/shade-core/src/config.rs` ligne 237
+`crates/shade-core/src/config.rs` ligne 261
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4357,7 +4358,7 @@ pub struct Config {
 
 Ramène chaque valeur dans ses bornes, écarte les adresses et codes invalides et ajoute les modules manquants (masqués).
 
-`crates/shade-core/src/config.rs` ligne 288
+`crates/shade-core/src/config.rs` ligne 312
 
 ```rust
 pub fn sanitize(mut self) -> Self {
@@ -4379,7 +4380,7 @@ pub fn sanitize(mut self) -> Self {
 
 Lit les réglages ; un fichier absent donne les valeurs par défaut.
 
-`crates/shade-core/src/config.rs` ligne 324
+`crates/shade-core/src/config.rs` ligne 349
 
 ```rust
 pub fn load(path: &Path) -> Result<Self, ConfigError> {
@@ -4395,7 +4396,7 @@ pub fn load(path: &Path) -> Result<Self, ConfigError> {
 
 Écrit dans un fichier temporaire puis le renomme, pour ne jamais laisser un fichier à moitié écrit.
 
-`crates/shade-core/src/config.rs` ligne 333
+`crates/shade-core/src/config.rs` ligne 358
 
 ```rust
 pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
@@ -4407,7 +4408,7 @@ pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
 
 N’accepte que http et https, sans espace ni caractère de contrôle.
 
-`crates/shade-core/src/config.rs` ligne 368
+`crates/shade-core/src/config.rs` ligne 413
 
 ```rust
 pub fn is_web_url(u: &str) -> bool {
@@ -4420,7 +4421,7 @@ pub fn is_web_url(u: &str) -> bool {
 
 N’accepte que les caractères d’un code boursier.
 
-`crates/shade-core/src/config.rs` ligne 399
+`crates/shade-core/src/config.rs` ligne 444
 
 ```rust
 pub fn is_symbol(s: &str) -> bool {
@@ -4432,7 +4433,7 @@ pub fn is_symbol(s: &str) -> bool {
 
 Accents et teintes proposés dans les menus de toutes les applications.
 
-`crates/shade-core/src/config.rs` ligne 163
+`crates/shade-core/src/config.rs` ligne 187
 
 ```rust
 pub const ACCENTS: [(&str, &str); 9] = [
@@ -4452,7 +4453,7 @@ pub const ACCENTS: [(&str, &str); 9] = [
 
 Écrit un fichier temporaire puis le renomme, pour ne jamais laisser de réglages à moitié écrits.
 
-`crates/shade-core/src/config.rs` ligne 357
+`crates/shade-core/src/config.rs` ligne 402
 
 ```rust
 pub fn write_json<T: Serialize>(v: &T, path: &Path) -> Result<(), ConfigError> {
@@ -4470,7 +4471,7 @@ pub fn write_json<T: Serialize>(v: &T, path: &Path) -> Result<(), ConfigError> {
 
 Touche, retouche, presse-papiers, fichier et dossier. Si rien n’est enregistré, la copie reste active.
 
-`crates/shade-core/src/config.rs` ligne 220
+`crates/shade-core/src/config.rs` ligne 244
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4488,12 +4489,15 @@ pub struct Snips {
 
 Remet les modules en place et apporte la police du style, sauf si l’utilisateur en a choisi une autre.
 
-`crates/shade-core/src/config.rs` ligne 347
+`crates/shade-core/src/config.rs` ligne 389
 
 ```rust
 pub fn wear(&mut self, s: Style) {
-    self.style = s;
-    self.modules.iter_mut().for_each(|p| (p.style, p.position) = (None, None));
+    let was = std::mem::replace(&mut self.style, s);
+    for p in &mut self.modules {
+        let from = p.style.take().unwrap_or(was);
+        p.swap(from, s);
+    }
     if matches!(self.police.as_str(), "doto" | "dmsans") {
         self.police = if matches!(s, Style::Filament | Style::Capsule) { "dmsans" } else { "doto" }.into();
     }
@@ -4504,7 +4508,7 @@ pub fn wear(&mut self, s: Style) {
 
 Le choix du module passe avant le choix général, qui passe avant celui du style.
 
-`crates/shade-core/src/config.rs` ligne 342
+`crates/shade-core/src/config.rs` ligne 384
 
 ```rust
 pub fn bare(&self, p: &Placement) -> bool {
@@ -4516,7 +4520,7 @@ pub fn bare(&self, p: &Placement) -> bool {
 
 EUR/PLN, ou les signes des monnaies, traduits vers le code attendu par la source des cours, et l’inverse à l’affichage.
 
-`crates/shade-core/src/config.rs` ligne 374
+`crates/shade-core/src/config.rs` ligne 419
 
 ```rust
 pub fn to_symbol(s: &str) -> String {
@@ -4532,6 +4536,57 @@ pub fn to_symbol(s: &str) -> String {
         }
     };
 …
+```
+
+### [CFG-22] Emplacement retenu
+
+Écran et position d’un module pour un style.
+
+`crates/shade-core/src/config.rs` ligne 138
+
+```rust
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spot {
+    pub ecran: Option<String>,
+    pub position: (f32, f32),
+}
+```
+
+### [CFG-23] Passage d’un style à l’autre
+
+Retient l’emplacement du style quitté et reprend celui du style choisi.
+
+`crates/shade-core/src/config.rs` ligne 154
+
+```rust
+fn swap(&mut self, from: Style, to: Style) {
+    if from == to {
+        return;
+    }
+    match self.position.take() {
+        Some(position) => self.places.insert(from, Spot { ecran: self.ecran.clone(), position }),
+        None => self.places.remove(&from),
+    };
+    if let Some(s) = self.places.get(&to) {
+        (self.ecran, self.position) = (s.ecran.clone(), Some(s.position));
+    }
+}
+```
+
+### [CFG-24] Style et emplacement d’un module
+
+Changement de style d’un seul module, et remise en place automatique pour le style en cours.
+
+`crates/shade-core/src/config.rs` ligne 367
+
+```rust
+pub fn dress(&mut self, i: usize, s: Option<Style>) {
+    let base = self.style;
+    if let Some(p) = self.modules.get_mut(i) {
+        let from = std::mem::replace(&mut p.style, s).unwrap_or(base);
+        p.swap(from, s.unwrap_or(base));
+    }
+}
 ```
 
 
@@ -5438,6 +5493,9 @@ Cercles le long des bords de l’écran.
 ```rust
 fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
     let gap = 6.0;
+    let disc = ids.iter().map(|i| items[*i].w.min(items[*i].h)).fold(f32::MAX, f32::min);
+    let disks = ids.iter().map(|i| items[*i]).find(|t| t.kind == Kind::Disk);
+    let floor = |x: f32| disks.filter(|t| x < (area.w + t.w) / 2.0 + gap).map_or(area.h, |t| area.h - t.h - 2.0 * gap);
     let (mut right, mut down, mut left) = (area.w, None, gap);
     for &i in ids {
         let it = items[i];
@@ -5445,9 +5503,6 @@ fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
             Kind::Clock => out[i] = (gap, gap),
             Kind::System => {
                 left = gap + it.w + gap;
-                out[i] = (gap, 2.0 * gap + it.w);
-            }
-            Kind::Disk => out[i] = ((area.w - it.w) / 2.0, area.h - it.h - gap),
 …
 ```
 
@@ -5455,7 +5510,7 @@ fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
 
 Colle un module au bord de l’écran ou d’un autre module proche.
 
-`crates/shade-core/src/layout.rs` ligne 134
+`crates/shade-core/src/layout.rs` ligne 137
 
 ```rust
 pub fn snap(v: f32, size: f32, limit: f32, others: &[(f32, f32)]) -> f32 {
@@ -5477,7 +5532,7 @@ pub fn snap(v: f32, size: f32, limit: f32, others: &[(f32, f32)]) -> f32 {
 
 Modules empilés depuis un bord, avec une nouvelle colonne quand la hauteur manque. Le style Filament laisse la place des icônes du bureau à gauche.
 
-`crates/shade-core/src/layout.rs` ligne 95
+`crates/shade-core/src/layout.rs` ligne 98
 
 ```rust
 fn columns(area: Area, items: &[Item], ids: &[usize], (margin, top, gap): (f32, f32, f32), right: bool, out: &mut [(f32, f32)]) {
@@ -5497,7 +5552,7 @@ fn columns(area: Area, items: &[Item], ids: &[usize], (margin, top, gap): (f32, 
 
 Une rangée centrée en haut, le reste en colonne à droite.
 
-`crates/shade-core/src/layout.rs` ligne 108
+`crates/shade-core/src/layout.rs` ligne 111
 
 ```rust
 fn capsule(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
@@ -5613,7 +5668,7 @@ pub struct Snapshot {
 
 Couleur du texte, accent et logo.
 
-`crates/shade-core/src/modules.rs` ligne 99
+`crates/shade-core/src/modules.rs` ligne 100
 
 ```rust
 pub struct Look {
@@ -5629,13 +5684,14 @@ pub struct Look {
 
 Nombre de cercles d’un module en style Orbit.
 
-`crates/shade-core/src/modules.rs` ligne 132
+`crates/shade-core/src/modules.rs` ligne 133
 
 ```rust
 pub fn discs(k: Kind, drives: usize) -> usize {
     match k {
         Kind::Clock | Kind::System => 3,
         Kind::Disk => drives.clamp(1, 6),
+        Kind::Stocks => drives.clamp(1, 20),
         Kind::Usage => 2,
         _ => 1,
     }
@@ -5646,7 +5702,7 @@ pub fn discs(k: Kind, drives: usize) -> usize {
 
 Taille d’un module en unités de maquette.
 
-`crates/shade-core/src/modules.rs` ligne 142
+`crates/shade-core/src/modules.rs` ligne 162
 
 ```rust
 pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
@@ -5658,9 +5714,9 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
                 Kind::Sites => 330.0,
                 Kind::System => 440.0,
                 Kind::Rss => 440.0,
-                Kind::Ip | Kind::Stocks | Kind::Usage | Kind::Buddy => 230.0,
+                Kind::Stocks => 230.0 * columns(drives, 4),
+                Kind::Ip | Kind::Usage | Kind::Buddy => 230.0,
                 _ => 200.0,
-            },
 …
 ```
 
@@ -5668,7 +5724,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
 
 Formes de verre d’un module, à l’échelle de l’écran.
 
-`crates/shade-core/src/modules.rs` ligne 197
+`crates/shade-core/src/modules.rs` ligne 218
 
 ```rust
 pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
@@ -5679,10 +5735,10 @@ pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
         }
         Style::Orbit => (0..discs(k, drives))
             .map(|i| {
-                let d = (i as f32 * (DISC + GAP) + DISC / 2.0) * scale;
-                let c = DISC / 2.0 * scale;
-                if k == Kind::System { Shape::Disc { x: c, y: d, r: c } } else { Shape::Disc { x: d, y: c, r: c } }
+                let ((x, y), r) = (orb(k, i), DISC / 2.0);
+                Shape::Disc { x: (x + r) * scale, y: (y + r) * scale, r: r * scale }
             })
+            .collect(),
 …
 ```
 
@@ -5690,7 +5746,7 @@ pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
 
 Modules redessinés en continu quand il y a du son.
 
-`crates/shade-core/src/modules.rs` ligne 249
+`crates/shade-core/src/modules.rs` ligne 269
 
 ```rust
 pub fn animated(k: Kind) -> bool {
@@ -5702,7 +5758,7 @@ pub fn animated(k: Kind) -> bool {
 
 Point d’entrée du dessin.
 
-`crates/shade-core/src/modules.rs` ligne 275
+`crates/shade-core/src/modules.rs` ligne 295
 
 ```rust
 pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: &Look) {
@@ -5724,7 +5780,7 @@ pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: 
 
 Contexte de dessin d’un module.
 
-`crates/shade-core/src/modules.rs` ligne 350
+`crates/shade-core/src/modules.rs` ligne 370
 
 ```rust
 struct Pen<'a, 'b> {
@@ -5739,7 +5795,7 @@ struct Pen<'a, 'b> {
 
 Débit lisible.
 
-`crates/shade-core/src/modules.rs` ligne 362
+`crates/shade-core/src/modules.rs` ligne 382
 
 ```rust
 pub fn rate(bytes: f32) -> String {
@@ -5758,7 +5814,7 @@ pub fn rate(bytes: f32) -> String {
 
 Coupe un texte trop long.
 
-`crates/shade-core/src/modules.rs` ligne 374
+`crates/shade-core/src/modules.rs` ligne 394
 
 ```rust
 pub fn clip(t: &str, n: usize) -> String {
@@ -5770,7 +5826,7 @@ pub fn clip(t: &str, n: usize) -> String {
 
 Répartit un texte sur quelques lignes.
 
-`crates/shade-core/src/modules.rs` ligne 379
+`crates/shade-core/src/modules.rs` ligne 399
 
 ```rust
 pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
@@ -5792,7 +5848,7 @@ pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
 
 Titre d’un module et son trait d’accent.
 
-`crates/shade-core/src/modules.rs` ligne 434
+`crates/shade-core/src/modules.rs` ligne 455
 
 ```rust
 fn title(&mut self, x: f32, y: f32, t: &str) {
@@ -5806,7 +5862,7 @@ fn title(&mut self, x: f32, y: f32, t: &str) {
 
 Jauge en anneau.
 
-`crates/shade-core/src/modules.rs` ligne 441
+`crates/shade-core/src/modules.rs` ligne 462
 
 ```rust
 fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
@@ -5819,7 +5875,7 @@ fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
 
 Six anneaux qui s’ouvrent depuis le bas, ou depuis le haut en variante inversée.
 
-`crates/shade-core/src/modules.rs` ligne 447
+`crates/shade-core/src/modules.rs` ligne 468
 
 ```rust
 fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
@@ -5836,7 +5892,7 @@ fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
 
 Cinq colonnes en miroir sur neuf niveaux (Vox Box).
 
-`crates/shade-core/src/modules.rs` ligne 457
+`crates/shade-core/src/modules.rs` ligne 478
 
 ```rust
 fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) {
@@ -5858,7 +5914,7 @@ fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) 
 
 Message affiché quand une donnée distante manque.
 
-`crates/shade-core/src/modules.rs` ligne 475
+`crates/shade-core/src/modules.rs` ligne 496
 
 ```rust
 fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
@@ -5879,13 +5935,13 @@ fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
 
 Dessin d’un module en style Monolith.
 
-`crates/shade-core/src/modules.rs` ligne 502
+`crates/shade-core/src/modules.rs` ligne 523
 
 ```rust
 fn tile(&mut self, k: Kind) {
     let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
     let soft = fg.alpha(0.75);
-    let (w, _) = size(k, Style::Monolith, d.drives.len());
+    let (w, _) = size(k, Style::Monolith, count(k, d));
     let m = w / 2.0;
     match k {
         Kind::Clock if self.v == 1 => {
@@ -5901,7 +5957,7 @@ fn tile(&mut self, k: Kind) {
 
 Avancement, anneaux sonores et bouton de lecture.
 
-`crates/shade-core/src/modules.rs` ligne 781
+`crates/shade-core/src/modules.rs` ligne 810
 
 ```rust
 fn target(&mut self, x: f32, y: f32, t: &Track) {
@@ -5921,7 +5977,7 @@ fn target(&mut self, x: f32, y: f32, t: &Track) {
 
 Petite courbe d’historique.
 
-`crates/shade-core/src/modules.rs` ligne 794
+`crates/shade-core/src/modules.rs` ligne 823
 
 ```rust
 fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: Color, floor: f32) {
@@ -5940,16 +5996,16 @@ fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: C
 
 Dessin d’un module en style Orbit.
 
-`crates/shade-core/src/modules.rs` ligne 835
+`crates/shade-core/src/modules.rs` ligne 864
 
 ```rust
 fn orbit(&mut self, k: Kind) {
     let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
     let soft = fg.alpha(0.75);
     let keep = self.c.t;
-    for i in 0..discs(k, d.drives.len()) {
-        let off = i as f32 * (DISC + GAP);
-        self.c.t = if k == Kind::System { keep.pre_translate(0.0, off) } else { keep.pre_translate(off, 0.0) };
+    for i in 0..discs(k, count(k, d)) {
+        let (x, y) = orb(k, i);
+        self.c.t = keep.pre_translate(x, y);
         match k {
             Kind::Clock => {
                 let (n, v) = [("Heures", d.now.hour), ("Minutes", d.now.minute), ("Secondes", d.now.second)][i];
@@ -5962,7 +6018,7 @@ fn orbit(&mut self, k: Kind) {
 
 État d’une donnée distante, sans son contenu.
 
-`crates/shade-core/src/modules.rs` ligne 1046
+`crates/shade-core/src/modules.rs` ligne 1074
 
 ```rust
 pub fn kind(&self) -> Remote<()> {
@@ -5979,7 +6035,7 @@ pub fn kind(&self) -> Remote<()> {
 
 Charge le logo et en prépare une version sombre pour les teintes claires.
 
-`crates/shade-core/src/modules.rs` ligne 109
+`crates/shade-core/src/modules.rs` ligne 110
 
 ```rust
 pub fn new(png: &[u8]) -> Self {
@@ -5997,7 +6053,7 @@ pub fn new(png: &[u8]) -> Self {
 
 Modules dont une partie bouge en continu.
 
-`crates/shade-core/src/modules.rs` ligne 270
+`crates/shade-core/src/modules.rs` ligne 290
 
 ```rust
 pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
@@ -6009,7 +6065,7 @@ pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
 
 Courbe du réseau qui glisse entre deux mesures.
 
-`crates/shade-core/src/modules.rs` ligne 806
+`crates/shade-core/src/modules.rs` ligne 835
 
 ```rust
 fn flow(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], col: Color) {
@@ -6031,7 +6087,7 @@ fn flow(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], col: Color) {
 
 Additionne les programmes par moteur, puis garde le moteur le plus chargé, comme le Gestionnaire des tâches.
 
-`crates/shade-core/src/modules.rs` ligne 254
+`crates/shade-core/src/modules.rs` ligne 274
 
 ```rust
 pub fn busiest(engines: impl IntoIterator<Item = (String, f64)>) -> f32 {
@@ -6048,7 +6104,7 @@ pub fn busiest(engines: impl IntoIterator<Item = (String, f64)>) -> f32 {
 
 Fréquence de l’écran divisée par un nombre entier, sans dépasser 75 images par seconde : l’animation reste régulière.
 
-`crates/shade-core/src/modules.rs` ligne 264
+`crates/shade-core/src/modules.rs` ligne 284
 
 ```rust
 pub fn beat(hz: u32) -> u32 {
@@ -6061,7 +6117,7 @@ pub fn beat(hz: u32) -> u32 {
 
 Pourcentage, ou un tiret si aucun relevé n’est valable.
 
-`crates/shade-core/src/modules.rs` ligne 1036
+`crates/shade-core/src/modules.rs` ligne 1064
 
 ```rust
 fn gauge(&self, g: Option<Gauge>) -> (String, f32, Color) {
@@ -6076,7 +6132,7 @@ fn gauge(&self, g: Option<Gauge>) -> (String, f32, Color) {
 
 Accent, orange dès 75 %, rouge dès 90 %.
 
-`crates/shade-core/src/modules.rs` ligne 1057
+`crates/shade-core/src/modules.rs` ligne 1085
 
 ```rust
 pub fn level(p: f32, accent: Color) -> Color {
@@ -6092,7 +6148,7 @@ pub fn level(p: f32, accent: Color) -> Color {
 
 Niveau d’un disque, plein ou découpé.
 
-`crates/shade-core/src/modules.rs` ligne 1011
+`crates/shade-core/src/modules.rs` ligne 1039
 
 ```rust
 fn meter(&mut self, x: f32, y: f32, w: f32, v: f32, col: Color) {
@@ -6114,7 +6170,7 @@ fn meter(&mut self, x: f32, y: f32, w: f32, v: f32, col: Color) {
 
 Vert, ambre, rouge ou gris selon l’état d’un service.
 
-`crates/shade-core/src/modules.rs` ligne 1026
+`crates/shade-core/src/modules.rs` ligne 1054
 
 ```rust
 fn health(&self, h: Health) -> Color {
@@ -6131,7 +6187,7 @@ fn health(&self, h: Health) -> Color {
 
 Place le compagnon dans la dalle ou le cercle.
 
-`crates/shade-core/src/modules.rs` ligne 1003
+`crates/shade-core/src/modules.rs` ligne 1031
 
 ```rust
 fn buddy(&mut self, x: f32, y: f32) {
@@ -6146,7 +6202,7 @@ fn buddy(&mut self, x: f32, y: f32) {
 
 Verre, film ou presque rien selon le style. Sans fond, un voile invisible garde le module saisissable à la souris.
 
-`crates/shade-core/src/modules.rs` ligne 218
+`crates/shade-core/src/modules.rs` ligne 238
 
 ```rust
 pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Kind, s: Style, drives: usize, bare: bool, g: &Glass, scale: f32) {
@@ -6163,7 +6219,7 @@ pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Ki
 
 Sans fond, elle suit l’image placée juste derrière le module.
 
-`crates/shade-core/src/modules.rs` ligne 228
+`crates/shade-core/src/modules.rs` ligne 248
 
 ```rust
 pub fn ink(bare: bool, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &Glass) -> Color {
@@ -6176,7 +6232,7 @@ pub fn ink(bare: bool, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &
 
 Article ou service visé, pour les styles en liste.
 
-`crates/shade-core/src/modules.rs` ligne 234
+`crates/shade-core/src/modules.rs` ligne 254
 
 ```rust
 pub fn row(k: Kind, s: Style, y: f32) -> Option<usize> {
@@ -6198,7 +6254,7 @@ pub fn row(k: Kind, s: Style, y: f32) -> Option<usize> {
 
 Processeur, mémoire, carte vidéo et adresses, communes aux styles.
 
-`crates/shade-core/src/modules.rs` ligne 290
+`crates/shade-core/src/modules.rs` ligne 310
 
 ```rust
 fn machine(d: &Snapshot) -> [(&'static str, Option<f32>, &str); 3] {
@@ -6210,7 +6266,7 @@ fn machine(d: &Snapshot) -> [(&'static str, Option<f32>, &str); 3] {
 
 Sept bandes de son réparties sur un nombre libre de barres.
 
-`crates/shade-core/src/modules.rs` ligne 304
+`crates/shade-core/src/modules.rs` ligne 324
 
 ```rust
 fn blend(lv: Levels, i: usize, n: usize) -> f32 {
@@ -6226,7 +6282,7 @@ fn blend(lv: Levels, i: usize, n: usize) -> f32 {
 
 Texte court d’un service absent ou en cours de lecture.
 
-`crates/shade-core/src/modules.rs` ligne 330
+`crates/shade-core/src/modules.rs` ligne 350
 
 ```rust
 fn waiting(s: &Remote<()>) -> (&'static str, &'static str) {
@@ -6242,7 +6298,7 @@ fn waiting(s: &Remote<()>) -> (&'static str, &'static str) {
 
 Texte et couleur de l’état en cours.
 
-`crates/shade-core/src/modules.rs` ligne 339
+`crates/shade-core/src/modules.rs` ligne 359
 
 ```rust
 fn working(u: &Usage, now: u64, fg: Color, ac: Color) -> (&'static str, Color) {
@@ -6253,6 +6309,35 @@ fn working(u: &Usage, now: u64, fg: Color, ac: Color) -> (&'static str, Color) {
         Some(_) => ("Terminé", Color::GREEN),
         None => ("Au repos", fg.alpha(0.4)),
     }
+}
+```
+
+### [MOD-43] Nombre d’éléments d’un module
+
+Disques ou valeurs de bourse suivies : la taille du module en dépend.
+
+`crates/shade-core/src/modules.rs` ligne 144
+
+```rust
+pub fn count(k: Kind, d: &Snapshot) -> usize {
+    if k == Kind::Stocks { d.tickers } else { d.drives.len() }
+}
+```
+
+### [MOD-44] Tableau des valeurs
+
+Chaque valeur garde sa place, une colonne s’ajoute quand la hauteur manque.
+
+`crates/shade-core/src/modules.rs` ligne 800
+
+```rust
+fn board(&mut self, v: &[Quote], rows: usize, (dx, dy): (f32, f32), row: impl Fn(&mut Self, &Quote, bool)) {
+    let keep = self.c.t;
+    for (i, q) in v.iter().enumerate().take(self.d.tickers.min(20)) {
+        self.c.t = keep.pre_translate((i / rows) as f32 * dx, (i % rows) as f32 * dy);
+        row(self, q, q.change >= 0.0);
+    }
+    self.c.t = keep;
 }
 ```
 
@@ -6408,7 +6493,7 @@ fn rebuild(&mut self) {
 
 Crée, place et affiche une fenêtre par module visible. Un écran absent renvoie le module sur l’écran principal sans modifier le réglage.
 
-`crates/shade-win/src/bureau/app.rs` ligne 268
+`crates/shade-win/src/bureau/app.rs` ligne 272
 
 ```rust
 fn layout(&mut self) {
@@ -6430,7 +6515,7 @@ fn layout(&mut self) {
 
 N’ouvre le son et le micro que si un module visible en a besoin.
 
-`crates/shade-win/src/bureau/app.rs` ligne 334
+`crates/shade-win/src/bureau/app.rs` ligne 338
 
 ```rust
 fn listen(&self) {
@@ -6444,21 +6529,21 @@ fn listen(&self) {
 
 Prépare le verre d’un module à sa position.
 
-`crates/shade-win/src/bureau/app.rs` ligne 341
+`crates/shade-win/src/bureau/app.rs` ligne 345
 
 ```rust
 fn glaze(&mut self, n: usize) {
+    let many = self.many(self.cfg.modules[self.modules[n].index].module);
     let m = &mut self.modules[n];
     let p = &self.cfg.modules[m.index];
     let (style, bare) = (self.cfg.style_of(p), self.cfg.bare(p));
-    let (w, h) = size(p.module, style, self.drives);
+    let (w, h) = size(p.module, style, many);
     let Some(mut pix) = Pixmap::new((w * m.scale).ceil() as u32, (h * m.scale).ceil() as u32) else { return };
     let r = self.monitors.get(m.screen).map(|s| s.rect).unwrap_or_default();
     let origin = ((m.at.0 - r.left) as f32, (m.at.1 - r.top) as f32);
     let back = self.backs.get(m.screen).and_then(Option::as_deref);
-    base(&mut pix, back, origin, p.module, style, self.drives, bare, &self.cfg.verre, m.scale);
+    base(&mut pix, back, origin, p.module, style, many, bare, &self.cfg.verre, m.scale);
     m.ink = ink(bare, back, (origin.0, origin.1, pix.width() as f32, pix.height() as f32), &self.cfg.verre);
-    m.glass = pix;
 …
 ```
 
@@ -6466,7 +6551,7 @@ fn glaze(&mut self, n: usize) {
 
 Dessine un module sur son verre et l’envoie à l’écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 356
+`crates/shade-win/src/bureau/app.rs` ligne 361
 
 ```rust
 fn paint(&mut self, n: usize) {
@@ -6478,9 +6563,9 @@ fn paint(&mut self, n: usize) {
     let Ok(mut s) = self.snap.lock().map(|s| s.clone()) else { return };
     s.phase = self.born.elapsed().as_secs_f32() % 3600.0;
     s.drives.resize_with(self.drives, Default::default);
+    s.tickers = self.cfg.bourse.valeurs.len();
     s.media = self.output.levels(Source::Output, p.variante);
     s.mic = self.input.levels(Source::Input, p.variante);
-    m.shown = if p.module == Kind::Mic { s.mic } else { s.media };
 …
 ```
 
@@ -6488,7 +6573,7 @@ fn paint(&mut self, n: usize) {
 
 Trente fois par seconde : ne redessine que ce qui a changé, et suspend les animations pendant un jeu ou une vidéo en plein écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 379
+`crates/shade-win/src/bureau/app.rs` ligne 385
 
 ```rust
 fn tick(&mut self) {
@@ -6510,7 +6595,7 @@ fn tick(&mut self) {
 
 Heure, volume, nombre de disques, fichier de réglages et fond d’écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 436
+`crates/shade-win/src/bureau/app.rs` ligne 442
 
 ```rust
 fn each_second(&mut self, now: Moment) {
@@ -6532,7 +6617,7 @@ fn each_second(&mut self, now: Moment) {
 
 Applique un fichier de réglages modifié à la main.
 
-`crates/shade-win/src/bureau/app.rs` ligne 487
+`crates/shade-win/src/bureau/app.rs` ligne 493
 
 ```rust
 fn reload(&mut self) {
@@ -6553,7 +6638,7 @@ fn reload(&mut self) {
 
 Garde les modules au niveau du bureau, y compris avec « Afficher le bureau ».
 
-`crates/shade-win/src/bureau/app.rs` ligne 530
+`crates/shade-win/src/bureau/app.rs` ligne 536
 
 ```rust
 fn sink(&mut self) {
@@ -6575,7 +6660,7 @@ fn sink(&mut self) {
 
 Déplace un module, avec l’aimant.
 
-`crates/shade-win/src/bureau/app.rs` ligne 558
+`crates/shade-win/src/bureau/app.rs` ligne 564
 
 ```rust
 fn drag_to(&mut self, h: HWND, p: POINT) {
@@ -6597,7 +6682,7 @@ fn drag_to(&mut self, h: HWND, p: POINT) {
 
 Enregistre la nouvelle position.
 
-`crates/shade-win/src/bureau/app.rs` ligne 607
+`crates/shade-win/src/bureau/app.rs` ligne 613
 
 ```rust
 fn drop_at(&mut self, h: HWND) -> Option<usize> {
@@ -6619,7 +6704,7 @@ fn drop_at(&mut self, h: HWND) -> Option<usize> {
 
 Applique un choix du menu.
 
-`crates/shade-win/src/bureau/app.rs` ligne 622
+`crates/shade-win/src/bureau/app.rs` ligne 628
 
 ```rust
 fn apply(&mut self, index: Option<usize>, a: Action) {
@@ -6627,7 +6712,7 @@ fn apply(&mut self, index: Option<usize>, a: Action) {
     let own = index.and_then(|i| c.modules.get_mut(i));
     match a {
         Action::Variant(v) => own.into_iter().for_each(|p| p.variante = v),
-        Action::ModuleStyle(s) => own.into_iter().for_each(|p| (p.style, p.position) = (s, None)),
+        Action::ModuleStyle(s) => index.into_iter().for_each(|i| c.dress(i, s)),
         Action::ModuleBack(b) => own.into_iter().for_each(|p| p.fond = b),
         Action::Back(b) => {
             c.fond = b;
@@ -6641,7 +6726,7 @@ fn apply(&mut self, index: Option<usize>, a: Action) {
 
 Coupe le son ou le micro, met en pause, ouvre un titre.
 
-`crates/shade-win/src/bureau/app.rs` ligne 657
+`crates/shade-win/src/bureau/app.rs` ligne 663
 
 ```rust
 fn click(&mut self, index: usize) {
@@ -6663,7 +6748,7 @@ fn click(&mut self, index: usize) {
 
 Titre du flux RSS sous la souris.
 
-`crates/shade-win/src/bureau/app.rs` ligne 676
+`crates/shade-win/src/bureau/app.rs` ligne 682
 
 ```rust
 fn headline(&self, index: usize, y: f32) -> Option<Headline> {
@@ -6681,7 +6766,7 @@ fn headline(&self, index: usize, y: f32) -> Option<Headline> {
 
 Fenêtre transparente, sans bouton dans la barre des tâches et qui ne prend pas le focus.
 
-`crates/shade-win/src/bureau/app.rs` ligne 717
+`crates/shade-win/src/bureau/app.rs` ligne 723
 
 ```rust
 fn window() -> Option<HWND> {
@@ -6697,7 +6782,7 @@ fn window() -> Option<HWND> {
 
 Détecte un jeu, une présentation ou une vidéo en plein écran.
 
-`crates/shade-win/src/bureau/app.rs` ligne 726
+`crates/shade-win/src/bureau/app.rs` ligne 732
 
 ```rust
 fn covered(m: &Monitor) -> bool {
@@ -6718,7 +6803,7 @@ fn covered(m: &Monitor) -> bool {
 
 Détecte que Windows a placé le bureau devant les autres fenêtres.
 
-`crates/shade-win/src/bureau/app.rs` ligne 761
+`crates/shade-win/src/bureau/app.rs` ligne 767
 
 ```rust
 fn desktop_raised() -> Option<HWND> {
@@ -6740,7 +6825,7 @@ fn desktop_raised() -> Option<HWND> {
 
 Affiche le menu et traite les choix qui demandent une saisie.
 
-`crates/shade-win/src/bureau/app.rs` ligne 791
+`crates/shade-win/src/bureau/app.rs` ligne 797
 
 ```rust
 fn open_menu(h: HWND) {
@@ -6762,7 +6847,7 @@ fn open_menu(h: HWND) {
 
 Messages Windows reçus par les modules.
 
-`crates/shade-win/src/bureau/app.rs` ligne 823
+`crates/shade-win/src/bureau/app.rs` ligne 829
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -6784,7 +6869,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Suit la souris même hors de la fenêtre pendant un déplacement.
 
-`crates/shade-win/src/bureau/app.rs` ligne 594
+`crates/shade-win/src/bureau/app.rs` ligne 600
 
 ```rust
 fn follow(&mut self) {
@@ -6804,7 +6889,7 @@ fn follow(&mut self) {
 
 Redessine les modules animés au rythme de l’écran, sauf s’ils sont cachés.
 
-`crates/shade-win/src/bureau/app.rs` ligne 399
+`crates/shade-win/src/bureau/app.rs` ligne 405
 
 ```rust
 fn pulse(&mut self) {
@@ -6826,7 +6911,7 @@ fn pulse(&mut self) {
 
 Suit le rafraîchissement de l’écran pendant une animation, et ralentit sinon.
 
-`crates/shade-win/src/bureau/app.rs` ligne 742
+`crates/shade-win/src/bureau/app.rs` ligne 748
 
 ```rust
 fn pace(root: HWND, want: Arc<AtomicBool>, idle: Arc<AtomicBool>) {
@@ -6859,7 +6944,7 @@ pub struct Life(u64);
 
 Pose les modules juste au-dessus du bureau de SHADE.
 
-`crates/shade-win/src/bureau/app.rs` ligne 501
+`crates/shade-win/src/bureau/app.rs` ligne 507
 
 ```rust
 fn settle(&self) {
@@ -6881,7 +6966,7 @@ fn settle(&self) {
 
 Adresse web à ouvrir au clic.
 
-`crates/shade-win/src/bureau/app.rs` ligne 687
+`crates/shade-win/src/bureau/app.rs` ligne 693
 
 ```rust
 fn site(&self, index: usize, y: f32) -> Option<String> {
@@ -6903,7 +6988,7 @@ fn site(&self, index: usize, y: f32) -> Option<String> {
 
 Respecte le réglage de Windows qui coupe les animations.
 
-`crates/shade-win/src/bureau/app.rs` ligne 710
+`crates/shade-win/src/bureau/app.rs` ligne 716
 
 ```rust
 fn calm() -> bool {
@@ -6917,7 +7002,7 @@ fn calm() -> bool {
 
 Redessine deux modules à la fois, l’horloge d’abord, au lieu de tous d’un coup chaque seconde.
 
-`crates/shade-win/src/bureau/app.rs` ligne 475
+`crates/shade-win/src/bureau/app.rs` ligne 481
 
 ```rust
 fn catch_up(&mut self) {
@@ -6950,7 +7035,7 @@ struct Robe {
 
 Ne déplace pas les modules s’ils sont déjà posés sur le bureau.
 
-`crates/shade-win/src/bureau/app.rs` ligne 466
+`crates/shade-win/src/bureau/app.rs` ligne 472
 
 ```rust
 fn stacked(&self, desk: HWND) -> bool {
@@ -7943,7 +8028,7 @@ fn quotes(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
         .bourse
         .valeurs
         .iter()
-        .filter_map(|s| feeds::parse_quote(&get(&format!("https://query1.finance.yahoo.com/v8/finance/chart/{}?range=1d&interval=15m", encode(s))).ok()?).ok())
+        .map(|s| {
 …
 ```
 
@@ -7951,7 +8036,7 @@ fn quotes(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
 
 ipify, désactivé par défaut.
 
-`crates/shade-win/src/bureau/services.rs` ligne 229
+`crates/shade-win/src/bureau/services.rs` ligne 246
 
 ```rust
 fn address(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
@@ -7972,7 +8057,7 @@ fn address(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
 
 Vérifie toutes les adresses en même temps, sur un fil à part, et garde leur historique.
 
-`crates/shade-win/src/bureau/services.rs` ligne 243
+`crates/shade-win/src/bureau/services.rs` ligne 260
 
 ```rust
 fn sites(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
@@ -7994,7 +8079,7 @@ fn sites(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
 
 Page web ou port : temps de réponse, ou raison de l’échec.
 
-`crates/shade-win/src/bureau/services.rs` ligne 277
+`crates/shade-win/src/bureau/services.rs` ligne 294
 
 ```rust
 fn test(p: &Probe) -> (Health, String) {

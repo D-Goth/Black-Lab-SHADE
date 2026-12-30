@@ -68,6 +68,9 @@ fn monolith(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
 // [LAY-05]
 fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
     let gap = 6.0;
+    let disc = ids.iter().map(|i| items[*i].w.min(items[*i].h)).fold(f32::MAX, f32::min);
+    let disks = ids.iter().map(|i| items[*i]).find(|t| t.kind == Kind::Disk);
+    let floor = |x: f32| disks.filter(|t| x < (area.w + t.w) / 2.0 + gap).map_or(area.h, |t| area.h - t.h - 2.0 * gap);
     let (mut right, mut down, mut left) = (area.w, None, gap);
     for &i in ids {
         let it = items[i];
@@ -83,8 +86,8 @@ fn orbit(area: Area, items: &[Item], ids: &[usize], out: &mut [(f32, f32)]) {
                 out[i] = (right, gap);
             }
             _ => {
-                let (x, y) = down.map(|(x, y): (f32, f32)| (x.min(area.w - it.w - gap), y)).unwrap_or((area.w - it.w - gap, 2.0 * gap + it.h));
-                let (x, y) = if y + it.h > area.h { (x - it.w - gap, 2.0 * gap + it.h) } else { (x, y) };
+                let (x, y) = down.map(|(x, y): (f32, f32)| (x.min(area.w - it.w - gap), y)).unwrap_or((area.w - it.w - gap, 2.0 * gap + disc));
+                let (x, y) = if y + it.h > floor(x) { (x - it.w - gap, 2.0 * gap + disc) } else { (x, y) };
                 out[i] = (x.max(left), y);
                 down = Some((x, y + it.h + gap));
             }

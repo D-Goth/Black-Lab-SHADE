@@ -6,7 +6,7 @@ use shade_core::config::{Config, Kind, Style};
 use shade_core::feeds::{Forecast, Headline, Quote, Sky};
 use shade_core::glass::Backdrop;
 use shade_core::layout::{Area, Item, arrange};
-use shade_core::modules::{Drive, Look, Moment, Remote, Snapshot, Track, base, draw, ink, size};
+use shade_core::modules::{Drive, Look, Moment, Remote, Snapshot, Track, base, count, draw, ink, size};
 use shade_core::paint::{Canvas, Color, Font};
 use shade_core::spectrum::Levels;
 use shade_core::watch::{Health, Site};
@@ -61,6 +61,8 @@ fn sample() -> Snapshot {
             quote("^FCHI", 8123.4, 0.8, &[1.0, 2.0, 1.5, 3.0, 2.8, 4.0]),
             quote("BTC-EUR", 90412.0, -1.6, &[4.0, 3.6, 3.8, 2.0, 2.4, 1.0]),
             quote("AIR.PA", 201.3, 1.2, &[1.0, 1.4, 1.2, 2.0, 2.4, 2.2]),
+            quote("EUR/USD", 1.0611, -0.2, &[2.0, 2.2, 1.9, 1.7, 1.8, 1.6]),
+            quote("GC=F", 2410.0, 0.4, &[1.0, 1.2, 1.1, 1.5, 1.6, 1.8]),
             quote("EUR/PLN", 4.2518, 0.1, &[2.0, 1.9, 2.1, 2.0, 2.2, 2.1]),
         ]),
         clock: 1_800_000_000,
@@ -75,6 +77,7 @@ fn sample() -> Snapshot {
             )]
             .into(),
         }),
+        tickers: 6,
         sites: Remote::Ready(
             [
                 ("Black-Lab", Health::Up, "42 ms"),
@@ -118,12 +121,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => style == Style::Filament,
     };
     let mut look = Look { accent: Color::hex(&cfg.verre.accent).ok_or("accent")?, ..Look::new(include_bytes!("../../../assets/img/fiole.png")) };
-    let n = snap.drives.len();
     let scale = if style == Style::Orbit { page.height() as f32 / 1200.0 } else { page.width() as f32 / 1920.0 };
     let items: Vec<Item> = Kind::ALL
         .iter()
         .map(|k| {
-            let (w, h) = size(*k, style, n);
+            let (w, h) = size(*k, style, count(*k, &snap));
             Item { kind: *k, style, w: w * scale, h: h * scale }
         })
         .collect();
@@ -131,7 +133,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (it, (x, y)) in items.iter().zip(spots) {
         let mut p = Pixmap::new(it.w.ceil() as u32, it.h.ceil() as u32).ok_or("taille")?;
         let v = variant.min(it.kind.variants().len().max(1) - 1);
-        base(&mut p, Some(&back), (x, y), it.kind, style, n, bare, &cfg.verre, scale);
+        base(&mut p, Some(&back), (x, y), it.kind, style, count(it.kind, &snap), bare, &cfg.verre, scale);
         (look.bare, look.fg) = (bare, ink(bare, Some(&back), (x, y, it.w, it.h), &cfg.verre));
         if it.kind == Kind::Buddy {
             Sprites::fresh(&mut look.buddy, pose.unwrap_or(buddy::mood(&snap).0), (buddy::tall(style, v) * scale).round() as u32);

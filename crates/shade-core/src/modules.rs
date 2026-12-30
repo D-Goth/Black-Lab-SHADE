@@ -87,6 +87,7 @@ pub struct Snapshot {
     pub news: Remote<Vec<Headline>>,
     pub news_at: usize,
     pub quotes: Remote<Vec<Quote>>,
+    pub tickers: usize,
     pub usage: Remote<Usage>,
     pub sites: Remote<Vec<Site>>,
     pub clock: u64,
@@ -134,9 +135,28 @@ pub fn discs(k: Kind, drives: usize) -> usize {
     match k {
         Kind::Clock | Kind::System => 3,
         Kind::Disk => drives.clamp(1, 6),
+        Kind::Stocks => drives.clamp(1, 20),
         Kind::Usage => 2,
         _ => 1,
     }
+}
+
+// [MOD-43]
+pub fn count(k: Kind, d: &Snapshot) -> usize {
+    if k == Kind::Stocks { d.tickers } else { d.drives.len() }
+}
+
+fn orb(k: Kind, i: usize) -> (f32, f32) {
+    let (x, y) = match k {
+        Kind::System => (0, i),
+        Kind::Stocks => (i / 5, i % 5),
+        _ => (i, 0),
+    };
+    (x as f32 * (DISC + GAP), y as f32 * (DISC + GAP))
+}
+
+fn columns(n: usize, rows: usize) -> f32 {
+    n.clamp(1, 20).div_ceil(rows) as f32
 }
 
 // [MOD-08]
@@ -149,15 +169,15 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
                 Kind::Sites => 330.0,
                 Kind::System => 440.0,
                 Kind::Rss => 440.0,
-                Kind::Ip | Kind::Stocks | Kind::Usage | Kind::Buddy => 230.0,
+                Kind::Stocks => 230.0 * columns(drives, 4),
+                Kind::Ip | Kind::Usage | Kind::Buddy => 230.0,
                 _ => 200.0,
             },
             TILE_H,
         ),
         Style::Orbit => {
-            let n = discs(k, drives) as f32;
-            let long = n * DISC + (n - 1.0) * GAP;
-            if k == Kind::System { (DISC, long) } else { (long, DISC) }
+            let far = (0..discs(k, drives)).map(|i| orb(k, i)).fold((0.0f32, 0.0f32), |a, b| (a.0.max(b.0), a.1.max(b.1)));
+            (far.0 + DISC, far.1 + DISC)
         }
         Style::Filament => match k {
             Kind::Clock => (588.0, 196.0),
@@ -173,7 +193,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
             Kind::Ip => (400.0, 176.0),
             Kind::Date => (400.0, 162.0),
             Kind::Rss => (400.0, 238.0),
-            Kind::Stocks => (400.0, 230.0),
+            Kind::Stocks => (400.0 * columns(drives, 8), (22.0 + 52.0 * drives.min(8) as f32).max(92.0)),
             Kind::Buddy => (230.0, TILE_H),
         },
         Style::Capsule => {
@@ -183,7 +203,8 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
         Style::Pellicule => (
             pellicule::PITCH
                 * match k {
-                    Kind::Clock | Kind::Weather | Kind::Stocks | Kind::Usage => 9.0,
+                    Kind::Stocks => 9.0 * columns(drives, 4),
+                    Kind::Clock | Kind::Weather | Kind::Usage => 9.0,
                     Kind::Disk | Kind::System | Kind::Sites => 11.0,
                     Kind::Rss => 13.0,
                     Kind::Mic | Kind::Volume => 7.0,
@@ -203,9 +224,8 @@ pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
         }
         Style::Orbit => (0..discs(k, drives))
             .map(|i| {
-                let d = (i as f32 * (DISC + GAP) + DISC / 2.0) * scale;
-                let c = DISC / 2.0 * scale;
-                if k == Kind::System { Shape::Disc { x: c, y: d, r: c } } else { Shape::Disc { x: d, y: c, r: c } }
+                let ((x, y), r) = (orb(k, i), DISC / 2.0);
+                Shape::Disc { x: (x + r) * scale, y: (y + r) * scale, r: r * scale }
             })
             .collect(),
         Style::Capsule => {
@@ -416,14 +436,15 @@ fn price(q: &Quote) -> String {
     let v = q.price;
     let s = match v {
         1000.0.. => format!("{v:.0}"),
+        _ if v <= 0.0 => return "Introuvable".into(),
         _ if v < 1.0 || v < 100.0 && q.symbol.contains('/') => format!("{v:.4}"),
         _ => format!("{v:.2}"),
     };
-    s.replace('.', ",")
+    format!("{} {}", s.replace('.', ","), q.currency)
 }
 
-fn change(v: f64) -> String {
-    format!("{v:+.1}%").replace('.', ",")
+fn change(q: &Quote) -> String {
+    if q.price > 0.0 { format!("{:+.1}%", q.change).replace('.', ",") } else { String::new() }
 }
 
 impl Pen<'_, '_> {
@@ -503,7 +524,7 @@ impl Pen<'_, '_> {
     fn tile(&mut self, k: Kind) {
         let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
         let soft = fg.alpha(0.75);
-        let (w, _) = size(k, Style::Monolith, d.drives.len());
+        let (w, _) = size(k, Style::Monolith, count(k, d));
         let m = w / 2.0;
         match k {
             Kind::Clock if self.v == 1 => {
@@ -675,15 +696,13 @@ impl Pen<'_, '_> {
                 self.title(m, 30.0, "Bourse");
                 match &d.quotes {
                     Remote::Ready(v) if !v.is_empty() => {
-                        for i in 0..4.min(v.len()) {
-                            let q = &v[(d.news_at + i) % v.len()];
-                            let (y, col) = (72.0 + i as f32 * 48.0, if q.change >= 0.0 { Color::GREEN } else { ac });
-                            self.c.text(16.0, y, 14.0, &clip(&q.symbol, 9), Align::Left, true, fg);
-                            self.c.text(16.0, y + 18.0, 13.0, &format!("{} {}", price(q), q.currency), Align::Left, false, soft);
-                            let lo = q.trend.iter().cloned().fold(f32::MAX, f32::min);
-                            self.spark(112.0, y - 8.0, 46.0, 24.0, &q.trend, 1.6, col, if q.trend.is_empty() { 0.0 } else { lo });
-                            self.c.text(216.0, y + 8.0, 14.0, &change(q.change), Align::Right, true, col);
-                        }
+                        self.board(v, 4, (230.0, 48.0), |p, q, up| {
+                            let col = if up { Color::GREEN } else { ac };
+                            p.c.text(16.0, 72.0, 14.0, &clip(&q.symbol, 9), Align::Left, true, fg);
+                            p.c.text(16.0, 90.0, 13.0, &price(q), Align::Left, false, soft);
+                            p.spark(112.0, 64.0, 46.0, 24.0, &q.trend, 1.6, col, lowest(&q.trend));
+                            p.c.text(216.0, 80.0, 14.0, &change(q), Align::Right, true, col);
+                        });
                     }
                     s => self.state(m, 130.0, "Clic droit, Services", &s.kind()),
                 }
@@ -778,6 +797,16 @@ impl Pen<'_, '_> {
         }
     }
 
+    // [MOD-44]
+    fn board(&mut self, v: &[Quote], rows: usize, (dx, dy): (f32, f32), row: impl Fn(&mut Self, &Quote, bool)) {
+        let keep = self.c.t;
+        for (i, q) in v.iter().enumerate().take(self.d.tickers.min(20)) {
+            self.c.t = keep.pre_translate((i / rows) as f32 * dx, (i % rows) as f32 * dy);
+            row(self, q, q.change >= 0.0);
+        }
+        self.c.t = keep;
+    }
+
     // [MOD-22]
     fn target(&mut self, x: f32, y: f32, t: &Track) {
         let (fg, ac) = (self.l.fg, self.l.accent);
@@ -837,9 +866,9 @@ impl Pen<'_, '_> {
         let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
         let soft = fg.alpha(0.75);
         let keep = self.c.t;
-        for i in 0..discs(k, d.drives.len()) {
-            let off = i as f32 * (DISC + GAP);
-            self.c.t = if k == Kind::System { keep.pre_translate(0.0, off) } else { keep.pre_translate(off, 0.0) };
+        for i in 0..discs(k, count(k, d)) {
+            let (x, y) = orb(k, i);
+            self.c.t = keep.pre_translate(x, y);
             match k {
                 Kind::Clock => {
                     let (n, v) = [("Heures", d.now.hour), ("Minutes", d.now.minute), ("Secondes", d.now.second)][i];
@@ -945,13 +974,12 @@ impl Pen<'_, '_> {
                 }
                 Kind::Stocks => match &d.quotes {
                     Remote::Ready(v) if !v.is_empty() => {
-                        let q = &v[d.news_at % v.len()];
+                        let Some(q) = v.get(i) else { continue };
                         let col = if q.change >= 0.0 { Color::GREEN } else { ac };
                         self.title(80.0, 36.0, &clip(&q.symbol, 10));
-                        self.mid(80.0, 78.0, 26.0, &price(q), true, fg);
-                        let lo = q.trend.iter().cloned().fold(f32::MAX, f32::min);
-                        self.spark(45.0, 88.0, 70.0, 22.0, &q.trend, 1.8, col, if q.trend.is_empty() { 0.0 } else { lo });
-                        self.mid(80.0, 132.0, 16.0, &change(q.change), true, col);
+                        self.mid(80.0, 78.0, if q.price > 0.0 { 26.0 } else { 15.0 }, price(q).split(' ').next().unwrap_or_default(), true, fg);
+                        self.spark(45.0, 88.0, 70.0, 22.0, &q.trend, 1.8, col, lowest(&q.trend));
+                        self.mid(80.0, 132.0, 16.0, &change(q), true, col);
                     }
                     s => {
                         self.title(80.0, 40.0, "Bourse");
@@ -1142,13 +1170,18 @@ mod tests {
         for d in [
             Snapshot::default(),
             Snapshot { drives: vec![Drive::default(); 9], news: Remote::Ready(vec![]), quotes: Remote::Ready(vec![]), ..Default::default() },
+            Snapshot {
+                tickers: 13,
+                quotes: Remote::Ready(vec![Quote { symbol: "EUR/PLN".into(), price: 0.0, change: 0.0, currency: String::new(), trend: vec![] }; 13]),
+                ..Default::default()
+            },
         ] {
             for k in Kind::ALL {
                 for s in Style::ALL {
                     for v in 0..k.variants().len().max(1) {
-                        let (w, h) = size(k, s, d.drives.len());
+                        let (w, h) = size(k, s, count(k, &d));
                         let mut p = Pixmap::new(w as u32, h as u32).unwrap();
-                        base(&mut p, None, (0.0, 0.0), k, s, d.drives.len(), false, &Glass::default(), 1.0);
+                        base(&mut p, None, (0.0, 0.0), k, s, count(k, &d), false, &Glass::default(), 1.0);
                         assert!(p.pixels().iter().any(|c| c.alpha() > 0), "{k:?} {s:?}");
                         draw(&mut Canvas { pix: &mut p, font: &mut f, t: Transform::identity() }, k, s, v, &d, &look);
                     }

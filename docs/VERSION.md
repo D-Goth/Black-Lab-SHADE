@@ -6,7 +6,8 @@ Vue des fenêtres, historique du presse-papiers et trois styles de modules.
 - Historique du presse-papiers au choix, coupé au départ : textes, images et fichiers, recherche et épingles (Win+V)
 - Cet historique reste en mémoire : rien sur le disque, rien d’envoyé, tout s’efface à la fermeture de SHADE
 - Les copies signalées comme privées par votre gestionnaire de mots de passe sont ignorées
-- Module Bourse : devises écrites simplement (EUR/USD, EUR/PLN)
+- Emplacements des modules retenus pour chaque style
+- Module Bourse : toutes les valeurs affichées, chacune à sa place, et devises écrites simplement (EUR/USD, EUR/PLN)
 - Longues listes (polices…) : ascenseur, recherche en tapant, ouverture sur le choix actuel
 - Corrigé : un menu pouvait se refermer aussitôt ouvert, au clic droit sur la barre
 

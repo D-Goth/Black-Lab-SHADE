@@ -4,8 +4,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::Life;
-use shade_core::config::Config;
-use shade_core::feeds::{self, Headline, Place};
+use shade_core::config::{Config, from_symbol};
+use shade_core::feeds::{self, Headline, Place, Quote};
 use shade_core::modules::{Remote, Snapshot};
 use shade_core::watch::{Health, Probe, Site, Target, Watch, judge, probe};
 use windows::Win32::Networking::WinHttp::*;
@@ -219,10 +219,27 @@ fn quotes(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
         .bourse
         .valeurs
         .iter()
-        .filter_map(|s| feeds::parse_quote(&get(&format!("https://query1.finance.yahoo.com/v8/finance/chart/{}?range=1d&interval=15m", encode(s))).ok()?).ok())
+        .map(|s| {
+            let page = get(&format!("https://query1.finance.yahoo.com/v8/finance/chart/{}?range=1d&interval=15m", encode(s))).ok();
+            (s, page.and_then(|p| feeds::parse_quote(&p).ok()))
+        })
         .collect();
     let mut ok = false;
-    put(snap, |s| ok = settle(&mut s.quotes, (!v.is_empty()).then_some(v)));
+    put(snap, |s| {
+        let old = if let Remote::Ready(o) = &s.quotes { o.clone() } else { Vec::new() };
+        let any = v.iter().any(|q| q.1.is_some());
+        let row = |(code, q): (&String, Option<Quote>)| {
+            let symbol = from_symbol(code);
+            q.map(|q| Quote { symbol: symbol.clone(), ..q }).or_else(|| old.iter().find(|o| o.symbol == symbol).cloned()).unwrap_or(Quote {
+                symbol,
+                price: 0.0,
+                change: 0.0,
+                currency: String::new(),
+                trend: Vec::new(),
+            })
+        };
+        ok = settle(&mut s.quotes, any.then(|| v.into_iter().map(row).collect()));
+    });
     due.next(ok, c.bourse.minutes);
 }
 

@@ -416,7 +416,7 @@ fn go(g: Go) {
         Go::Sites => forms::sites(),
         Go::Disks => forms::disks(),
         Go::Ai => dock::app::send(Act::EditAi),
-        Go::Reset => look::change(|c| c.modules.iter_mut().for_each(|p| p.position = None)),
+        Go::Reset => look::change(|c| c.tidy()),
         Go::Wall(on) => forms::wallpaper(on),
         Go::Reel => forms::reel_folder(),
         Go::NextWall if fond::reel().dossier.is_empty() => forms::reel_folder(),

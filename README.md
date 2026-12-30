@@ -207,6 +207,7 @@ Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’ut
 | ↑, ↓, M | Volume, couper le son |
 | F, F11 ou double-clic | Plein écran |
 | Page préc., Page suiv. | Fichier précédent, suivant |
+| I | Copier les informations de lecture (moteur, carte, images affichées), sans nom de fichier |
 
 ## Capture d’écran
 

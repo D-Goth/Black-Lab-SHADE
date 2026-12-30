@@ -121,9 +121,10 @@ ne pas le modifier à la main.
 | [`VIS`](#vis) | Visionneuse d’images (shade-core) | 9 |
 | [`VIF`](#vif) | Visionneuse d’images | 19 |
 | [`LEC`](#lec) | Lecteur (shade-core) | 6 |
-| [`LCT`](#lct) | Lecteur vidéo et audio | 25 |
-| [`LMF`](#lmf) | Lecteur : moteur de Windows | 8 |
-| [`LVL`](#lvl) | Lecteur : moteur de VLC | 8 |
+| [`LCT`](#lct) | Lecteur vidéo et audio | 26 |
+| [`LEI`](#lei) | Lecteur : affichage de l’image | 6 |
+| [`LMF`](#lmf) | Lecteur : moteur de Windows | 9 |
+| [`LVL`](#lvl) | Lecteur : moteur de VLC | 9 |
 | [`MAJ`](#maj) | Mises à jour (shade-core) | 4 |
 | [`MJW`](#mjw) | Mises à jour sous Windows | 10 |
 | [`FND`](#fnd) | Fonds d’écran (shade-core) | 7 |
@@ -21234,7 +21235,7 @@ pub trait Engine {
 
 Fichiers acceptés.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 54
+`crates/shade-win/src/lecteur/mod.rs` ligne 55
 
 ```rust
 pub fn accepts(p: &Path) -> bool {
@@ -21250,7 +21251,7 @@ pub fn accepts(p: &Path) -> bool {
 
 Le lecteur est un processus à part : un décodeur qui plante n’emporte pas la barre.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 68
+`crates/shade-win/src/lecteur/mod.rs` ligne 69
 
 ```rust
 pub fn open(p: &Path) {
@@ -21265,7 +21266,7 @@ pub fn open(p: &Path) {
 
 Ce que montrent les commandes.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 114
+`crates/shade-win/src/lecteur/mod.rs` ligne 116
 
 ```rust
 struct Shown {
@@ -21287,7 +21288,7 @@ struct Shown {
 
 Voisins du fichier ouvert, dans l’ordre des noms.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 179
+`crates/shade-win/src/lecteur/mod.rs` ligne 182
 
 ```rust
 fn siblings(p: &Path) -> Vec<PathBuf> {
@@ -21309,7 +21310,7 @@ fn siblings(p: &Path) -> Vec<PathBuf> {
 
 Un second fichier s’ouvre dans le lecteur déjà ouvert.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 195
+`crates/shade-win/src/lecteur/mod.rs` ligne 198
 
 ```rust
 pub fn main(path: Option<PathBuf>) {
@@ -21331,7 +21332,7 @@ pub fn main(path: Option<PathBuf>) {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 337
+`crates/shade-win/src/lecteur/mod.rs` ligne 340
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -21353,7 +21354,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Boutons.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 502
+`crates/shade-win/src/lecteur/mod.rs` ligne 505
 
 ```rust
 fn press(h: HWND, x: Hit, mouse: bool) {
@@ -21375,7 +21376,7 @@ fn press(h: HWND, x: Hit, mouse: bool) {
 
 Plein écran.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 522
+`crates/shade-win/src/lecteur/mod.rs` ligne 525
 
 ```rust
 fn full(h: HWND) {
@@ -21397,7 +21398,7 @@ fn full(h: HWND) {
 
 Pistes, sous-titres, vitesse et moteur.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 556
+`crates/shade-win/src/lecteur/mod.rs` ligne 559
 
 ```rust
 fn options(h: HWND, mouse: bool) {
@@ -21419,7 +21420,7 @@ fn options(h: HWND, mouse: bool) {
 
 Place de l’image.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 686
+`crates/shade-win/src/lecteur/mod.rs` ligne 691
 
 ```rust
 fn film(&self) -> Box2 {
@@ -21432,7 +21433,7 @@ fn film(&self) -> Box2 {
 
 Ouvrir un fichier.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 726
+`crates/shade-win/src/lecteur/mod.rs` ligne 731
 
 ```rust
 fn show(&mut self, p: PathBuf) {
@@ -21450,13 +21451,13 @@ fn show(&mut self, p: PathBuf) {
 
 Une surface d’image neuve à chaque fichier.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 760
+`crates/shade-win/src/lecteur/mod.rs` ligne 765
 
 ```rust
 fn begin(&mut self) {
     let Some(p) = self.path() else { return };
     self.stop();
-    (self.tuned, self.lived) = (false, false);
+    (self.tuned, self.lived, self.since) = (false, false, Instant::now());
     let made = unsafe {
         CreateWindowExW(WINDOW_EX_STYLE(0), SCREEN, None, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 16, 16, Some(self.hwnd), None, None, None)
     };
@@ -21472,7 +21473,7 @@ fn begin(&mut self) {
 
 VLC prend la suite si Windows échoue, sauf si un moteur a été choisi dans le menu.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 790
+`crates/shade-win/src/lecteur/mod.rs` ligne 795
 
 ```rust
 fn relay(&mut self, why: &str) {
@@ -21494,7 +21495,7 @@ fn relay(&mut self, why: &str) {
 
 Cinq fois par seconde : erreurs, fin, morceau suivant.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 809
+`crates/shade-win/src/lecteur/mod.rs` ligne 814
 
 ```rust
 fn look(&mut self) {
@@ -21516,7 +21517,7 @@ fn look(&mut self) {
 
 Pendant une vidéo seulement.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 855
+`crates/shade-win/src/lecteur/mod.rs` ligne 860
 
 ```rust
 fn stay(&mut self, on: bool) {
@@ -21532,7 +21533,7 @@ fn stay(&mut self, on: bool) {
 
 Commandes.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 920
+`crates/shade-win/src/lecteur/mod.rs` ligne 925
 
 ```rust
 fn go(&mut self, x: Hit) {
@@ -21554,7 +21555,7 @@ fn go(&mut self, x: Hit) {
 
 Clavier.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 992
+`crates/shade-win/src/lecteur/mod.rs` ligne 1016
 
 ```rust
 fn key(&mut self, k: VIRTUAL_KEY) -> Option<Hit> {
@@ -21568,7 +21569,7 @@ fn key(&mut self, k: VIRTUAL_KEY) -> Option<Hit> {
         VK_PRIOR | VK_P => return Some(Hit::Before),
         VK_NEXT | VK_N => return Some(Hit::After),
         VK_M => return Some(Hit::Mute),
-        VK_APPS => return Some(Hit::Menu),
+        VK_I => self.report(),
 …
 ```
 
@@ -21576,7 +21577,7 @@ fn key(&mut self, k: VIRTUAL_KEY) -> Option<Hit> {
 
 Le temps change au relâchement, le volume tout de suite.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1029
+`crates/shade-win/src/lecteur/mod.rs` ligne 1054
 
 ```rust
 fn down(&mut self, p: (f32, f32)) {
@@ -21591,7 +21592,7 @@ fn down(&mut self, p: (f32, f32)) {
 
 Fenêtre posée sur l’image, transparente à la souris.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1102
+`crates/shade-win/src/lecteur/mod.rs` ligne 1127
 
 ```rust
 fn steer(&mut self) {
@@ -21613,7 +21614,7 @@ fn steer(&mut self) {
 
 Dessin de la fenêtre.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1153
+`crates/shade-win/src/lecteur/mod.rs` ligne 1178
 
 ```rust
 fn draw(&mut self) {
@@ -21635,7 +21636,7 @@ fn draw(&mut self) {
 
 Musique, chargement ou erreur.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1215
+`crates/shade-win/src/lecteur/mod.rs` ligne 1240
 
 ```rust
 fn cover(&mut self, film: Box2, name: &str, kind: Option<Kind>, ink: Color) {
@@ -21657,7 +21658,7 @@ fn cover(&mut self, film: Box2, name: &str, kind: Option<Kind>, ink: Color) {
 
 Dessin des commandes.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 1245
+`crates/shade-win/src/lecteur/mod.rs` ligne 1270
 
 ```rust
 fn controls(f: &mut Frame, b: &mut Brush, r: Box2, k: f32, s: &Shown) -> Vec<(Box2, Hit)> {
@@ -21679,7 +21680,7 @@ fn controls(f: &mut Frame, b: &mut Brush, r: Box2, k: f32, s: &Shown) -> Vec<(Bo
 
 La surface suit les proportions de la vidéo. Les bandes noires sont dessinées par SHADE, opaques.
 
-`crates/shade-win/src/lecteur/mod.rs` ligne 705
+`crates/shade-win/src/lecteur/mod.rs` ligne 710
 
 ```rust
 fn fit(&mut self) {
@@ -21697,6 +21698,137 @@ fn fit(&mut self) {
 …
 ```
 
+### [LCT-26] Copie des informations de lecture
+
+Sans nom de fichier ni chemin, pour signaler un problème.
+
+`crates/shade-win/src/lecteur/mod.rs` ligne 998
+
+```rust
+fn report(&self) {
+    let Some(e) = &self.engine else { return };
+    let (w, h) = e.size().unwrap_or_default();
+    let kind = self.path().and_then(|p| p.extension().map(|x| x.to_string_lossy().into_owned())).unwrap_or_default();
+    let mut v = vec![
+        ("SHADE", env!("CARGO_PKG_VERSION").to_string()),
+        ("Moteur", if self.by == By::Vlc { "VLC".into() } else { "Windows".into() }),
+        ("Fichier", kind),
+        ("Taille", format!("{w} × {h}")),
+        ("Instant", format!("{:.1} / {:.1} s, {:?}", e.time(), e.length(), e.state())),
+        ("Depuis l’ouverture", format!("{:.1} s", self.since.elapsed().as_secs_f32())),
+    ];
+…
+```
+
+
+## LEI
+
+Lecteur : affichage de l’image
+
+### [LEI-01] Carte graphique
+
+Carte dédiée ou puce intégrée. Sans elle, le rendu logiciel de Windows prend le même chemin.
+
+`crates/shade-win/src/lecteur/ecran.rs` ligne 19
+
+```rust
+fn make(kind: D3D_DRIVER_TYPE, flags: D3D11_CREATE_DEVICE_FLAG) -> Result<ID3D11Device> {
+    let mut d = None;
+    unsafe {
+        D3D11CreateDevice(None, kind, HMODULE::default(), flags | D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION, Some(&mut d), None, None)?;
+        let d: ID3D11Device = d.ok_or(E_POINTER)?;
+        let _ = d.cast::<ID3D11Multithread>()?.SetMultithreadProtected(true);
+        Ok(d)
+    }
+}
+```
+
+### [LEI-02] État partagé
+
+Taille voulue, images affichées et dernière erreur.
+
+`crates/shade-win/src/lecteur/ecran.rs` ligne 41
+
+```rust
+#[derive(Default)]
+pub struct Shared {
+    pub stop: AtomicBool,
+    pub size: AtomicU64,
+    pub frames: AtomicU32,
+    pub fault: AtomicU32,
+}
+```
+
+### [LEI-03] Tampons d’affichage
+
+Trois images, une seule en attente.
+
+`crates/shade-win/src/lecteur/ecran.rs` ligne 63
+
+```rust
+fn new(d: &ID3D11Device, screen: HWND, size: (u32, u32)) -> Result<Self> {
+    unsafe {
+        let f: IDXGIFactory2 = d.cast::<IDXGIDevice>()?.GetAdapter()?.GetParent()?;
+        let desc = DXGI_SWAP_CHAIN_DESC1 {
+            Width: size.0,
+            Height: size.1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
+            BufferCount: 3,
+            Scaling: DXGI_SCALING_STRETCH,
+            SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
+…
+```
+
+### [LEI-04] Affichage d’une image
+
+Agrandie par la carte, calée sur l’écran.
+
+`crates/shade-win/src/lecteur/ecran.rs` ligne 88
+
+```rust
+fn show(&mut self, e: &IMFMediaEngine, size: (u32, u32)) -> Result<()> {
+    unsafe {
+        if size != self.size {
+            self.swap.ResizeBuffers(0, size.0, size.1, DXGI_FORMAT_UNKNOWN, FLAGS)?;
+            self.size = size;
+        }
+        let t: ID3D11Texture2D = self.swap.GetBuffer(0)?;
+        let r = RECT { left: 0, top: 0, right: size.0 as i32, bottom: size.1 as i32 };
+        let black = MFARGB { rgbAlpha: 255, ..Default::default() };
+        e.TransferVideoFrame(&t, None, &r, Some(&black))?;
+        self.swap.Present(1, DXGI_PRESENT(0)).ok()
+    }
+…
+```
+
+### [LEI-05] Fil d’affichage
+
+SHADE demande chaque image au moteur, sur un fil à part de la fenêtre.
+
+`crates/shade-win/src/lecteur/ecran.rs` ligne 114
+
+```rust
+pub fn start(engine: IMFMediaEngine, device: ID3D11Device, screen: HWND, main: HWND, shared: Arc<Shared>) {
+    let w = Work { engine, device, screen: screen.0 as isize, main: main.0 as isize, shared };
+    std::thread::spawn(move || run(w));
+}
+```
+
+### [LEI-06] Nouvelle image
+
+Vrai si le moteur en a une à montrer.
+
+`crates/shade-win/src/lecteur/ecran.rs` ligne 160
+
+```rust
+fn next(e: &IMFMediaEngine, late: bool) -> (bool, bool) {
+    let mut at = 0;
+    (unsafe { (Interface::vtable(e).OnVideoStreamTick)(e.as_raw(), &mut at) } == S_OK, late)
+}
+```
+
 
 ## LMF
 
@@ -21706,7 +21838,7 @@ Lecteur : moteur de Windows
 
 Chargé à la demande : Windows N ne l’a pas toujours.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 21
+`crates/shade-win/src/lecteur/media.rs` ligne 23
 
 ```rust
 struct Lib {
@@ -21720,40 +21852,36 @@ struct Lib {
 
 Événements du moteur.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 48
+`crates/shade-win/src/lecteur/media.rs` ligne 50
 
 ```rust
 #[implement(IMFMediaEngineNotify)]
 struct Ear(isize, usize);
 ```
 
-### [LMF-03] Décodage par la carte graphique
+### [LMF-03] Carte partagée avec le moteur
 
-Carte dédiée ou puce intégrée. Sans elle, le processeur décode.
+Le décodage et l’affichage utilisent la même carte graphique.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 71
+`crates/shade-win/src/lecteur/media.rs` ligne 75
 
 ```rust
-fn device(l: &Lib) -> Result<(ID3D11Device, IMFDXGIDeviceManager)> {
+fn share(l: &Lib, d: &ID3D11Device) -> Result<IMFDXGIDeviceManager> {
     unsafe {
-        let mut d = None;
-        let flags = D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-        D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), flags, None, D3D11_SDK_VERSION, Some(&mut d), None, None)?;
-        let d: ID3D11Device = d.ok_or(E_POINTER)?;
-        let _ = d.cast::<ID3D11Multithread>()?.SetMultithreadProtected(true);
         let (mut token, mut p) = (0, std::ptr::null_mut());
         (l.manager)(&mut token, &mut p).ok()?;
         let m: IMFDXGIDeviceManager = take(p)?;
-        m.ResetDevice(&d, token)?;
-        Ok((d, m))
-…
+        m.ResetDevice(d, token)?;
+        Ok(m)
+    }
+}
 ```
 
 ### [LMF-04] Lecteur de Windows
 
 Le fichier est ouvert directement : les noms avec # ou % passent.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 88
+`crates/shade-win/src/lecteur/media.rs` ligne 87
 
 ```rust
 pub fn new(main: HWND, screen: HWND, path: &Path, turn: usize) -> Result<Self> {
@@ -21764,10 +21892,10 @@ pub fn new(main: HWND, screen: HWND, path: &Path, turn: usize) -> Result<Self> {
         let a: IMFAttributes = take(p)?;
         let ear: IMFMediaEngineNotify = Ear(main.0 as isize, turn).into();
         a.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &ear.cast::<IUnknown>()?)?;
-        a.SetUINT64(&MF_MEDIA_ENGINE_PLAYBACK_HWND, screen.0 as u64)?;
-        let device = device(l).ok();
-        if let Some((_, m)) = &device {
-            a.SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &m.cast::<IUnknown>()?)?;
+        a.SetUINT32(&MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32)?;
+        let device = ecran::device()?;
+        let manager = share(l, &device)?;
+        a.SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &manager.cast::<IUnknown>()?)?;
 …
 ```
 
@@ -21775,7 +21903,7 @@ pub fn new(main: HWND, screen: HWND, path: &Path, turn: usize) -> Result<Self> {
 
 Le carré de la valeur affichée.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 175
+`crates/shade-win/src/lecteur/media.rs` ligne 187
 
 ```rust
 fn volume(&self, v: f32, mute: bool) {
@@ -21790,16 +21918,15 @@ fn volume(&self, v: f32, mute: bool) {
 
 Place de l’image.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 209
+`crates/shade-win/src/lecteur/media.rs` ligne 221
 
 ```rust
 fn fit(&self) {
     let mut r = RECT::default();
     unsafe {
         let _ = GetClientRect(self.screen, &mut r);
-        let black = MFARGB { rgbAlpha: 255, ..Default::default() };
-        let _ = self.more.UpdateVideoStream(None, Some(&r), Some(&black));
     }
+    self.shared.size.store((r.right.max(0) as u64) << 32 | r.bottom.max(0) as u64, Ordering::Relaxed);
 }
 ```
 
@@ -21807,7 +21934,7 @@ fn fit(&self) {
 
 Pistes audio.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 219
+`crates/shade-win/src/lecteur/media.rs` ligne 230
 
 ```rust
 fn tracks(&self) -> Tracks {
@@ -21829,7 +21956,7 @@ fn tracks(&self) -> Tracks {
 
 Proportions.
 
-`crates/shade-win/src/lecteur/media.rs` ligne 201
+`crates/shade-win/src/lecteur/media.rs` ligne 213
 
 ```rust
 fn shape(&self) -> Option<(f64, f64)> {
@@ -21837,6 +21964,26 @@ fn shape(&self) -> Option<(f64, f64)> {
     let (mut w, mut h) = (0, 0);
     let ok = unsafe { self.engine.GetVideoAspectRatio(Some(&mut w), Some(&mut h)) }.is_ok() && w > 0 && h > 0;
     Some(if ok { (w as f64, h as f64) } else { (size.0 as f64, size.1 as f64) })
+}
+```
+
+### [LMF-09] Informations de lecture
+
+Carte, formats, images affichées et perdues.
+
+`crates/shade-win/src/lecteur/media.rs` ligne 256
+
+```rust
+fn facts(&self) -> Vec<(&'static str, String)> {
+    let number = |k| unsafe { self.more.GetStatistics(k) }.map(|v| v.to_string()).unwrap_or_default();
+    let kinds = (0..unsafe { self.more.GetNumberOfStreams() }.unwrap_or(0)).filter_map(|i| self.code(i)).collect::<Vec<_>>().join(", ");
+    vec![
+        ("Carte", self.card.clone()),
+        ("Formats", kinds),
+        ("Images affichées", self.shared.frames.load(Ordering::Relaxed).to_string()),
+        ("Images perdues", number(MF_MEDIA_ENGINE_STATISTIC_FRAMES_DROPPED)),
+        ("Erreur d’affichage", format!("{:#x}", self.shared.fault.load(Ordering::Relaxed))),
+    ]
 }
 ```
 
@@ -21871,7 +22018,7 @@ struct Lib {
 
 Dossier lu dans la partie du registre réservée aux administrateurs.
 
-`crates/shade-win/src/lecteur/vlc.rs` ligne 87
+`crates/shade-win/src/lecteur/vlc.rs` ligne 104
 
 ```rust
 fn folder() -> Option<PathBuf> {
@@ -21884,18 +22031,18 @@ fn folder() -> Option<PathBuf> {
 
 Sans titre à l’écran, sans statistiques et sans recherche sur Internet.
 
-`crates/shade-win/src/lecteur/vlc.rs` ligne 101
+`crates/shade-win/src/lecteur/vlc.rs` ligne 118
 
 ```rust
-const OPTIONS: [&CStr; 7] =
-    [c"--intf=dummy", c"--no-video-title-show", c"--no-osd", c"--no-stats", c"--no-snapshot-preview", c"--no-metadata-network-access", c"--no-media-library"];
+const OPTIONS: [&CStr; 6] =
+    [c"--intf=dummy", c"--no-video-title-show", c"--no-osd", c"--no-snapshot-preview", c"--no-metadata-network-access", c"--no-media-library"];
 ```
 
 ### [LVL-04] Réveil de VLC
 
 Sur un fil à part : le premier chargement peut être long.
 
-`crates/shade-win/src/lecteur/vlc.rs` ligne 156
+`crates/shade-win/src/lecteur/vlc.rs` ligne 174
 
 ```rust
 pub fn wake(main: HWND, msg: u32) {
@@ -21911,7 +22058,7 @@ pub fn wake(main: HWND, msg: u32) {
 
 Lecteur de VLC.
 
-`crates/shade-win/src/lecteur/vlc.rs` ligne 173
+`crates/shade-win/src/lecteur/vlc.rs` ligne 191
 
 ```rust
 pub fn new(main: HWND, screen: HWND, path: &Path) -> Option<Self> {
@@ -21933,7 +22080,7 @@ pub fn new(main: HWND, screen: HWND, path: &Path) -> Option<Self> {
 
 État de VLC.
 
-`crates/shade-win/src/lecteur/vlc.rs` ligne 213
+`crates/shade-win/src/lecteur/vlc.rs` ligne 231
 
 ```rust
 fn state(&self) -> State {
@@ -21951,7 +22098,7 @@ fn state(&self) -> State {
 
 Sur un fil à part, sinon la fenêtre et VLC s’attendent.
 
-`crates/shade-win/src/lecteur/vlc.rs` ligne 312
+`crates/shade-win/src/lecteur/vlc.rs` ligne 343
 
 ```rust
 impl Drop for Player {
@@ -21972,7 +22119,7 @@ impl Drop for Player {
 
 Pixels non carrés et vidéos tournées compris.
 
-`crates/shade-win/src/lecteur/vlc.rs` ligne 257
+`crates/shade-win/src/lecteur/vlc.rs` ligne 275
 
 ```rust
 fn shape(&self) -> Option<(f64, f64)> {
@@ -21988,6 +22135,26 @@ fn shape(&self) -> Option<(f64, f64)> {
         for i in 0..n as usize {
             let Some(p) = (*v.add(i)).as_ref().filter(|s| s.kind == 1).and_then(|s| s.video.as_ref()) else { continue };
 …
+```
+
+### [LVL-09] Informations de lecture
+
+Images décodées, affichées et perdues par VLC.
+
+`crates/shade-win/src/lecteur/vlc.rs` ligne 329
+
+```rust
+fn facts(&self) -> Vec<(&'static str, String)> {
+    let mut c = Counts::default();
+    unsafe {
+        let m = (self.core.0.of)(self.p);
+        if !m.is_null() {
+            (self.core.0.counts)(m, &mut c);
+            (self.core.0.drop_media)(m);
+        }
+    }
+    vec![("Images décodées", c.decoded.to_string()), ("Images affichées", c.shown.to_string()), ("Images perdues", c.lost.to_string())]
+}
 ```
 
 

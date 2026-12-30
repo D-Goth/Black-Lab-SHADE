@@ -35,4 +35,5 @@ pub trait Engine {
     fn tracks(&self) -> Tracks;
     fn sound(&self, id: i32);
     fn words(&self, id: i32);
+    fn facts(&self) -> Vec<(&'static str, String)>;
 }

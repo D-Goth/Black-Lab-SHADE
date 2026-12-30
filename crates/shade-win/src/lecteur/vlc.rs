@@ -51,6 +51,7 @@ struct Lib {
     of: unsafe extern "C" fn(Ptr) -> Ptr,
     streams: unsafe extern "C" fn(Ptr, *mut *mut *mut Stream) -> u32,
     drop_streams: unsafe extern "C" fn(*mut *mut Stream, u32),
+    counts: unsafe extern "C" fn(Ptr, *mut Counts) -> i32,
     aspect: unsafe extern "C" fn(Ptr, *const c_char),
     release: unsafe extern "C" fn(*mut Described),
 }
@@ -77,6 +78,22 @@ struct Stream {
     video: *const Picture,
 }
 
+#[repr(C)]
+#[derive(Default)]
+struct Counts {
+    read: i32,
+    input: f32,
+    demuxed: i32,
+    demux: f32,
+    corrupted: i32,
+    broken: i32,
+    decoded: i32,
+    sound: i32,
+    shown: i32,
+    lost: i32,
+    more: [i32; 8],
+}
+
 struct Core(Lib, Ptr);
 
 unsafe impl Send for Core {}
@@ -99,8 +116,8 @@ pub fn ready() -> bool {
 }
 
 // [LVL-03]
-const OPTIONS: [&CStr; 7] =
-    [c"--intf=dummy", c"--no-video-title-show", c"--no-osd", c"--no-stats", c"--no-snapshot-preview", c"--no-metadata-network-access", c"--no-media-library"];
+const OPTIONS: [&CStr; 6] =
+    [c"--intf=dummy", c"--no-video-title-show", c"--no-osd", c"--no-snapshot-preview", c"--no-metadata-network-access", c"--no-media-library"];
 
 #[allow(clippy::missing_transmute_annotations)]
 fn load() -> Option<Core> {
@@ -144,6 +161,7 @@ fn load() -> Option<Core> {
             of: get!("media_player_get_media"),
             streams: get!("media_tracks_get"),
             drop_streams: get!("media_tracks_release"),
+            counts: get!("media_get_stats"),
             aspect: get!("video_set_aspect_ratio"),
             release: get!("track_description_list_release"),
         };
@@ -306,6 +324,19 @@ impl Engine for Player {
 
     fn words(&self, id: i32) {
         unsafe { (self.core.0.set_word)(self.p, id) };
+    }
+
+    // [LVL-09]
+    fn facts(&self) -> Vec<(&'static str, String)> {
+        let mut c = Counts::default();
+        unsafe {
+            let m = (self.core.0.of)(self.p);
+            if !m.is_null() {
+                (self.core.0.counts)(m, &mut c);
+                (self.core.0.drop_media)(m);
+            }
+        }
+        vec![("Images décodées", c.decoded.to_string()), ("Images affichées", c.shown.to_string()), ("Images perdues", c.lost.to_string())]
     }
 }
 

@@ -1,11 +1,12 @@
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, OnceLock};
 
 use shade_win::bus;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
-use windows::Win32::Graphics::Direct3D11::*;
+use windows::Win32::Graphics::Direct3D11::ID3D11Device;
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::StructuredStorage::PropVariantClear;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
@@ -14,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
 use windows::core::{BSTR, GUID, HRESULT, IUnknown, Interface, PCWSTR, Result, implement, s, w};
 
 use super::EVENT;
+use super::ecran::{self, Shared};
 use super::moteur::{Engine, State, Track, Tracks};
 
 type Raw = *mut std::ffi::c_void;
@@ -65,22 +67,19 @@ pub struct Player {
     engine: IMFMediaEngine,
     more: IMFMediaEngineEx,
     screen: HWND,
-    _device: Option<(ID3D11Device, IMFDXGIDeviceManager)>,
+    card: String,
+    shared: Arc<Shared>,
+    _manager: IMFDXGIDeviceManager,
 }
 
 // [LMF-03]
-fn device(l: &Lib) -> Result<(ID3D11Device, IMFDXGIDeviceManager)> {
+fn share(l: &Lib, d: &ID3D11Device) -> Result<IMFDXGIDeviceManager> {
     unsafe {
-        let mut d = None;
-        let flags = D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-        D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), flags, None, D3D11_SDK_VERSION, Some(&mut d), None, None)?;
-        let d: ID3D11Device = d.ok_or(E_POINTER)?;
-        let _ = d.cast::<ID3D11Multithread>()?.SetMultithreadProtected(true);
         let (mut token, mut p) = (0, std::ptr::null_mut());
         (l.manager)(&mut token, &mut p).ok()?;
         let m: IMFDXGIDeviceManager = take(p)?;
-        m.ResetDevice(&d, token)?;
-        Ok((d, m))
+        m.ResetDevice(d, token)?;
+        Ok(m)
     }
 }
 
@@ -94,22 +93,23 @@ impl Player {
             let a: IMFAttributes = take(p)?;
             let ear: IMFMediaEngineNotify = Ear(main.0 as isize, turn).into();
             a.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &ear.cast::<IUnknown>()?)?;
-            a.SetUINT64(&MF_MEDIA_ENGINE_PLAYBACK_HWND, screen.0 as u64)?;
-            let device = device(l).ok();
-            if let Some((_, m)) = &device {
-                a.SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &m.cast::<IUnknown>()?)?;
-            }
+            a.SetUINT32(&MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32)?;
+            let device = ecran::device()?;
+            let manager = share(l, &device)?;
+            a.SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &manager.cast::<IUnknown>()?)?;
             let f: IMFMediaEngineClassFactory = CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)?;
             let engine = f.CreateInstance(0, &a)?;
             let more: IMFMediaEngineEx = engine.cast()?;
-            let v = Self { engine, more, screen, _device: device };
             let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
             let mut p = std::ptr::null_mut();
             (l.file)(MF_ACCESSMODE_READ, MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_FILEFLAGS_NONE, PCWSTR(name.as_ptr()), &mut p).ok()?;
             let file: IMFByteStream = take(p)?;
-            v.more.SetSourceFromByteStream(&file, &BSTR::from_wide(&name[..name.len() - 1]))?;
-            v.engine.Play()?;
-            Ok(v)
+            more.SetSourceFromByteStream(&file, &BSTR::from_wide(&name[..name.len() - 1]))?;
+            engine.Play()?;
+            let shared = Arc::new(Shared::default());
+            let card = ecran::card(&device);
+            ecran::start(engine.clone(), device, screen, main, shared.clone());
+            Ok(Self { engine, more, screen, card, shared, _manager: manager })
         }
     }
 
@@ -130,6 +130,18 @@ impl Player {
                 let _ = PropVariantClear(&mut v);
                 yes
             })
+        }
+    }
+
+    fn code(&self, i: u32) -> Option<String> {
+        unsafe {
+            let v = self.more.GetStreamAttribute(i, &MF_MT_SUBTYPE).ok()?;
+            let p = v.Anonymous.Anonymous.Anonymous.puuid;
+            if v.vt().0 != 72 || p.is_null() {
+                return None;
+            }
+            let b = (*p).data1.to_le_bytes();
+            Some(if b.iter().all(|c| c.is_ascii_graphic()) { String::from_utf8_lossy(&b).into_owned() } else { format!("{:#x}", (*p).data1) })
         }
     }
 
@@ -211,9 +223,8 @@ impl Engine for Player {
         let mut r = RECT::default();
         unsafe {
             let _ = GetClientRect(self.screen, &mut r);
-            let black = MFARGB { rgbAlpha: 255, ..Default::default() };
-            let _ = self.more.UpdateVideoStream(None, Some(&r), Some(&black));
         }
+        self.shared.size.store((r.right.max(0) as u64) << 32 | r.bottom.max(0) as u64, Ordering::Relaxed);
     }
 
     // [LMF-07]
@@ -241,10 +252,23 @@ impl Engine for Player {
     }
 
     fn words(&self, _: i32) {}
+
+    // [LMF-09]
+    fn facts(&self) -> Vec<(&'static str, String)> {
+        let number = |k| unsafe { self.more.GetStatistics(k) }.map(|v| v.to_string()).unwrap_or_default();
+        let kinds = (0..unsafe { self.more.GetNumberOfStreams() }.unwrap_or(0)).filter_map(|i| self.code(i)).collect::<Vec<_>>().join(", ");
+        vec![
+            ("Carte", self.card.clone()),
+            ("Formats", kinds),
+            ("Images affichées", self.shared.frames.load(Ordering::Relaxed).to_string()),
+            ("Images perdues", number(MF_MEDIA_ENGINE_STATISTIC_FRAMES_DROPPED)),
+            ("Erreur d’affichage", format!("{:#x}", self.shared.fault.load(Ordering::Relaxed))),
+        ]
+    }
 }
 
 impl Drop for Player {
     fn drop(&mut self) {
-        let _ = unsafe { self.engine.Shutdown() };
+        self.shared.stop.store(true, Ordering::Relaxed);
     }
 }

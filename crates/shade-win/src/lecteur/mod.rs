@@ -1,3 +1,4 @@
+mod ecran;
 mod media;
 mod moteur;
 mod vlc;
@@ -103,6 +104,7 @@ enum Act {
     With,
     Folder,
     Properties,
+    Facts,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,6 +146,7 @@ struct App {
     by: By,
     asked: Option<By>,
     turn: usize,
+    since: Instant,
     tuned: bool,
     lived: bool,
     live: Option<(f64, f64)>,
@@ -587,6 +590,7 @@ fn options(h: HWND, mouse: bool) {
         Row::new("Ouvrir avec…", Act::With).icon(icons::APP),
         Row::new("Afficher dans son dossier", Act::Folder).icon(icons::FOLDER),
         Row::Line,
+        Row::new("Copier les informations de lecture\tI", Act::Facts).icon(icons::COPY),
         Row::new("Propriétés", Act::Properties).icon(icons::INFO),
     ]);
     let place = if mouse {
@@ -629,6 +633,7 @@ impl App {
             by: By::Windows,
             asked: None,
             turn: 0,
+            since: Instant::now(),
             tuned: false,
             lived: false,
             live: None,
@@ -740,7 +745,7 @@ impl App {
         if !old.is_invalid() {
             unsafe {
                 let _ = ShowWindow(old, SW_HIDE);
-                if !was || self.by == By::Windows {
+                if !was {
                     let _ = DestroyWindow(old);
                 }
             }
@@ -761,7 +766,7 @@ impl App {
     fn begin(&mut self) {
         let Some(p) = self.path() else { return };
         self.stop();
-        (self.tuned, self.lived) = (false, false);
+        (self.tuned, self.lived, self.since) = (false, false, Instant::now());
         let made = unsafe {
             CreateWindowExW(WINDOW_EX_STYLE(0), SCREEN, None, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 16, 16, Some(self.hwnd), None, None, None)
         };
@@ -867,7 +872,7 @@ impl App {
         }
         self.leaving = true;
         self.stay(false);
-        let wait = self.by == By::Vlc && self.engine.is_some();
+        let wait = self.engine.is_some();
         unsafe {
             let _ = ShowWindow(self.pilot, SW_HIDE);
             let _ = ShowWindow(self.hwnd, SW_HIDE);
@@ -976,6 +981,7 @@ impl App {
         match (x, &self.engine) {
             (Act::Sound(i), Some(e)) => e.sound(i),
             (Act::Words(i), Some(e)) => e.words(i),
+            (Act::Facts, _) => self.report(),
             (Act::Speed(s), Some(e)) => {
                 self.rate = s;
                 e.rate(s);
@@ -987,6 +993,24 @@ impl App {
             _ => {}
         }
         self.dirty();
+    }
+
+    // [LCT-26]
+    fn report(&self) {
+        let Some(e) = &self.engine else { return };
+        let (w, h) = e.size().unwrap_or_default();
+        let kind = self.path().and_then(|p| p.extension().map(|x| x.to_string_lossy().into_owned())).unwrap_or_default();
+        let mut v = vec![
+            ("SHADE", env!("CARGO_PKG_VERSION").to_string()),
+            ("Moteur", if self.by == By::Vlc { "VLC".into() } else { "Windows".into() }),
+            ("Fichier", kind),
+            ("Taille", format!("{w} × {h}")),
+            ("Instant", format!("{:.1} / {:.1} s, {:?}", e.time(), e.length(), e.state())),
+            ("Depuis l’ouverture", format!("{:.1} s", self.since.elapsed().as_secs_f32())),
+        ];
+        v.extend(e.facts());
+        let t = v.iter().map(|(a, b)| format!("{a} : {b}")).collect::<Vec<_>>().join("\r\n");
+        let _ = shade_win::clip::copy_text(self.hwnd, &t);
     }
 
     // [LCT-19]
@@ -1001,6 +1025,7 @@ impl App {
             VK_PRIOR | VK_P => return Some(Hit::Before),
             VK_NEXT | VK_N => return Some(Hit::After),
             VK_M => return Some(Hit::Mute),
+            VK_I => self.report(),
             VK_APPS => return Some(Hit::Menu),
             VK_UP => self.louder(0.05),
             VK_DOWN => self.louder(-0.05),

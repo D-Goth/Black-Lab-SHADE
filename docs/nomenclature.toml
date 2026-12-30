@@ -99,6 +99,7 @@ VIS = "Visionneuse d’images (shade-core)"
 VIF = "Visionneuse d’images"
 LEC = "Lecteur (shade-core)"
 LCT = "Lecteur vidéo et audio"
+LEI = "Lecteur : affichage de l’image"
 LMF = "Lecteur : moteur de Windows"
 LVL = "Lecteur : moteur de VLC"
 MAJ = "Mises à jour (shade-core)"
@@ -4734,8 +4735,8 @@ titre = "Événements du moteur"
 definition = "Événements du moteur."
 
 [codes.LMF-03]
-titre = "Décodage par la carte graphique"
-definition = "Carte dédiée ou puce intégrée. Sans elle, le processeur décode."
+titre = "Carte partagée avec le moteur"
+definition = "Le décodage et l’affichage utilisent la même carte graphique."
 
 [codes.LMF-04]
 titre = "Lecteur de Windows"
@@ -4788,3 +4789,39 @@ definition = "Sur un fil à part, sinon la fenêtre et VLC s’attendent."
 [codes.LVL-08]
 titre = "Proportions"
 definition = "Pixels non carrés et vidéos tournées compris."
+
+[codes.LEI-01]
+titre = "Carte graphique"
+definition = "Carte dédiée ou puce intégrée. Sans elle, le rendu logiciel de Windows prend le même chemin."
+
+[codes.LEI-02]
+titre = "État partagé"
+definition = "Taille voulue, images affichées et dernière erreur."
+
+[codes.LEI-03]
+titre = "Tampons d’affichage"
+definition = "Trois images, une seule en attente."
+
+[codes.LEI-04]
+titre = "Affichage d’une image"
+definition = "Agrandie par la carte, calée sur l’écran."
+
+[codes.LEI-05]
+titre = "Fil d’affichage"
+definition = "SHADE demande chaque image au moteur, sur un fil à part de la fenêtre."
+
+[codes.LEI-06]
+titre = "Nouvelle image"
+definition = "Vrai si le moteur en a une à montrer."
+
+[codes.LMF-09]
+titre = "Informations de lecture"
+definition = "Carte, formats, images affichées et perdues."
+
+[codes.LVL-09]
+titre = "Informations de lecture"
+definition = "Images décodées, affichées et perdues par VLC."
+
+[codes.LCT-26]
+titre = "Copie des informations de lecture"
+definition = "Sans nom de fichier ni chemin, pour signaler un problème."

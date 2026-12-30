@@ -93,6 +93,23 @@ def click(x, y, right=False, times=1):
     time.sleep(0.5)
 
 
+def facts():
+    press(0x49)
+    t = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard"], capture_output=True).stdout.decode("utf-8", "replace")
+    return dict(l.split(" : ", 1) for l in t.splitlines() if " : " in l)
+
+
+def pace(name, low=24):
+    user.SetForegroundWindow(win())
+    a = facts()
+    time.sleep(3)
+    b = facts()
+    n = lambda d, k: float(d.get(k, "0").split(" ")[0].replace(",", "."))
+    v = (n(b, "Images affichées") - n(a, "Images affichées")) / max(0.1, n(b, "Depuis l’ouverture") - n(a, "Depuis l’ouverture"))
+    print(f"MESURE {name} : {v:.1f} images par seconde", b, flush=True)
+    check(f"{name} : cadence", v > low, v)
+
+
 def players():
     v = []
     for q in psutil.process_iter(["name", "cmdline"]):
@@ -139,6 +156,7 @@ def words(t):
 x264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
 make("Été #1 100%.mp4", *VIDEO, "-map", "0:v", "-map", "1:a", "-map", "1:a", *x264, "-c:a", "aac", "-metadata:s:a:0", "language=fre", "-metadata:s:a:1", "language=eng")
 make("b.mkv", *VIDEO, "-i", words("Sous-titre d’essai"), "-map", "0", "-map", "1", "-map", "2", *x264, "-c:a", "aac", "-c:s", "srt")
+make("rapide.mp4", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=60:duration=20", *x264)
 make("c.flv", *VIDEO, "-c:v", "flv1", "-b:v", "3M", "-c:a", "libmp3lame", "-ar", "44100")
 make(f"large {mark}.mkv", *VIDEO, "-vf", "scale=720:576,setsar=64/45", *(["-t", "8", "-c:v", "ffv1", "-c:a", "ac3"] if vlc else [*x264, "-c:a", "aac"]))
 make("chanson 1.mp3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3")
@@ -152,6 +170,7 @@ play("Été #1 100%.mp4")
 check("MP4 : image affichée", until(colours, 15))
 shot("mp4")
 check("MP4 : l’image avance", moves())
+pace("MP4 à 30 images/s")
 check("MP4 : moteur de Windows", not loaded("libvlc.dll"))
 q = players()[0]
 q.cpu_percent()
@@ -188,6 +207,9 @@ time.sleep(0.6)
 shot("menu")
 press(0x1B)
 check("menu fermé, lecteur ouvert", bool(win()))
+play("rapide.mp4")
+until(colours, 15)
+pace("1080p à 60 images/s", 40)
 play("b.mkv")
 check("MKV : même fenêtre", len(players()) == 1, len(players()))
 check("MKV : image affichée", until(colours, 15))
@@ -198,6 +220,7 @@ if vlc:
     check("FLV : le moteur de VLC prend le relais", until(lambda: loaded("libvlc.dll"), 40))
     check("FLV : image affichée", until(colours, 30))
     check("FLV : l’image avance", moves())
+    pace("FLV par VLC")
     shot("flv")
     q = players()[0]
     q.cpu_percent()

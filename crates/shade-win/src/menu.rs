@@ -138,6 +138,7 @@ struct Context {
     k: f32,
     ink: Color,
     accent: Color,
+    typed: String,
     levels: Vec<Level>,
 }
 
@@ -191,6 +192,16 @@ impl Grip {
         let moved = f != self.before && f != root && !f.is_invalid() && !self.before.is_invalid();
         moved || now - self.near > Duration::from_secs(8) || unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } != 0
     }
+}
+
+fn sought(names: &[String], typed: &str, at: Option<usize>) -> Option<usize> {
+    let first = typed.chars().next()?;
+    let same = typed.chars().all(|c| c == first);
+    let from = at.map_or(0, |a| if typed.chars().count() == 1 { a + 1 } else { a });
+    let round = |from: usize, ok: &dyn Fn(&str) -> bool| (0..names.len()).map(|i| (from + i) % names.len()).find(|i| ok(&names[*i]));
+    round(from, &|t| t.starts_with(typed))
+        .or_else(|| same.then(|| round(at.map_or(0, |a| a + 1), &|t| t.starts_with(first))).flatten())
+        .or_else(|| round(0, &|t| t.contains(typed)))
 }
 
 // [MEN-12]
@@ -257,6 +268,7 @@ fn run(cells: Vec<Cell>, place: Place) -> Option<usize> {
         glass,
         back,
         monitor,
+        typed: String::new(),
         levels: Vec::new(),
     };
     let before = unsafe { GetForegroundWindow() };
@@ -302,6 +314,12 @@ impl Context {
         panel.at = [x, y, w, h];
         self.levels.push(Level { panel, cells, zones: Vec::new(), at: None, top: 0.0, full });
         let n = self.levels.len() - 1;
+        if full.ceil() as i32 > h
+            && let Some(i) = self.levels[n].cells.iter().position(|c| c.item.check)
+        {
+            self.levels[n].at = Some(i);
+            self.reach(n, i, true);
+        }
         self.paint(n);
         self.levels[n].panel.show(true);
         if n == 0 {
@@ -309,13 +327,46 @@ impl Context {
         }
     }
 
+    // [MEN-16]
+    fn reach(&mut self, n: usize, i: usize, middle: bool) {
+        let k = self.k;
+        let l = &mut self.levels[n];
+        let y = PAD * k + l.cells[..i].iter().map(|c| if matches!(c.go, Go::Line) { LINE } else { ROW } * k).sum::<f32>();
+        let (h, row) = (l.panel.at[3] as f32, ROW * k);
+        if middle {
+            l.top = y - (h - row) / 2.0;
+        } else if y < l.top + PAD * k {
+            l.top = y - PAD * k;
+        } else if y + row > l.top + h - PAD * k {
+            l.top = y + row + PAD * k - h;
+        }
+        l.top = l.top.clamp(0.0, (l.full - h).max(0.0));
+    }
+
+    // [MEN-17]
+    fn lift(&self, n: usize) -> Option<(Box2, f32)> {
+        let (l, k) = (&self.levels[n], self.k);
+        let (w, h) = (l.panel.at[2] as f32, l.panel.at[3] as f32);
+        if l.full - h < 1.0 {
+            return None;
+        }
+        let room = h - 2.0 * PAD * k;
+        let tall = (room * h / l.full).max(36.0 * k);
+        let free = room - tall;
+        Some((Box2::new(w - 13.0 * k, PAD * k + free * l.top / (l.full - h), 7.0 * k, tall), (l.full - h) / free.max(1.0)))
+    }
+
     // [MEN-06]
     fn paint(&mut self, n: usize) {
         let k = self.k;
         let (ink, accent) = (self.ink, self.accent);
+        let deep = n + 1 == self.levels.len();
         let l = &mut self.levels[n];
         let [.., w, h] = l.panel.at;
         l.top = l.top.clamp(0.0, (l.full - h as f32).max(0.0));
+        let lift = self.lift(n);
+        let l = &mut self.levels[n];
+        let side = if lift.is_some() { 12.0 * k } else { 0.0 };
         let r = (self.glass.arrondi * k).min(22.0 * k);
         let skin = Skin { back: self.back.as_deref(), monitor: &self.monitor, glass: &self.glass, k, turn: 0 };
         l.panel.begin(l.panel.at, r, &skin);
@@ -330,7 +381,7 @@ impl Context {
                 y += LINE * k;
                 continue;
             }
-            let z = Box2::new(PAD * k, y, w as f32 - 2.0 * PAD * k, ROW * k);
+            let z = Box2::new(PAD * k, y, w as f32 - 2.0 * PAD * k - side, ROW * k);
             let it = &c.item;
             if l.at == Some(i) && !it.off {
                 f.round(b, z, (r - PAD * k).max(r * 0.45), accent.alpha(0.34));
@@ -359,6 +410,17 @@ impl Context {
             }
             l.zones.push(z);
             y += ROW * k;
+        }
+        if let Some((t, _)) = lift {
+            f.round(b, Box2::new(t.x, PAD * k, t.w, h as f32 - 2.0 * PAD * k), t.w / 2.0, ink.alpha(0.08));
+            f.round(b, t, t.w / 2.0, ink.alpha(0.45));
+        }
+        if deep && !self.typed.is_empty() {
+            let tw = b.width(&self.typed, 14.0 * k, true) + 24.0 * k;
+            let z = Box2::new(w as f32 - tw - 24.0 * k, 12.0 * k, tw, 30.0 * k);
+            f.round(b, z, 10.0 * k, accent);
+            let on = if accent.luminance() > 0.45 { Color::INK } else { Color::WHITE };
+            f.text(b, z.x + tw / 2.0, z.y + 20.0 * k, 14.0 * k, &self.typed, Align::Center, true, on);
         }
         l.panel.present();
     }
@@ -416,6 +478,7 @@ impl Context {
                 break;
             }
         }
+        self.reach(n, i as usize, false);
         self.aim(n, Some(i as usize), false);
     }
 
@@ -432,14 +495,22 @@ impl Context {
         }
     }
 
-    fn letter(&mut self, n: usize, c: char) {
+    fn slide(&mut self, n: usize, y: f32) {
+        if let Some((_, per)) = self.lift(n) {
+            self.levels[n].top = (y - PAD * self.k) * per;
+            self.paint(n);
+        }
+    }
+
+    // [MEN-18]
+    fn seek(&mut self, n: usize) {
         let l = &self.levels[n];
-        let want = fold(&c.to_string());
-        let len = l.cells.len();
-        let from = l.at.map_or(0, |a| a + 1);
-        if let Some(i) = (0..len).map(|i| (from + i) % len).find(|i| !l.cells[*i].item.off && fold(&l.cells[*i].item.text).starts_with(&want)) {
+        let names: Vec<String> = l.cells.iter().map(|c| if c.item.off { String::new() } else { fold(&c.item.text) }).collect();
+        if let Some(i) = sought(&names, &fold(&self.typed), l.at) {
+            self.reach(n, i, true);
             self.aim(n, Some(i), false);
         }
+        self.paint(n);
     }
 
     // [MEN-09]
@@ -449,6 +520,8 @@ impl Context {
         let mut grip = Grip::new();
         let (mut free, mut last) = (false, cursor());
         let mut wait: Option<(usize, Option<usize>, Instant)> = None;
+        let mut drag: Option<(usize, f32)> = None;
+        let mut key = Instant::now();
         let mut m = MSG::default();
         loop {
             if !unsafe { GetMessageW(&mut m, None, 0, 0) }.as_bool() {
@@ -460,6 +533,10 @@ impl Context {
             let deep = self.levels.len() - 1;
             match (m.message, n) {
                 (WM_TIMER, Some(0)) => {
+                    if !self.typed.is_empty() && key.elapsed().as_millis() > 1200 {
+                        self.typed.clear();
+                        self.paint(deep);
+                    }
                     let pressed = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().fold(false, |a, k| a | (unsafe { GetAsyncKeyState(k.0 as i32) } != 0));
                     free |= !pressed;
                     let p = cursor();
@@ -471,7 +548,7 @@ impl Context {
                         p.x >= x && p.y >= y && p.x < x + w && p.y < y + h
                     });
                     let lost = grip.lost(root, self.front(), inside);
-                    if lost || pressed && free && !inside {
+                    if lost || pressed && free && !inside && drag.is_none() {
                         unsafe {
                             let _ = PeekMessageW(&mut m, None, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE);
                         }
@@ -479,6 +556,22 @@ impl Context {
                     }
                 }
                 (WM_LBUTTONDOWN, None) => return None,
+                (WM_LBUTTONDOWN, Some(n)) if self.lift(n).is_some_and(|t| x >= t.0.x - 5.0 * self.k) => {
+                    if let Some((t, _)) = self.lift(n) {
+                        drag = Some((n, if t.has(t.x, y) { y - t.y } else { t.h / 2.0 }));
+                        unsafe { SetCapture(m.hwnd) };
+                        self.slide(n, y - drag.map_or(0.0, |d| d.1));
+                    }
+                }
+                (WM_MOUSEMOVE, Some(n)) if drag.is_some() => {
+                    if let Some((_, grip)) = drag.filter(|d| d.0 == n) {
+                        self.slide(n, y - grip);
+                    }
+                }
+                (WM_LBUTTONUP, Some(_)) if drag.is_some() => {
+                    drag = None;
+                    let _ = unsafe { ReleaseCapture() };
+                }
                 (WM_MOUSEMOVE, Some(n)) => {
                     let p = cursor();
                     if (p.x, p.y) != (last.x, last.y) {
@@ -525,6 +618,26 @@ impl Context {
                         self.aim(deep - 1, at, false);
                     }
                     VK_ESCAPE | VK_MENU | VK_F10 => return None,
+                    VK_BACK => {
+                        self.typed.pop();
+                        key = Instant::now();
+                        self.seek(deep);
+                    }
+                    VK_SPACE if !self.typed.is_empty() => {
+                        self.typed.push(' ');
+                        key = Instant::now();
+                        self.seek(deep);
+                    }
+                    k @ (VK_HOME | VK_END | VK_PRIOR | VK_NEXT) => {
+                        let page = self.levels[deep].panel.at[3] as f32 - 2.0 * ROW * self.k;
+                        self.levels[deep].top += match k {
+                            VK_HOME => f32::MIN / 2.0,
+                            VK_END => f32::MAX / 2.0,
+                            VK_PRIOR => -page,
+                            _ => page,
+                        };
+                        self.paint(deep);
+                    }
                     VK_DOWN => self.step(deep, 1),
                     VK_UP => self.step(deep, -1),
                     k @ (VK_RIGHT | VK_RETURN | VK_SPACE) => {
@@ -546,8 +659,10 @@ impl Context {
                     }
                 },
                 (WM_CHAR, Some(_)) => {
-                    if let Some(c) = char::from_u32(m.wParam.0 as u32).filter(|c| c.is_alphanumeric()) {
-                        self.letter(deep, c);
+                    if let Some(c) = char::from_u32(m.wParam.0 as u32).filter(|c| !c.is_control() && *c != ' ' && self.typed.len() < 40) {
+                        self.typed.push(c);
+                        key = Instant::now();
+                        self.seek(deep);
                     }
                 }
                 _ => {
@@ -561,7 +676,16 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
-    use super::toward;
+    use super::{sought, toward};
+
+    #[test]
+    fn recherche_en_tapant() {
+        let v = ["arial", "consolas", "courier new", "dm sans", "segoe ui", "segoe print"].map(String::from);
+        let at = |t: &str, at| sought(&v, t, at);
+        assert_eq!((at("c", None), at("c", Some(1)), at("c", Some(2))), (Some(1), Some(2), Some(1)));
+        assert_eq!((at("cc", Some(1)), at("cou", Some(1)), at("segoe p", Some(4))), (Some(2), Some(2), Some(5)));
+        assert_eq!((at("sans", None), at("zz", None), at("", None)), (Some(3), None, None));
+    }
 
     #[test]
     fn trajet_vers_le_sous_menu() {

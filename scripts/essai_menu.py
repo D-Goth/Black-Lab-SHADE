@@ -100,6 +100,61 @@ click(570, 350)
 time.sleep(0.6)
 check("un clic à côté le ferme", not find("ShadeMenu"))
 q.kill()
+
+
+def rect(h):
+    v = (ctypes.c_long * 4)()
+    user.GetWindowRect(h, v)
+    return tuple(v)
+
+
+def keys(*codes):
+    for c in codes:
+        user.keybd_event(c, 0, 0, 0)
+        time.sleep(0.04)
+        user.keybd_event(c, 0, 2, 0)
+        time.sleep(0.12)
+
+
+def police():
+    time.sleep(0.8)
+    with open(conf, encoding="utf-8") as f:
+        return json.load(f).get("police")
+
+
+def fonts():
+    click(gx + 835, gy + 532)
+    time.sleep(0.8)
+    return find("ShadeMenu")
+
+
+subprocess.run([exe, "--reglages"], env=os.environ | {"SHADE_REGLAGES": conf})
+time.sleep(3)
+gx, gy, *_ = rect(find("ShadeReglages"))
+check("liste des polices ouverte", bool(fonts()))
+keys(*b"COU")
+ImageGrab.grab(all_screens=True).save(os.path.join(out, "polices-saisie.png"))
+keys(0x0D)
+check("police trouvée en tapant", police() == "Courier New", police())
+fonts()
+ImageGrab.grab(all_screens=True).save(os.path.join(out, "polices-reprise.png"))
+keys(0x28, 0x26, 0x0D)
+check("la liste reprend au choix actuel", police() == "Courier New", police())
+l, t, r2, b = rect(fonts())
+user.SetCursorPos(r2 - 9, (t + b) // 2)
+time.sleep(0.2)
+user.mouse_event(2, 0, 0, 0, 0)
+for i in range(20):
+    user.SetCursorPos(r2 - 9, (t + b) // 2 + (b - t) * i // 38)
+    time.sleep(0.03)
+user.SetCursorPos(r2 + 60, b - 4)
+time.sleep(0.4)
+check("ascenseur tiré, la liste reste ouverte", bool(find("ShadeMenu")))
+user.mouse_event(4, 0, 0, 0, 0)
+time.sleep(0.4)
+ImageGrab.grab(all_screens=True).save(os.path.join(out, "polices-bas.png"))
+click((l + r2) // 2 - 30, b - 22)
+check("dernière police choisie", (police() or "")[:1].upper() > "S", police())
 user.PostMessageW(user.FindWindowW("ShadeHote", None), 0x10, 0, 0)
 f = os.path.join(out, "plantage.txt")
 check("aucun plantage", not os.path.exists(f))

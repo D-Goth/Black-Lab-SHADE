@@ -7,6 +7,7 @@ Vue des fenêtres, historique du presse-papiers et trois styles de modules.
 - Cet historique reste en mémoire : rien sur le disque, rien d’envoyé, tout s’efface à la fermeture de SHADE
 - Les copies signalées comme privées par votre gestionnaire de mots de passe sont ignorées
 - Module Bourse : devises écrites simplement (EUR/USD, EUR/PLN)
+- Longues listes (polices…) : ascenseur, recherche en tapant, ouverture sur le choix actuel
 - Corrigé : un menu pouvait se refermer aussitôt ouvert, au clic droit sur la barre
 
 Pour Windows 10 et 11 uniquement : SHADE ne fonctionne pas sous Linux.

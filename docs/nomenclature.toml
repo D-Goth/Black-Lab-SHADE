@@ -4403,3 +4403,15 @@ definition = "Le choix du module passe avant le choix général, qui passe avant
 [codes.CFG-21]
 titre = "Devises en clair"
 definition = "EUR/PLN, ou les signes des monnaies, traduits vers le code attendu par la source des cours, et l’inverse à l’affichage."
+
+[codes.MEN-16]
+titre = "Ligne amenée à l’écran"
+definition = "Une longue liste s’ouvre sur le choix actuel, et suit les flèches et la recherche."
+
+[codes.MEN-17]
+titre = "Ascenseur d’un menu"
+definition = "Position et taille du curseur, et défilement par pixel."
+
+[codes.MEN-18]
+titre = "Recherche en tapant"
+definition = "Début du nom d’abord, puis n’importe où dans le nom. La même lettre passe au suivant."

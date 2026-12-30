@@ -833,13 +833,13 @@ if "statusLine" in linked:
     if spot:
         click(*spot, True)
         m = menus()[0]
-        glide(spot, (m[0] + 60, m[1] + 255))
+        glide(spot, (m[0] + 60, m[1] + 319))
         time.sleep(0.5)
         shot("9-services")
         new = [v for v in menus() if v != m]
         if new:
             to = (new[0][0] + 80, new[0][1] + 86)
-            glide((m[0] + 60, m[1] + 255), to)
+            glide((m[0] + 60, m[1] + 319), to)
             click(*to)
         check("services : saisie de la bourse", until(lambda: bool(find("ShadeSaisie")), 3))
         shot("9-services-saisie")
@@ -940,9 +940,9 @@ centre(2)
 seen = lambda k: next(m2["visible"] for m2 in read("reglages.json")["modules"] if m2["module"] == k)
 time.sleep(5)
 shot("A-centre-1")
-click(gx + 875, gy + 467)
+click(gx + 875, gy + 525)
 check("centre : module masqué", until(lambda: seen("system") is False, 3))
-click(gx + 875, gy + 467)
+click(gx + 875, gy + 525)
 check("centre : module affiché", until(lambda: seen("system") is True, 3))
 centre(3)
 shot("A-centre-2")

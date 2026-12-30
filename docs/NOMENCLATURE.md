@@ -90,7 +90,7 @@ ne pas le modifier à la main.
 | [`HOT`](#hot) | Application | 14 |
 | [`BUS`](#bus) | Échanges internes | 2 |
 | [`ASP`](#asp) | Apparence commune | 5 |
-| [`MEN`](#men) | Menus en verre | 15 |
+| [`MEN`](#men) | Menus en verre | 18 |
 | [`IMG`](#img) | Images de Windows | 3 |
 | [`MIN`](#min) | Miniatures | 9 |
 | [`AFF`](#aff) | Vues de l’explorateur (shade-core) | 7 |
@@ -15384,7 +15384,7 @@ struct Level {
 
 Affiche un menu et attend le choix.
 
-`crates/shade-win/src/menu.rs` ligne 210
+`crates/shade-win/src/menu.rs` ligne 221
 
 ```rust
 pub fn show<A>(rows: Vec<Row<A>>, place: Place) -> Option<A> {
@@ -15402,7 +15402,7 @@ pub fn show<A>(rows: Vec<Row<A>>, place: Place) -> Option<A> {
 
 Calcule la taille et la place, sans sortir de l’écran.
 
-`crates/shade-win/src/menu.rs` ligne 283
+`crates/shade-win/src/menu.rs` ligne 295
 
 ```rust
 fn push(&mut self, cells: Vec<Cell>, place: impl Fn(i32, i32, f32) -> (i32, i32, i32)) {
@@ -15424,21 +15424,21 @@ fn push(&mut self, cells: Vec<Cell>, place: impl Fn(i32, i32, f32) -> (i32, i32,
 
 Dessine un niveau.
 
-`crates/shade-win/src/menu.rs` ligne 312
+`crates/shade-win/src/menu.rs` ligne 359
 
 ```rust
 fn paint(&mut self, n: usize) {
     let k = self.k;
     let (ink, accent) = (self.ink, self.accent);
+    let deep = n + 1 == self.levels.len();
     let l = &mut self.levels[n];
     let [.., w, h] = l.panel.at;
     l.top = l.top.clamp(0.0, (l.full - h as f32).max(0.0));
+    let lift = self.lift(n);
+    let l = &mut self.levels[n];
+    let side = if lift.is_some() { 12.0 * k } else { 0.0 };
     let r = (self.glass.arrondi * k).min(22.0 * k);
     let skin = Skin { back: self.back.as_deref(), monitor: &self.monitor, glass: &self.glass, k, turn: 0 };
-    l.panel.begin(l.panel.at, r, &skin);
-    let (f, b) = (&mut l.panel.frame, &mut self.brush);
-    f.fill(Box2::new(0.0, 0.0, w as f32, h as f32), Color { r: 255 - ink.r, g: 255 - ink.g, b: 255 - ink.b, a: 0.22 });
-    l.zones.clear();
 …
 ```
 
@@ -15446,7 +15446,7 @@ fn paint(&mut self, n: usize) {
 
 Choisit une ligne et ouvre son sous-menu.
 
-`crates/shade-win/src/menu.rs` ligne 366
+`crates/shade-win/src/menu.rs` ligne 428
 
 ```rust
 fn aim(&mut self, n: usize, at: Option<usize>, open: bool) {
@@ -15468,7 +15468,7 @@ fn aim(&mut self, n: usize, at: Option<usize>, open: bool) {
 
 Flèches, Entrée, Échap et première lettre.
 
-`crates/shade-win/src/menu.rs` ligne 407
+`crates/shade-win/src/menu.rs` ligne 469
 
 ```rust
 fn step(&mut self, n: usize, d: isize) {
@@ -15482,7 +15482,7 @@ fn step(&mut self, n: usize, d: isize) {
             break;
         }
     }
-    self.aim(n, Some(i as usize), false);
+    self.reach(n, i as usize, false);
 …
 ```
 
@@ -15490,7 +15490,7 @@ fn step(&mut self, n: usize, d: isize) {
 
 Traite les messages du menu. Un clic ailleurs ou un changement de fenêtre le ferme.
 
-`crates/shade-win/src/menu.rs` ligne 445
+`crates/shade-win/src/menu.rs` ligne 516
 
 ```rust
 fn pump(&mut self) -> Option<usize> {
@@ -15499,12 +15499,12 @@ fn pump(&mut self) -> Option<usize> {
     let mut grip = Grip::new();
     let (mut free, mut last) = (false, cursor());
     let mut wait: Option<(usize, Option<usize>, Instant)> = None;
+    let mut drag: Option<(usize, f32)> = None;
+    let mut key = Instant::now();
     let mut m = MSG::default();
     loop {
         if !unsafe { GetMessageW(&mut m, None, 0, 0) }.as_bool() {
             unsafe { PostQuitMessage(0) };
-            return None;
-        }
 …
 ```
 
@@ -15512,7 +15512,7 @@ fn pump(&mut self) -> Option<usize> {
 
 Le sous-menu reste ouvert tant que la souris se dirige vers lui, même en passant sur d’autres lignes.
 
-`crates/shade-win/src/menu.rs` ligne 399
+`crates/shade-win/src/menu.rs` ligne 461
 
 ```rust
 fn heading(&self, n: usize, from: POINT, to: POINT) -> bool {
@@ -15527,7 +15527,7 @@ fn heading(&self, n: usize, from: POINT, to: POINT) -> bool {
 
 Prolonge le mouvement jusqu’au bord du sous-menu et vérifie qu’il l’atteint.
 
-`crates/shade-win/src/menu.rs` ligne 148
+`crates/shade-win/src/menu.rs` ligne 149
 
 ```rust
 fn toward(from: (i32, i32), to: (i32, i32), edge: i32, side: (i32, i32)) -> bool {
@@ -15544,7 +15544,7 @@ fn toward(from: (i32, i32), to: (i32, i32), edge: i32, side: (i32, i32)) -> bool
 
 Un clic dans un menu ne change pas la fenêtre active.
 
-`crates/shade-win/src/menu.rs` ligne 196
+`crates/shade-win/src/menu.rs` ligne 207
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -15559,7 +15559,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 Le menu reste ouvert tant que l’un de ses niveaux est actif, bouton enfoncé compris.
 
-`crates/shade-win/src/menu.rs` ligne 393
+`crates/shade-win/src/menu.rs` ligne 455
 
 ```rust
 fn front(&self) -> bool {
@@ -15572,7 +15572,7 @@ fn front(&self) -> bool {
 
 Permet à l’aperçu des fenêtres de se placer au-dessus.
 
-`crates/shade-win/src/menu.rs` ligne 225
+`crates/shade-win/src/menu.rs` ligne 236
 
 ```rust
 pub fn roof() -> Option<i32> {
@@ -15584,7 +15584,7 @@ pub fn roof() -> Option<i32> {
 
 Windows peut refuser le clavier à un menu : il reste alors ouvert et le redemande. Échap, un clic à côté, un changement de fenêtre ou huit secondes sans la souris le ferment.
 
-`crates/shade-win/src/menu.rs` ligne 158
+`crates/shade-win/src/menu.rs` ligne 159
 
 ```rust
 struct Grip {
@@ -15594,6 +15594,66 @@ struct Grip {
     next: Instant,
     tries: u32,
     held: bool,
+}
+```
+
+### [MEN-16] Ligne amenée à l’écran
+
+Une longue liste s’ouvre sur le choix actuel, et suit les flèches et la recherche.
+
+`crates/shade-win/src/menu.rs` ligne 330
+
+```rust
+fn reach(&mut self, n: usize, i: usize, middle: bool) {
+    let k = self.k;
+    let l = &mut self.levels[n];
+    let y = PAD * k + l.cells[..i].iter().map(|c| if matches!(c.go, Go::Line) { LINE } else { ROW } * k).sum::<f32>();
+    let (h, row) = (l.panel.at[3] as f32, ROW * k);
+    if middle {
+        l.top = y - (h - row) / 2.0;
+    } else if y < l.top + PAD * k {
+        l.top = y - PAD * k;
+    } else if y + row > l.top + h - PAD * k {
+        l.top = y + row + PAD * k - h;
+    }
+…
+```
+
+### [MEN-17] Ascenseur d’un menu
+
+Position et taille du curseur, et défilement par pixel.
+
+`crates/shade-win/src/menu.rs` ligne 346
+
+```rust
+fn lift(&self, n: usize) -> Option<(Box2, f32)> {
+    let (l, k) = (&self.levels[n], self.k);
+    let (w, h) = (l.panel.at[2] as f32, l.panel.at[3] as f32);
+    if l.full - h < 1.0 {
+        return None;
+    }
+    let room = h - 2.0 * PAD * k;
+    let tall = (room * h / l.full).max(36.0 * k);
+    let free = room - tall;
+    Some((Box2::new(w - 13.0 * k, PAD * k + free * l.top / (l.full - h), 7.0 * k, tall), (l.full - h) / free.max(1.0)))
+}
+```
+
+### [MEN-18] Recherche en tapant
+
+Début du nom d’abord, puis n’importe où dans le nom. La même lettre passe au suivant.
+
+`crates/shade-win/src/menu.rs` ligne 505
+
+```rust
+fn seek(&mut self, n: usize) {
+    let l = &self.levels[n];
+    let names: Vec<String> = l.cells.iter().map(|c| if c.item.off { String::new() } else { fold(&c.item.text) }).collect();
+    if let Some(i) = sought(&names, &fold(&self.typed), l.at) {
+        self.reach(n, i, true);
+        self.aim(n, Some(i), false);
+    }
+    self.paint(n);
 }
 ```
 

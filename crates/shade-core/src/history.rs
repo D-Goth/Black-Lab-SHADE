@@ -273,7 +273,7 @@ pub fn plot(v: &[Point], m: Metric, from: u32, to: u32, n: usize) -> Vec<Option<
         let x = p.value(m);
         sum[i] = (sum[i].0 + x, sum[i].1.max(x), sum[i].2 + 1);
     }
-    let mut out: Vec<Option<(f32, f32)>> = sum.into_iter().map(|(s, top, k)| (k > 0).then(|| (s / k as f32, top))).collect();
+    let mut out: Vec<Option<(f32, f32)>> = sum.into_iter().map(|(s, top, k)| (k > 0).then_some((s / k as f32, top))).collect();
     let reach = (PACE as f64 * 2.5 / wide * n as f64).ceil() as usize;
     let mut last: Option<usize> = None;
     for i in 0..out.len() {

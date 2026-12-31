@@ -4,11 +4,27 @@
 
 *Smoked-glass Hovering App Dock Environment* : un bureau alternatif pour Windows, écrit en Rust, en verre fumé, léger et sans télémétrie.
 
-> **Windows uniquement.** SHADE ne fonctionne pas sous Linux : il remplace des éléments propres à Windows (barre des tâches, Explorateur, bureau). Une version séparée pour Linux est envisagée, sans date.
+Une seule application, `shade.exe`, d’environ 5 Mo : barre des tâches, explorateur de fichiers, lecteur, captures et modules de bureau. Vous activez ce que vous voulez, et Windows reste tel quel tant que vous ne décidez pas autrement.
 
-![Explorateur de fichiers](docs/images/fichiers.jpg)
+> **Windows 10 et 11 uniquement.** SHADE remplace des éléments propres à Windows et ne fonctionne pas sous Linux.
 
-> **État : en développement.** Une seule application, `shade.exe`, gère la barre des tâches, les fenêtres de dossiers, les menus et les modules de bureau. SHADE peut aussi remplacer `explorer.exe` le temps d’une session, à l’essai.
+![Modules de bureau](docs/images/filament.jpg)
+
+## En bref
+
+| | |
+|---|---|
+| **[Barre des tâches](#barre-des-tâches)** | Flottante, avec menu, recherche, aperçus en direct, son, réseau et Bluetooth |
+| **[Explorateur](#explorateur-de-fichiers)** | Onglets, double volet, cinq vues, archives ouvertes comme des dossiers, copie rapide, réseau, Ctrl+Z |
+| **[Lecteur](#lecteur-vidéo-et-audio)** | Vidéo et musique, moteur de Windows, relais par VLC s’il est installé |
+| **[Visionneuse](#visionneuse-dimages)** | Images et GIF animés, diaporama |
+| **[Captures](#capture-décran)** | Fenêtre, zone ou écran, avec retouches |
+| **[Modules](#modules)** | Météo, bourse, son, disques, services web… en cinq styles |
+| **[Presse-papiers et fenêtres](#fenêtres-et-presse-papiers)** | Historique au choix, vue de toutes les fenêtres |
+| **[Gestionnaire des tâches](#gestionnaire-des-tâches)** | Processus, performances, démarrage, services, connexions |
+| **[Sans l’Explorateur](#sans-lexplorateur-de-windows-essai)** | SHADE à la place d’`explorer.exe`, à l’essai et réversible |
+
+Aucun compte, aucune publicité, et [aucune requête sur Internet](#vie-privée) tant que vous ne configurez pas un service.
 
 ## Téléchargement
 
@@ -40,84 +56,41 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 
 ![Menus](docs/images/menus.jpg)
 
-## Centre de commande
+## Barre des tâches
 
-![Centre de commande](docs/images/centre.jpg)
+![Barre et menu](docs/images/barre.jpg)
 
-Tous les réglages dans une seule fenêtre : apparence, modules, barre, explorateur, services et système. Les changements s’appliquent en direct.
+SHADE affiche une barre flottante sur l’écran principal : menu avec recherche, applications épinglées et ouvertes, assistants IA, tiroir à modules, réseau, batterie, volume et horloge.
 
-- **Où** : première ligne du clic droit sur la barre, menu de l’icône près de l’horloge, ou menu d’un module.
-- **Fond d’écran** : une image par écran ou la même partout, position, couleur et diaporama, avec ou sans l’Explorateur.
-- **Couleurs** : celles proposées, ou la vôtre au format `#17b8a6`.
-- **Polices** : celles de SHADE ou toute police installée dans Windows, une pour les modules et une pour le reste.
+- **Essai sans risque** : au premier lancement, la barre s’affiche au-dessus de celle de Windows et reprend ses épingles. Clic droit, puis « Remplacer la barre de Windows », pour masquer celle de Windows.
+- **Retour garanti** : un processus gardien rétablit la barre de Windows dès que SHADE s’arrête, même après un plantage. En dernier recours, `shade.exe --rendre` fait la même chose.
+- **Aucun réglage de Windows n’est modifié** : la barre est masquée pour la session en cours seulement.
 
-## Gestionnaire des tâches
-
-![Gestionnaire des tâches](docs/images/taches.jpg)
-
-Clic droit sur la barre, puis « Gestionnaire des tâches ». Celui de Windows reste disponible dans « Outils de Windows », et avec Ctrl+Maj+Échap.
-
-- **Processus** : regroupés par programme, triés, avec recherche, priorité, redémarrage et fin de tâche. L’ordre ne bouge pas sous la souris.
-- **Performances** : processeur et cœurs, mémoire, carte graphique, réseau et disques. Un disque qui ne répond plus est signalé.
-- **Démarrage** : registre, dossier Démarrage et tâches planifiées, avec les fichiers manquants.
-- **Services et connexions** : état, commandes, ports et programmes reliés.
-- **Historique** : coupé au départ. Une fois activé, une mesure toutes les 5 secondes et les programmes les plus gourmands, gardés 30 jours au plus, avec les gels, les veilles et les arrêts brutaux.
-
-« Lecture » et « Écriture » comptent tout ce que lit et écrit un programme, réseau compris. Les droits d’administrateur ne sont demandés que pour une action qui les exige.
-
-L’historique reste sur votre PC, dans `%LOCALAPPDATA%\SHADE\historique`. Il s’efface d’un clic et n’est jamais envoyé.
-
-## Fenêtres et presse-papiers
-
-- **Toutes les fenêtres** (Win+Tab) : images en direct, chaque fenêtre sur son écran. Écrivez pour chercher, flèches et Entrée pour choisir, clic du milieu pour fermer.
-- **Historique du presse-papiers** (Win+V) : textes, images et fichiers copiés, avec recherche et épingles. Coupé au départ.
-
-L’historique du presse-papiers reste en mémoire : rien n’est écrit sur le disque ni envoyé, et tout s’efface à la fermeture de SHADE. Les copies que l’application d’origine demande de ne pas garder, comme celles des gestionnaires de mots de passe, sont ignorées.
-
-Win+Tab demande le mode sans l’Explorateur, Win+V que l’historique soit activé. Dans les autres cas, ces raccourcis restent ceux de Windows : les deux fonctions s’ouvrent alors d’un clic droit sur la barre.
-
-## Sans l’Explorateur de Windows (essai)
-
-Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». SHADE ferme `explorer.exe` et prend toute sa place : bureau et icônes, barre, icônes de notification, menus, fichiers et raccourcis (Win+E, R, S, I, X, D et flèches).
-
-- **Rien n’est modifié dans Windows** pendant l’essai : au redémarrage suivant, l’Explorateur revient.
-- **Trois façons de revenir** : le menu de la barre, **Ctrl+Alt+Maj+E** en cas de blocage, ou un redémarrage.
-- **Fonds d’écran** : SHADE les dessine et les gère lui-même. Vos choix sont rendus à Windows quand l’Explorateur revient.
-- **Icônes du Bureau** : masquées ou affichées d’un clic droit sur le bureau. SHADE reprend d’abord votre choix de Windows.
-- **Un gardien séparé** relance SHADE après un plantage. Après trois plantages en une minute, il rend la place à l’Explorateur.
-
-### À chaque démarrage
-
-Centre de commande, Système, « À la place de l’Explorateur, à chaque démarrage ». L’option est coupée au départ. Elle ne concerne que votre compte et ne demande pas de droits d’administrateur.
-
-SHADE s’inscrit alors comme bureau de votre compte (valeur `Shell` de `HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\Winlogon`) et installe un gardien, `garde.exe`, dans `%LOCALAPPDATA%\SHADE`.
-
-| Situation | Ce qui se passe |
+| Action | Effet |
 |---|---|
-| Maj maintenue à l’ouverture de session | Windows, pour cette fois |
-| Mode sans échec | Toujours l’Explorateur |
-| Ctrl+Alt+Maj+E, ou menu de la barre | Retour à l’Explorateur, jusqu’au prochain démarrage |
-| Trois plantages en une minute, ou deux démarrages ratés | L’Explorateur reprend sa place et l’option se coupe |
-| `shade.exe` déplacé ou supprimé | L’Explorateur reprend sa place et l’option se coupe |
-| `shade.exe --rendre` | Remet tout comme avant |
+| Clic | Lancer, montrer ou réduire ; liste des fenêtres s’il y en a plusieurs |
+| Maj+clic ou clic du milieu | Nouvelle fenêtre |
+| Glisser une icône épinglée | Changer l’ordre |
+| Clic droit | Menu de l’application, ou réglages de la barre |
+| Clic sur le volume, le réseau, le Bluetooth ou l’horloge | Panneau de SHADE : son et appareils, Wi-Fi, Bluetooth, notifications et calendrier |
+| Clic sur un casque ou une enceinte dans le panneau Bluetooth | Connecter ou déconnecter un appareil déjà associé |
+| Molette ou clic du milieu sur le volume | Régler ou couper le son ; une bulle montre le niveau (désactivable) |
+| Touche Windows | Menu SHADE, quand la barre de Windows est remplacée (désactivable) |
 
-En dernier recours : Ctrl+Maj+Échap, puis « Exécuter une nouvelle tâche » et `explorer.exe`.
+Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
 
-- **Programmes de démarrage** : SHADE les lance une seule fois, sans ceux que vous avez désactivés dans le Gestionnaire des tâches. Ne sont pas lancés : les applications du Microsoft Store et les tâches `RunOnce` de la machine.
-- **Antivirus** : remplacer le bureau de Windows est un réglage sensible, que certains antivirus surveillent. Une alerte est possible.
-- **Avant de supprimer SHADE** : coupez l’option.
+- **Favoris du menu** : clic droit sur une application du menu SHADE, « Ajouter aux favoris ». Ils s’affichent en haut, jusqu’à dix-huit, dans l’ordre de votre choix.
+- **Icônes de notification** : la flèche `^` montre les autres icônes. Choisissez celles à garder dans la barre depuis ses réglages.
+- **Aperçus** : laissez la souris sur une application ouverte pour voir ses fenêtres en direct.
 
-Limites actuelles : l’historique du presse-papiers (Win+V) et la vue des fenêtres (Win+Tab) ne sont pas disponibles.
-
-En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage.txt`. Ce fichier reste sur votre PC. Avec SHADE à chaque démarrage, chaque prise de place et chaque retour à Windows est noté dans `journal-demarrage.txt`, au même endroit.
-
-![Bureau de SHADE](docs/images/session.jpg)
+![Aperçus](docs/images/apercus.jpg)
 
 ## Explorateur de fichiers
 
+![Explorateur en double volet, avec une archive ouverte à gauche](docs/images/volets.jpg)
+
 - **Cinq vues** : détails, liste, icônes (de 40 à 256 px), tuiles et galerie. Le choix est retenu pour chaque dossier.
 - **Miniatures** des images, vidéos et PDF, chargées à côté de l’affichage. Un fichier « en ligne seulement » (OneDrive) n’est jamais téléchargé pour un aperçu.
-
 - Onglets, historique, chemin cliquable, favoris, disques avec leur occupation, volet d’aperçu.
 - « Ce PC » dans la vue de votre choix : détails, liste, icônes, tuiles ou galerie, avec l’espace libre de chaque disque.
 - Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
@@ -168,30 +141,13 @@ Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+
 - Un fichier modifié depuis la copie, ou ajouté dans le dossier copié, reste en place.
 - Ne s’annulent pas : la suppression définitive, les fichiers remplacés, l’extraction d’archives, et les copies faites avec les droits d’administrateur.
 
-Limite actuelle : certaines applications ouvrent encore l’Explorateur de Windows pour « Afficher dans le dossier ».
-
-## Visionneuse d’images
-
-![Visionneuse](docs/images/visionneuse.jpg)
-
-Un double-clic sur une image l’ouvre dans SHADE, avec les autres images du dossier dans le même ordre.
-
-- JPEG, PNG, GIF animé, WebP, BMP, TIFF et icônes ; HEIC et AVIF si Windows a leur module.
-- Zoom sous la souris, rotation à l’écran, plein écran, diaporama. Le fichier n’est jamais modifié.
-- Copier, renommer, mettre à la corbeille, imprimer, définir en fond d’écran.
-- Pour garder votre application habituelle : centre de commande, Explorateur, « Ouvrir les images dans SHADE ».
-
-| Raccourci | Effet |
-|---|---|
-| ← / → ou Espace | Image précédente, suivante |
-| Molette, + / − | Zoom |
-| 0 / 1 | Ajuster à la fenêtre, taille réelle |
-| R, Maj+R | Tourner |
-| F ou F11, double-clic | Plein écran |
-| F5 | Diaporama |
-| Suppr | Corbeille |
+Limites actuelles : les fenêtres « Ouvrir » et « Enregistrer sous » des autres applications restent celles de Windows, et certaines ouvrent encore l’Explorateur pour « Afficher dans le dossier ».
 
 ## Lecteur vidéo et audio
+
+| Vidéo et sous-titres | Musique |
+| --- | --- |
+| ![Lecteur vidéo](docs/images/lecteur.jpg) | ![Lecteur de musique](docs/images/musique.jpg) |
 
 Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’utiliser au double-clic : centre de commande, Explorateur, « Lire vidéos et musique dans SHADE ». L’option est coupée au départ.
 
@@ -214,6 +170,27 @@ Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’ut
 | F, F11 ou double-clic | Plein écran |
 | Page préc., Page suiv. | Fichier précédent, suivant |
 | I | Copier les informations de lecture (moteur, carte, images affichées), sans nom de fichier |
+
+## Visionneuse d’images
+
+![Visionneuse](docs/images/visionneuse.jpg)
+
+Un double-clic sur une image l’ouvre dans SHADE, avec les autres images du dossier dans le même ordre.
+
+- JPEG, PNG, GIF animé, WebP, BMP, TIFF et icônes ; HEIC et AVIF si Windows a leur module.
+- Zoom sous la souris, rotation à l’écran, plein écran, diaporama. Le fichier n’est jamais modifié.
+- Copier, renommer, mettre à la corbeille, imprimer, définir en fond d’écran.
+- Pour garder votre application habituelle : centre de commande, Explorateur, « Ouvrir les images dans SHADE ».
+
+| Raccourci | Effet |
+|---|---|
+| ← / → ou Espace | Image précédente, suivante |
+| Molette, + / − | Zoom |
+| 0 / 1 | Ajuster à la fenêtre, taille réelle |
+| R, Maj+R | Tourner |
+| F ou F11, double-clic | Plein écran |
+| F5 | Diaporama |
+| Suppr | Corbeille |
 
 ## Capture d’écran
 
@@ -239,35 +216,6 @@ Impr. écran fige l’image de tous les écrans. Cliquez sur une fenêtre, ou tr
 | Clic droit, Échap | Recommencer, annuler |
 
 Limite actuelle : sur un écran en HDR, les couleurs peuvent être moins fidèles.
-
-## Barre des tâches
-
-![Barre et menu](docs/images/barre.jpg)
-
-SHADE affiche une barre flottante sur l’écran principal : menu avec recherche, applications épinglées et ouvertes, assistants IA, tiroir à modules, réseau, batterie, volume et horloge.
-
-- **Essai sans risque** : au premier lancement, la barre s’affiche au-dessus de celle de Windows et reprend ses épingles. Clic droit, puis « Remplacer la barre de Windows », pour masquer celle de Windows.
-- **Retour garanti** : un processus gardien rétablit la barre de Windows dès que SHADE s’arrête, même après un plantage. En dernier recours, `shade.exe --rendre` fait la même chose.
-- **Aucun réglage de Windows n’est modifié** : la barre est masquée pour la session en cours seulement.
-
-| Action | Effet |
-|---|---|
-| Clic | Lancer, montrer ou réduire ; liste des fenêtres s’il y en a plusieurs |
-| Maj+clic ou clic du milieu | Nouvelle fenêtre |
-| Glisser une icône épinglée | Changer l’ordre |
-| Clic droit | Menu de l’application, ou réglages de la barre |
-| Clic sur le volume, le réseau, le Bluetooth ou l’horloge | Panneau de SHADE : son et appareils, Wi-Fi, Bluetooth, notifications et calendrier |
-| Clic sur un casque ou une enceinte dans le panneau Bluetooth | Connecter ou déconnecter un appareil déjà associé |
-| Molette ou clic du milieu sur le volume | Régler ou couper le son ; une bulle montre le niveau (désactivable) |
-| Touche Windows | Menu SHADE, quand la barre de Windows est remplacée (désactivable) |
-
-Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
-
-- **Favoris du menu** : clic droit sur une application du menu SHADE, « Ajouter aux favoris ». Ils s’affichent en haut, jusqu’à dix-huit, dans l’ordre de votre choix.
-- **Icônes de notification** : la flèche `^` montre les autres icônes. Choisissez celles à garder dans la barre depuis ses réglages.
-- **Aperçus** : laissez la souris sur une application ouverte pour voir ses fenêtres en direct.
-
-![Aperçus](docs/images/apercus.jpg)
 
 ## Modules
 
@@ -299,7 +247,7 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 | **Capsule** | **Pellicule** |
 | ![Modules en style Capsule](docs/images/capsule.jpg) | ![Modules en style Pellicule](docs/images/pellicule.jpg) |
 
-## Utilisation des modules
+### Utilisation
 
 Affichez-les depuis le tiroir à modules de la barre.
 
@@ -314,7 +262,76 @@ Les réglages sont dans `%APPDATA%\SHADE\reglages.json`. Une modification à la 
 
 Pour créer un module : [docs/MODULES.md](docs/MODULES.md).
 
-> L’exécutable n’est pas signé : Windows SmartScreen peut afficher un avertissement au premier lancement.
+## Fenêtres et presse-papiers
+
+- **Toutes les fenêtres** (Win+Tab) : images en direct, chaque fenêtre sur son écran. Écrivez pour chercher, flèches et Entrée pour choisir, clic du milieu pour fermer.
+- **Historique du presse-papiers** (Win+V) : textes, images et fichiers copiés, avec recherche et épingles. Coupé au départ.
+
+L’historique du presse-papiers reste en mémoire : rien n’est écrit sur le disque ni envoyé, et tout s’efface à la fermeture de SHADE. Les copies que l’application d’origine demande de ne pas garder, comme celles des gestionnaires de mots de passe, sont ignorées.
+
+Win+Tab demande le mode sans l’Explorateur, Win+V que l’historique soit activé. Dans les autres cas, ces raccourcis restent ceux de Windows : les deux fonctions s’ouvrent alors d’un clic droit sur la barre.
+
+## Gestionnaire des tâches
+
+![Gestionnaire des tâches](docs/images/taches.jpg)
+
+Clic droit sur la barre, puis « Gestionnaire des tâches ». Celui de Windows reste disponible dans « Outils de Windows », et avec Ctrl+Maj+Échap.
+
+- **Processus** : regroupés par programme, triés, avec recherche, priorité, redémarrage et fin de tâche. L’ordre ne bouge pas sous la souris.
+- **Performances** : processeur et cœurs, mémoire, carte graphique, réseau et disques. Un disque qui ne répond plus est signalé.
+- **Démarrage** : registre, dossier Démarrage et tâches planifiées, avec les fichiers manquants.
+- **Services et connexions** : état, commandes, ports et programmes reliés.
+- **Historique** : coupé au départ. Une fois activé, une mesure toutes les 5 secondes et les programmes les plus gourmands, gardés 30 jours au plus, avec les gels, les veilles et les arrêts brutaux.
+
+« Lecture » et « Écriture » comptent tout ce que lit et écrit un programme, réseau compris. Les droits d’administrateur ne sont demandés que pour une action qui les exige.
+
+L’historique reste sur votre PC, dans `%LOCALAPPDATA%\SHADE\historique`. Il s’efface d’un clic et n’est jamais envoyé.
+
+## Centre de commande
+
+![Centre de commande](docs/images/centre.jpg)
+
+Tous les réglages dans une seule fenêtre : apparence, modules, barre, explorateur, services et système. Les changements s’appliquent en direct.
+
+- **Où** : première ligne du clic droit sur la barre, menu de l’icône près de l’horloge, ou menu d’un module.
+- **Fond d’écran** : une image par écran ou la même partout, position, couleur et diaporama, avec ou sans l’Explorateur.
+- **Couleurs** : celles proposées, ou la vôtre au format `#17b8a6`.
+- **Polices** : celles de SHADE ou toute police installée dans Windows, une pour les modules et une pour le reste.
+
+## Sans l’Explorateur de Windows (essai)
+
+Clic droit sur la barre, puis « Essayer sans l’Explorateur de Windows… ». SHADE ferme `explorer.exe` et prend toute sa place : bureau et icônes, barre, icônes de notification, menus, fichiers et raccourcis (Win+E, R, S, I, X, D et flèches).
+
+- **Rien n’est modifié dans Windows** pendant l’essai : au redémarrage suivant, l’Explorateur revient.
+- **Trois façons de revenir** : le menu de la barre, **Ctrl+Alt+Maj+E** en cas de blocage, ou un redémarrage.
+- **Fonds d’écran** : SHADE les dessine et les gère lui-même. Vos choix sont rendus à Windows quand l’Explorateur revient.
+- **Icônes du Bureau** : masquées ou affichées d’un clic droit sur le bureau. SHADE reprend d’abord votre choix de Windows.
+- **Un gardien séparé** relance SHADE après un plantage. Après trois plantages en une minute, il rend la place à l’Explorateur.
+
+### À chaque démarrage
+
+Centre de commande, Système, « À la place de l’Explorateur, à chaque démarrage ». L’option est coupée au départ. Elle ne concerne que votre compte et ne demande pas de droits d’administrateur.
+
+SHADE s’inscrit alors comme bureau de votre compte (valeur `Shell` de `HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\Winlogon`) et installe un gardien, `garde.exe`, dans `%LOCALAPPDATA%\SHADE`.
+
+| Situation | Ce qui se passe |
+|---|---|
+| Maj maintenue à l’ouverture de session | Windows, pour cette fois |
+| Mode sans échec | Toujours l’Explorateur |
+| Ctrl+Alt+Maj+E, ou menu de la barre | Retour à l’Explorateur, jusqu’au prochain démarrage |
+| Trois plantages en une minute, ou deux démarrages ratés | L’Explorateur reprend sa place et l’option se coupe |
+| `shade.exe` déplacé ou supprimé | L’Explorateur reprend sa place et l’option se coupe |
+| `shade.exe --rendre` | Remet tout comme avant |
+
+En dernier recours : Ctrl+Maj+Échap, puis « Exécuter une nouvelle tâche » et `explorer.exe`.
+
+- **Programmes de démarrage** : SHADE les lance une seule fois, sans ceux que vous avez désactivés dans le Gestionnaire des tâches. Ne sont pas lancés : les applications du Microsoft Store et les tâches `RunOnce` de la machine.
+- **Antivirus** : remplacer le bureau de Windows est un réglage sensible, que certains antivirus surveillent. Une alerte est possible.
+- **Avant de supprimer SHADE** : coupez l’option.
+
+En cas de plantage, la ligne en cause est écrite dans `%APPDATA%\SHADE\plantage.txt`. Ce fichier reste sur votre PC. Avec SHADE à chaque démarrage, chaque prise de place et chaque retour à Windows est noté dans `journal-demarrage.txt`, au même endroit.
+
+![Bureau de SHADE](docs/images/session.jpg)
 
 ## Mises à jour
 
@@ -345,10 +362,16 @@ La source des cours de bourse n’est pas une interface officielle : elle peut c
 
 ## Feuille de route
 
-1. **Modules de bureau** : en cours d’essai.
-2. **Explorateur de fichiers** : en cours d’essai.
-3. **Barre des tâches** : en cours d’essai.
-4. **Remplacement d’`explorer.exe`** : pour une session ou à chaque démarrage, en cours d’essai.
+| Partie | État |
+|---|---|
+| Barre, explorateur, modules, lecteur, visionneuse, captures | Utilisables, en amélioration continue |
+| Remplacement d’`explorer.exe`, pour une session ou à chaque démarrage | À l’essai |
+
+Prévu ensuite :
+
+- un sélecteur de dossiers propre à SHADE, et un accès à vos favoris depuis les fenêtres « Enregistrer sous » de Windows ;
+- une calculatrice, un enregistreur et une horloge ;
+- plus tard, une version séparée pour Linux.
 
 ## Compilation
 

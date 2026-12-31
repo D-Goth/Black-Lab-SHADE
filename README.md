@@ -191,7 +191,7 @@ Un double-clic sur une image l’ouvre dans SHADE, avec les autres images du dos
 | F5 | Diaporama |
 | Suppr | Corbeille |
 
-## Lecteur vidéo et audio (essai)
+## Lecteur vidéo et audio
 
 Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’utiliser au double-clic : centre de commande, Explorateur, « Lire vidéos et musique dans SHADE ». L’option est coupée au départ.
 

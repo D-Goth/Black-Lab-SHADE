@@ -1,12 +1,13 @@
-Archives ouvertes comme des dossiers et double volet.
+Lecteur vidéo et audio, avec le moteur de Windows et celui de VLC.
 
-- ZIP, 7z, RAR, tar et cab s’ouvrent comme des dossiers dans l’Explorateur et depuis le bureau, sans rien extraire
-- Dans une archive : recherche, copier, glisser-déposer, ouvrir un fichier, extraire tout ou seulement la sélection
-- Une archive est en lecture seule et l’extraction n’écrase rien
-- Double volet (F3) : deux dossiers côte à côte, glisser de l’un à l’autre, F7 pour copier, F8 pour déplacer, Tab pour changer de volet
-- Séparation des volets réglable à la souris et retenue
-- 7z, RAR et tar sont lus par la bibliothèque de Windows, sans lancer d’autre programme
-- Les archives tar gardent les accents des noms de fichiers
-- Réglage pour garder votre logiciel d’archives habituel : centre de commande, Explorateur
+- Lecteur intégré : clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE »
+- Moteur de Windows par défaut, avec décodage par la carte graphique, dédiée ou intégrée
+- Si VLC 3 est installé, son moteur prend le relais pour les fichiers que Windows ne sait pas lire
+- Sous-titres SRT et VTT placés à côté de la vidéo, pistes audio, vitesse, plein écran
+- Musique : pochette, titre, artiste, album et morceau suivant
+- Touches multimédia du clavier, même si le lecteur est derrière une autre fenêtre
+- Reprise des vidéos en cours, au choix et coupée au départ
+- Lecture au double-clic et lecteur par défaut de Windows : à activer dans le centre de commande, page Explorateur
+- Aucun historique de lecture sans votre accord, aucune requête sur Internet
 
 Pour Windows 10 et 11 uniquement : SHADE ne fonctionne pas sous Linux.

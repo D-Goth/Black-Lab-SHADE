@@ -537,6 +537,7 @@ impl App {
                 self.text(l.x + l.w - 24.0, l.y - 10.0, 13.0, "Libre", Align::Right, false, ink.soft);
             }
         } else {
+            let (by, down) = self.sorting();
             let head = [
                 ("Nom", Sort::Nom, first),
                 (if self.bin() { "Supprimé le" } else { "Modifié" }, Sort::Date, cols[0]),
@@ -546,9 +547,9 @@ impl App {
             for (n, s, w) in head.into_iter().filter(|c| c.2 > 0.0) {
                 let r = Box2::new(x, l.y - HEAD, w, HEAD);
                 let hot = self.zone(r, Hit::Column(s));
-                let on = self.cfg.tri == s;
+                let on = by == s;
                 let c = if on || hot { ink.fg } else { ink.soft };
-                let t = if on { format!("{n} {}", if self.cfg.decroissant { "↓" } else { "↑" }) } else { n.into() };
+                let t = if on { format!("{n} {}", if down { "↓" } else { "↑" }) } else { n.into() };
                 let (tx, a) = if s == Sort::Taille { (x + w - 10.0, Align::Right) } else { (x + 14.0, Align::Left) };
                 self.text(tx, l.y - 10.0, 13.0, &t, a, on, c);
                 x += w;

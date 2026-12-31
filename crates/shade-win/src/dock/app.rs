@@ -605,8 +605,13 @@ impl Dock {
     fn fullscreen(&self, f: HWND) -> bool {
         let mut r = RECT::default();
         let m = self.monitor.rect;
-        let full =
-            !f.is_invalid() && unsafe { GetWindowRect(f, &mut r) }.is_ok() && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
+        let full = !f.is_invalid()
+            && !screen::ghost(f)
+            && unsafe { GetWindowRect(f, &mut r) }.is_ok()
+            && r.left <= m.left
+            && r.top <= m.top
+            && r.right >= m.right
+            && r.bottom >= m.bottom;
         full && !matches!(
             taskbar::class(f).as_str(),
             "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"

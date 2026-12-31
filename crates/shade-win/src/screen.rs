@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use shade_core::glass::Backdrop;
 use tiny_skia::{Color, Pixmap};
-use windows::Win32::Foundation::{GENERIC_READ, LPARAM, RECT};
+use windows::Win32::Foundation::{GENERIC_READ, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
 };
@@ -13,6 +13,7 @@ use windows::Win32::Graphics::Imaging::{
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Shell::{DESKTOP_WALLPAPER_POSITION, DWPOS_CENTER, DWPOS_FIT, DWPOS_SPAN, DWPOS_STRETCH};
+use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GetWindowLongPtrW, WS_EX_LAYERED, WS_EX_TRANSPARENT};
 use windows::core::{BOOL, HSTRING, Result};
 
 pub use shade_core::wall::Wallpaper;
@@ -76,6 +77,12 @@ pub fn covers(m: &Monitor, r: &RECT, zoomed: bool) -> bool {
     let a = &m.rect;
     let full = r.left <= a.left && r.top <= a.top && r.right >= a.right && r.bottom >= a.bottom;
     full || zoomed && m.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+}
+
+// [SCR-13]
+pub fn ghost(h: HWND) -> bool {
+    let x = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
+    x & WS_EX_TRANSPARENT.0 != 0 && x & WS_EX_LAYERED.0 != 0
 }
 
 // [SCR-04]

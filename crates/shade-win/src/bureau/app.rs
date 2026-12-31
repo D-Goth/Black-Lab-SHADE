@@ -734,7 +734,7 @@ fn covered(m: &Monitor) -> bool {
     unsafe {
         let h = GetForegroundWindow();
         let mut r = RECT::default();
-        if h.is_invalid() || GetWindowRect(h, &mut r).is_err() || !screen::covers(m, &r, IsZoomed(h).as_bool()) {
+        if h.is_invalid() || screen::ghost(h) || GetWindowRect(h, &mut r).is_err() || !screen::covers(m, &r, IsZoomed(h).as_bool()) {
             return false;
         }
         let mut b = [0u16; 32];

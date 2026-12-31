@@ -114,8 +114,8 @@ fn rest(d: &Snapshot) -> (Pose, &'static str) {
     if d.copying {
         return (Pose::Recoit, "Copie en cours");
     }
-    if d.track.as_ref().is_some_and(|t| t.playing) {
-        return (Pose::Musique, "En musique");
+    if let Some(t) = d.track.as_ref().filter(|t| t.playing) {
+        return if t.video { (Pose::Cafe, "Devant une vidéo") } else { (Pose::Musique, "En musique") };
     }
     if !(7..23).contains(&d.now.hour) {
         return (Pose::Dort, "Bonne nuit");
@@ -316,5 +316,7 @@ mod tests {
             mood(&Snapshot { now: Moment { hour, minute: 6, ..Default::default() }, track, copying, ..Default::default() }).0
         };
         assert_eq!([at(12, false, false), at(2, false, false), at(2, true, false), at(12, true, true)], [Pose::Zen, Pose::Dort, Pose::Musique, Pose::Recoit]);
+        let track = Some(Track { playing: true, video: true, ..Default::default() });
+        assert_eq!(mood(&Snapshot { track, ..Default::default() }).1, "Devant une vidéo");
     }
 }

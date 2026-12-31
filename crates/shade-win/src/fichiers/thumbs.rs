@@ -81,6 +81,11 @@ fn make(j: &Job) -> Option<Pixmap> {
     fit(t, w.max(1), h.max(1), false)
 }
 
+// [MIN-10]
+pub fn poster(p: &Path, side: u32) -> Option<Pixmap> {
+    make(&Job { key: 0, path: p.to_path_buf(), size: side, kind: Kind::Fit })
+}
+
 impl Thumbs {
     // [MIN-06]
     pub fn new(post: &Post) -> Self {

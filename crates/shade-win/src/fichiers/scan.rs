@@ -10,21 +10,23 @@ use shade_core::files::{Entry, Family, count, extension, family, fold, place_nam
 use shade_core::glass::Backdrop;
 use shade_core::icons;
 use shade_core::net::{self, Spot};
+use shade_core::player;
 use shade_win::{screen, sys};
 use tiny_skia::Pixmap;
-use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HWND, LPARAM, SYSTEMTIME, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HWND, LPARAM, PROPERTYKEY, SYSTEMTIME, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::WaitForSingleObject;
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 use windows::Win32::System::WindowsProgramming::{DRIVE_CDROM, DRIVE_REMOTE, DRIVE_REMOVABLE};
+use windows::Win32::UI::Shell::PropertiesSystem::{GPS_DEFAULT, IPropertyStore, SHGetPropertyStoreFromParsingName};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
-use windows::core::{HSTRING, PWSTR, Result};
+use windows::core::{GUID, HSTRING, PWSTR, Result};
 
 use super::corbeille;
 use super::reseau;
-use super::thumbs::online_only;
+use super::thumbs::{online_only, poster};
 use super::work;
 
 pub const WAKE: u32 = WM_APP + 7;
@@ -426,6 +428,11 @@ pub fn preview(post: Post) -> (Sender<Ask>, Arc<AtomicU64>) {
                         p.image = Some(i);
                     }
                 }
+                Family::Video => {
+                    p.image = poster(&path, side);
+                    p.facts = film(&path);
+                }
+                Family::Audio => p.facts = film(&path),
                 Family::Archive if kind(&name) == Some(Kind::Zip) => {
                     if let Ok((n, size, locked, v)) = archive::list(&path, 80) {
                         p.facts.push(("Contenu", count(n, "élément", "éléments")));
@@ -445,6 +452,34 @@ pub fn preview(post: Post) -> (Sender<Ask>, Arc<AtomicU64>) {
         }
     });
     (tx, live)
+}
+
+const FILM: GUID = GUID::from_u128(0x64440491_4c8b_11d1_8b70_080036b11a03);
+const SOUND: GUID = GUID::from_u128(0x64440490_4c8b_11d1_8b70_080036b11a03);
+
+// [EXP-22]
+fn film(p: &Path) -> Vec<(&'static str, String)> {
+    let Ok(s) = (unsafe { SHGetPropertyStoreFromParsingName::<_, _, IPropertyStore>(&HSTRING::from(p.as_os_str()), None, GPS_DEFAULT) }) else {
+        return Vec::new();
+    };
+    let get = |fmtid, pid| {
+        let v = unsafe { s.GetValue(&PROPERTYKEY { fmtid, pid }) }.map(|v| v.to_string()).unwrap_or_default();
+        v.trim().parse::<u64>().unwrap_or(0)
+    };
+    let (mut w, mut h) = (get(FILM, 3) as u32, get(FILM, 4) as u32);
+    if matches!(get(FILM, 42), 90 | 270) && w > h {
+        (w, h) = (h, w);
+    }
+    let mut v = Vec::new();
+    if w > 0 && h > 0 {
+        v.extend([("Dimensions", format!("{w} × {h}")), ("Définition", player::quality(w, h))]);
+    }
+    v.push(("Cadence", player::cadence(get(FILM, 6) as u32)));
+    let time = get(SOUND, 3);
+    if time > 0 {
+        v.push(("Durée", player::clock(time as f64 / 1e7)));
+    }
+    v
 }
 
 // [EXP-14]

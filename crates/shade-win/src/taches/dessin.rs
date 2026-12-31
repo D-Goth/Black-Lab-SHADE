@@ -299,7 +299,12 @@ impl App {
             (
                 "Carte graphique",
                 format!("{:.0}", s.gpu()),
-                " %".into(),
+                s.cards
+                    .iter()
+                    .max_by(|a, b| a.load.total_cmp(&b.load))
+                    .and_then(|c| c.parts.first())
+                    .filter(|t| t.1 >= 5.0)
+                    .map_or(" %".into(), |t| format!(" %  {}", t.0)),
                 if vram.1 > 0 { format!("{} / {} Go", g(vram.0), g(vram.1)) } else { String::new() },
                 "gpu",
                 100.0,
@@ -634,8 +639,12 @@ impl App {
                 y += b.h + 30.0;
             }
             big.push((format!("{:.0} %", c.load), "Utilisation"));
+            if let Some(t) = c.parts.first().filter(|t| t.1 >= 1.0) {
+                big.push((t.0.clone(), "Partie la plus occupée"));
+            }
             big.push((weight(c.used), "Mémoire utilisée"));
             big.push((go(c.total), "Mémoire dédiée"));
+            small.extend(c.parts.iter().take(6).map(|t| (t.0.as_str(), format!("{:.0} %", t.1))));
         } else if let Some(n) = s.nets.iter().find(|n| key == format!("net:{}", n.name)) {
             name.clone_from(&n.about);
             let top = self.peak(&key, 100_000.0);

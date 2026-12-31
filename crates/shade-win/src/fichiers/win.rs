@@ -737,10 +737,23 @@ impl App {
     }
 
     fn arrange(&mut self) {
-        let (s, d, h) = (self.cfg.tri, self.cfg.decroissant, self.cfg.caches);
+        let h = self.cfg.caches;
+        let (s, d) = self.sorting();
         self.tabs[self.tab].arrange(s, d, h);
         self.sorted = Instant::now();
         self.after();
+    }
+
+    // [FEN-73]
+    pub fn sorting(&self) -> (Sort, bool) {
+        self.cfg.sort_of(&self.tabs[self.tab].path)
+    }
+
+    fn sort_by(&mut self, s: Sort, down: bool) {
+        let p = self.tabs[self.tab].path.clone();
+        self.cfg.set_sort(&p, s, down);
+        self.save();
+        self.arrange_all();
     }
 
     fn arrange_all(&mut self) {
@@ -1187,10 +1200,8 @@ impl App {
             }
             Hit::FilterClear => self.unfilter(),
             Hit::Column(s) => {
-                self.cfg.decroissant = if self.cfg.tri == s { !self.cfg.decroissant } else { s.downward() };
-                self.cfg.tri = s;
-                self.save();
-                self.arrange_all();
+                let (by, down) = self.sorting();
+                self.sort_by(s, if by == s { !down } else { s.downward() });
             }
             Hit::Row(_) if double => self.open(false),
             Hit::Row(i) => {
@@ -1815,6 +1826,7 @@ enum Act {
     View(View),
     Icons(f32),
     Everywhere,
+    SortEverywhere,
     Sort(Sort),
     Order(bool),
     Hidden,
@@ -1860,11 +1872,12 @@ fn views(a: &App) -> Vec<Row<Act>> {
 }
 
 fn sorts(a: &App) -> Row<Act> {
-    let (by, down) = (a.cfg.tri, a.cfg.decroissant);
+    let (by, down) = a.sorting();
     let mut v: Vec<Row<Act>> = [("Nom", Sort::Nom), ("Date", Sort::Date), ("Type", Sort::Type), ("Taille", Sort::Taille)]
         .map(|(n, s)| Row::new(n, Act::Sort(s)).check(s == by))
         .into();
     v.extend([Row::Line, Row::new("Croissant", Act::Order(false)).check(!down), Row::new("Décroissant", Act::Order(true)).check(down)]);
+    v.extend([Row::Line, Row::new("Utiliser ce tri partout", Act::SortEverywhere)]);
     Row::sub("Trier par", v)
 }
 
@@ -1992,11 +2005,12 @@ fn ask(hwnd: HWND, rows: Option<Vec<Row<Act>>>, at: Place) {
 }
 
 fn under(hwnd: HWND, h: Hit) -> Place {
-    let r = with(|a| a.hits.iter().find(|x| x.1 == h).map(|x| ((x.0.x + x.0.w) * a.k, (x.0.y + x.0.h + 4.0) * a.k))).flatten();
+    let left = matches!(h, Hit::Deed(_));
+    let r = with(|a| a.hits.iter().find(|x| x.1 == h).map(|x| ((x.0.x + if left { 0.0 } else { x.0.w }) * a.k, (x.0.y + x.0.h + 4.0) * a.k))).flatten();
     let Some((x, y)) = r else { return Place::Cursor };
     let mut p = POINT { x: x as i32, y: y as i32 };
     let _ = unsafe { ClientToScreen(hwnd, &mut p) };
-    Place::Below(p.x, p.y)
+    if left { Place::Under(p.x, p.y) } else { Place::Below(p.x, p.y) }
 }
 
 // [FEN-40]
@@ -2084,17 +2098,18 @@ fn act(hwnd: HWND, x: Act) {
             a.save();
         }
         Act::Sort(s) => {
-            if a.cfg.tri != s {
-                a.cfg.decroissant = s.downward();
-            }
-            a.cfg.tri = s;
+            let (by, down) = a.sorting();
+            a.sort_by(s, if by == s { down } else { s.downward() });
+        }
+        Act::SortEverywhere => {
+            let (s, d) = a.sorting();
+            a.cfg.sort_everywhere(s, d);
             a.save();
             a.arrange_all();
         }
         Act::Order(d) => {
-            a.cfg.decroissant = d;
-            a.save();
-            a.arrange_all();
+            let (s, _) = a.sorting();
+            a.sort_by(s, d);
         }
         Act::Hidden => {
             a.cfg.caches = !a.cfg.caches;

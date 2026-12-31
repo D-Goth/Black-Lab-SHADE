@@ -4929,3 +4929,39 @@ definition = "Si shade.exe a été déplacé."
 [codes.LDF-05]
 titre = "Choix du lecteur par défaut"
 definition = "Windows réserve ce choix à l’utilisateur : SHADE ouvre seulement la page des Paramètres."
+
+[codes.FIC-22]
+titre = "Tri de chaque dossier"
+definition = "Chaque dossier garde son tri. Les autres suivent le tri général."
+
+[codes.FEN-73]
+titre = "Tri du dossier affiché"
+definition = "Applique et enregistre le tri du dossier ouvert, ou l’étend à tous."
+
+[codes.LEC-10]
+titre = "Définition"
+definition = "Nom courant d’une taille d’image : 720p, 1080p, 2K, 4K, 8K. Vaut aussi à la verticale."
+
+[codes.LEC-11]
+titre = "Cadence"
+definition = "Images par seconde, depuis la valeur de Windows en millièmes."
+
+[codes.MIN-10]
+titre = "Image d’une vidéo"
+definition = "Miniature de Windows, pour le volet d’aperçu."
+
+[codes.EXP-22]
+titre = "Fiche d’une vidéo ou d’un son"
+definition = "Dimensions, définition, cadence et durée, lues dans les propriétés de Windows."
+
+[codes.SCR-13]
+titre = "Fenêtre traversée"
+definition = "Reconnaît une surcouche transparente qui laisse passer la souris. Elle ne compte pas comme un plein écran."
+
+[codes.GDT-10]
+titre = "Parties de la carte graphique"
+definition = "Nom lisible de chaque partie : 3D, décodage vidéo, copie, calcul."
+
+[codes.MES-12]
+titre = "Charge de chaque partie"
+definition = "Regroupe les mesures par partie de la carte, de la plus occupée à la moins occupée."

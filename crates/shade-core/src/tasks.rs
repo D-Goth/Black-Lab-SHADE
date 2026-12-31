@@ -72,6 +72,21 @@ impl Kind {
     }
 }
 
+// [GDT-10]
+pub fn engine(n: &str) -> String {
+    let k: String = n.chars().filter(|c| c.is_alphabetic()).collect::<String>().to_lowercase();
+    match k.as_str() {
+        "d" => "3D".into(),
+        "videodecode" => "Décodage vidéo".into(),
+        "videoencode" => "Encodage vidéo".into(),
+        "videocodec" => "Codec vidéo".into(),
+        "videoprocessing" => "Traitement vidéo".into(),
+        "copy" => "Copie".into(),
+        k if k.contains("compute") => "Calcul".into(),
+        _ => n.trim().into(),
+    }
+}
+
 // [GDT-02]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Group {

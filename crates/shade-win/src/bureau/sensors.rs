@@ -10,6 +10,7 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Sessions,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
+use windows::Media::MediaPlaybackType;
 use windows::Win32::Foundation::{ERROR_SUCCESS, FILETIME};
 use windows::Win32::Graphics::Gdi::{DISPLAY_DEVICEW, EnumDisplayDevicesW};
 use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
@@ -289,6 +290,7 @@ fn now_playing() -> Option<Track> {
         artist: p.Artist().map(|t| t.to_string()).unwrap_or_default(),
         progress: progress.unwrap_or(0.0),
         playing: s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).is_ok_and(|v| v == Status::Playing),
+        video: s.GetPlaybackInfo().and_then(|i| i.PlaybackType()?.Value()).is_ok_and(|v| v == MediaPlaybackType::Video),
     })
 }
 

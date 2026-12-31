@@ -124,6 +124,30 @@ pub const CLAIMED: [(&str, Kind); 21] = [
     ("wma", Kind::Audio),
 ];
 
+// [LEC-10]
+pub fn quality(w: u32, h: u32) -> String {
+    let (long, short) = (w.max(h), w.min(h));
+    match long {
+        0 => String::new(),
+        7680.. => "8K".into(),
+        6000.. => "6K".into(),
+        5120.. => "5K".into(),
+        3840.. => "4K".into(),
+        2560.. => "2K (1440p)".into(),
+        2048.. => "2K".into(),
+        1920.. => "1080p".into(),
+        1280 => "720p".into(),
+        _ => format!("{short}p"),
+    }
+}
+
+// [LEC-11]
+pub fn cadence(thousandths: u32) -> String {
+    let t = format!("{:.2}", thousandths as f64 / 1000.0);
+    let t = t.trim_end_matches('0').trim_end_matches('.').replace('.', ",");
+    if thousandths == 0 { String::new() } else { format!("{t} images/s") }
+}
+
 // [LEC-05]
 pub fn part(b: Box2, x: f32) -> f32 {
     ((x - b.x) / b.w.max(1.0)).clamp(0.0, 1.0)
@@ -189,6 +213,13 @@ mod tests {
     #[test]
     fn types_declares() {
         assert!(CLAIMED.iter().all(|(e, k)| kind(&format!("x.{e}")) == Some(*k)));
+    }
+
+    #[test]
+    fn definition_et_cadence() {
+        let v = [(7680, 4320), (2160, 3840), (2560, 1440), (1920, 1080), (1920, 800), (1280, 544), (1440, 1080), (720, 576), (0, 0)];
+        assert_eq!(v.map(|(w, h)| quality(w, h)), ["8K", "4K", "2K (1440p)", "1080p", "1080p", "720p", "1080p", "576p", ""]);
+        assert_eq!([60_000, 59_940, 23_976, 29_800, 0].map(cadence), ["60 images/s", "59,94 images/s", "23,98 images/s", "29,8 images/s", ""]);
     }
 
     #[test]

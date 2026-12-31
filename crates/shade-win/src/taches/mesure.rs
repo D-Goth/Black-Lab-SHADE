@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use shade_core::modules::busiest;
-use shade_core::tasks::Proc;
+use shade_core::tasks::{Proc, engine};
 use shade_win::sys::{reg_text, wide};
 use windows::Wdk::System::SystemInformation::{NtQuerySystemInformation, SYSTEM_INFORMATION_CLASS};
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HWND, LPARAM, UNICODE_STRING};
@@ -72,6 +72,7 @@ pub struct Card {
     pub total: u64,
     pub used: u64,
     pub load: f32,
+    pub parts: Vec<(String, f32)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -348,6 +349,17 @@ fn tag<'a>(n: &'a str, k: &str) -> Option<&'a str> {
     Some(r.split('_').next().unwrap_or(r))
 }
 
+// [MES-12]
+fn parts<'a>(v: impl Iterator<Item = &'a (String, f64)>) -> Vec<(String, f32)> {
+    let mut all: HashMap<String, Vec<(String, f64)>> = HashMap::new();
+    for x in v {
+        all.entry(engine(tag(&x.0, "engtype_").unwrap_or_default())).or_default().push(x.clone());
+    }
+    let mut v: Vec<(String, f32)> = all.into_iter().map(|(n, x)| (n, busiest(x))).filter(|p| !p.0.is_empty()).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    v
+}
+
 impl Sampler {
     // [MES-06]
     pub fn new() -> Self {
@@ -466,6 +478,7 @@ impl Sampler {
             for card in &mut s.cards {
                 let mine = |n: &str| n.to_lowercase().contains(&card.luid);
                 card.load = busiest(v.iter().filter(|x| mine(&x.0)).cloned());
+                card.parts = parts(v.iter().filter(|x| mine(&x.0)));
                 card.used = used.iter().filter(|x| mine(&x.0)).map(|x| x.1 as u64).sum();
             }
         }

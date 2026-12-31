@@ -39,7 +39,7 @@ fn sample() -> Snapshot {
         ip_local: "192.168.1.10".into(),
         ip_public: Remote::Ready("203.0.113.7".into()),
         uptime: "9 j 23 h".into(),
-        track: Some(Track { title: "Titre en cours".into(), artist: "Artiste".into(), progress: 0.4, playing: true }),
+        track: Some(Track { title: "Titre en cours".into(), artist: "Artiste".into(), progress: 0.4, playing: true, video: false }),
         volume: 0.64,
         weather: Remote::Ready(Forecast {
             now: 10.0,

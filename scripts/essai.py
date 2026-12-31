@@ -276,12 +276,15 @@ def sort_by(row):
     time.sleep(0.4)
 
 
+def sorts():
+    c = read("fichiers.json")
+    return [c["tri"], c["decroissant"], list(c["tris"].values())]
+
+
 sort_by(1)
-got = [read("fichiers.json")[k] for k in ("tri", "decroissant")]
-check("trier par date", got == ["date", True], got)
+check("trier par date, dans ce dossier seulement", until(lambda: sorts() == ["nom", False, [["date", True]]], 4), sorts())
 sort_by(0)
-got = [read("fichiers.json")[k] for k in ("tri", "decroissant")]
-check("trier par nom, de A à Z", got == ["nom", False], got)
+check("trier par nom, de A à Z", until(lambda: sorts() == ["nom", False, []], 4), sorts())
 
 
 def accent(row, slow=True):
@@ -969,6 +972,33 @@ time.sleep(1)
 check("centre : revient devant", user.GetForegroundWindow() == g, title(user.GetForegroundWindow()))
 press(0x1B)
 check("centre : Échap ferme", until(lambda: not find("ShadeReglages"), 3))
+lost = 0
+for turn in range(4):
+    subprocess.run([exe, "--reglages"], env=env, check=True)
+    until(lambda: find("ShadeReglages"), 6)
+    time.sleep(1.5)
+    x0, y0, x1, y1 = rect(find("ShadeReglages"))
+    user.SetCursorPos(x0 + 400, y0 + 300)
+    time.sleep(0.3)
+    user.SetCursorPos(x1 - 30, y0 + 32)
+    user.mouse_event(2, 0, 0, 0, 0)
+    user.mouse_event(4, 0, 0, 0, 0)
+    if not until(lambda: not find("ShadeReglages"), 3):
+        lost += 1
+        press(0x1B)
+        until(lambda: not find("ShadeReglages"), 3)
+check("centre : clic éclair sur la croix", lost == 0, lost)
+veil = user.CreateWindowExW(0x80000 | 0x20 | 0x8 | 0x80, "Static", "voile", 0x90000000, 0, 0, user.GetSystemMetrics(0), user.GetSystemMetrics(1), None, None, None, None)
+user.SetLayeredWindowAttributes(veil, 0, 20, 2)
+press(0x12)
+user.SetForegroundWindow(veil)
+ahead = user.GetForegroundWindow() == veil
+time.sleep(2.5)
+bar_up = find("ShadeDock", "Barre SHADE")
+check("la barre reste sous un voile transparent", bool(bar_up) and user.IsWindowVisible(bar_up), (ahead, bar_up))
+print("ETAT voile devant", ahead, flush=True)
+user.DestroyWindow(veil)
+time.sleep(0.5)
 
 vues = os.path.join(out, "vues")
 os.makedirs(vues)

@@ -47,6 +47,7 @@ pub struct Track {
     pub artist: String,
     pub progress: f32,
     pub playing: bool,
+    pub video: bool,
 }
 
 // [MOD-04]
@@ -672,7 +673,10 @@ impl Pen<'_, '_> {
                 for (i, (n, v)) in [("Machine", d.host.as_str()), ("Interne", &d.ip_local), ("Externe", ext), ("Actif", &d.uptime)].into_iter().enumerate() {
                     let y = 44.0 + i as f32 * 50.0;
                     self.c.text(18.0, y, 14.0, n, Align::Left, false, soft);
-                    self.c.text(212.0, y, 15.0, &clip(v, 15), Align::Right, true, fg);
+                    let v = clip(v, 15);
+                    let used = self.c.font.fit(n, 14.0, false).1;
+                    let wide = self.c.font.fit(&v, 15.0, true).1.max(1.0);
+                    self.c.text(212.0, y, 15.0 * ((184.0 - used) / wide).min(1.0), &v, Align::Right, true, fg);
                     if i < 3 {
                         self.c.rect(18.0, y + 18.0, 194.0, 1.0, fg.alpha(0.14));
                     }

@@ -298,6 +298,7 @@ pub struct FilesConfig {
     pub vue: View,
     pub taille_icones: f32,
     pub vues: BTreeMap<String, View>,
+    pub tris: BTreeMap<String, (Sort, bool)>,
 }
 
 impl Default for FilesConfig {
@@ -322,6 +323,7 @@ impl Default for FilesConfig {
             vue: View::Details,
             taille_icones: 96.0,
             vues: BTreeMap::new(),
+            tris: BTreeMap::new(),
         }
     }
 }
@@ -365,6 +367,31 @@ impl FilesConfig {
         self.vue = v;
         self.vues.clear();
         self.vues.insert(String::new(), pc);
+    }
+
+    // [FIC-22]
+    pub fn sort_of(&self, dir: &Path) -> (Sort, bool) {
+        self.tris.get(&fold(&dir.to_string_lossy())).copied().unwrap_or((self.tri, self.decroissant))
+    }
+
+    pub fn set_sort(&mut self, dir: &Path, by: Sort, down: bool) {
+        let k = fold(&dir.to_string_lossy());
+        if (by, down) == (self.tri, self.decroissant) {
+            self.tris.remove(&k);
+            return;
+        }
+        if self.tris.len() >= 500
+            && !self.tris.contains_key(&k)
+            && let Some(old) = self.tris.keys().next().cloned()
+        {
+            self.tris.remove(&old);
+        }
+        self.tris.insert(k, (by, down));
+    }
+
+    pub fn sort_everywhere(&mut self, by: Sort, down: bool) {
+        (self.tri, self.decroissant) = (by, down);
+        self.tris.clear();
     }
 
     pub fn save(&self, p: &Path) -> Result<(), ConfigError> {
@@ -425,6 +452,28 @@ mod tests {
         assert!(shift(&mut v, "c", true) && v == ["a", "c", "b"]);
         assert!(!shift(&mut v, "a", true) && !shift(&mut v, "b", false) && !shift(&mut v, "x", true));
         assert!(shift(&mut v, "a", false) && v == ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn tri_propre_a_chaque_dossier() {
+        let (a, b) = (Path::new("C:\\Captures"), Path::new("C:\\Videos"));
+        let mut c = FilesConfig::default();
+        c.set_sort(a, Sort::Date, true);
+        c.set_sort(b, Sort::Type, false);
+        assert_eq!(
+            (c.sort_of(Path::new("c:\\captures")), c.sort_of(b), c.sort_of(Path::new("C:\\"))),
+            ((Sort::Date, true), (Sort::Type, false), (Sort::Nom, false))
+        );
+        let back: FilesConfig = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
+        c.set_sort(b, Sort::Nom, false);
+        assert_eq!(c.tris.len(), 1);
+        for i in 0..600 {
+            c.set_sort(Path::new(&format!("C:\\{i}")), Sort::Taille, true);
+        }
+        assert_eq!(c.tris.len(), 500);
+        c.sort_everywhere(Sort::Date, true);
+        assert_eq!((c.sort_of(a), c.sort_of(b), c.tris.len()), ((Sort::Date, true), (Sort::Date, true), 0));
     }
 
     #[test]

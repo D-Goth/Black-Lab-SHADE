@@ -91,7 +91,9 @@ Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode.
 
 - **Cinq vues** : détails, liste, icônes (de 40 à 256 px), tuiles et galerie. Le choix est retenu pour chaque dossier.
 - **Miniatures** des images, vidéos et PDF, chargées à côté de l’affichage. Un fichier « en ligne seulement » (OneDrive) n’est jamais téléchargé pour un aperçu.
-- Onglets, historique, chemin cliquable, favoris, disques avec leur occupation, volet d’aperçu.
+- Onglets, historique, chemin cliquable, favoris, disques avec leur occupation.
+- **Volet d’aperçu** : image, texte, contenu d’une archive ; pour une vidéo, sa miniature, ses dimensions, sa définition (1080p, 4K, 8K), ses images par seconde et sa durée.
+- **Chaque dossier garde son tri et sa vue.** « Utiliser ce tri partout » l’étend à tous les dossiers.
 - « Ce PC » dans la vue de votre choix : détails, liste, icônes, tuiles ou galerie, avec l’espace libre de chaque disque.
 - Lecture des dossiers et recherche sur des fils séparés : la fenêtre ne se bloque pas pendant un gros dossier.
 - **Corbeille** : voir, trier, restaurer à l’emplacement d’origine sans rien écraser, supprimer ou vider. Accès par l’explorateur, la barre et le bureau.
@@ -278,7 +280,7 @@ Win+Tab demande le mode sans l’Explorateur, Win+V que l’historique soit acti
 Clic droit sur la barre, puis « Gestionnaire des tâches ». Celui de Windows reste disponible dans « Outils de Windows », et avec Ctrl+Maj+Échap.
 
 - **Processus** : regroupés par programme, triés, avec recherche, priorité, redémarrage et fin de tâche. L’ordre ne bouge pas sous la souris.
-- **Performances** : processeur et cœurs, mémoire, carte graphique, réseau et disques. Un disque qui ne répond plus est signalé.
+- **Performances** : processeur et cœurs, mémoire, carte graphique avec la partie qui travaille (3D, décodage vidéo…), réseau et disques. Un disque qui ne répond plus est signalé.
 - **Démarrage** : registre, dossier Démarrage et tâches planifiées, avec les fichiers manquants.
 - **Services et connexions** : état, commandes, ports et programmes reliés.
 - **Historique** : coupé au départ. Une fois activé, une mesure toutes les 5 secondes et les programmes les plus gourmands, gardés 30 jours au plus, avec les gels, les veilles et les arrêts brutaux.

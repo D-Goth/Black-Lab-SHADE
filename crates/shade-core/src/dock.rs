@@ -306,6 +306,19 @@ impl WinTap {
     }
 }
 
+// [DCK-21]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layer {
+    Desktop,
+    Full,
+    Above,
+    Window,
+}
+
+pub fn buried(stack: impl IntoIterator<Item = Layer>) -> bool {
+    stack.into_iter().find(|l| *l != Layer::Above) == Some(Layer::Full)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,5 +390,15 @@ mod tests {
         assert!(is_noise("Désinstaller Truc") && !is_noise("Steam"));
         let d: DockConfig = serde_json::from_str("{\"taille\": 500}").unwrap();
         assert_eq!(d.sanitize().taille, 72.0);
+    }
+
+    #[test]
+    fn la_barre_reste_sous_un_plein_ecran() {
+        use Layer::*;
+        assert!(buried([Full, Window, Desktop]));
+        assert!(buried([Above, Full, Desktop]));
+        assert!(!buried([Window, Full, Desktop]));
+        assert!(!buried([Desktop, Full]));
+        assert!(!buried([Above]) && !buried([]));
     }
 }

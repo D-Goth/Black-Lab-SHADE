@@ -998,6 +998,42 @@ bar_up = find("ShadeDock", "Barre SHADE")
 check("la barre reste sous un voile transparent", bool(bar_up) and user.IsWindowVisible(bar_up), (ahead, bar_up))
 print("ETAT voile devant", ahead, flush=True)
 user.DestroyWindow(veil)
+
+
+def calm(seconds):
+    m = ctypes.create_string_buffer(64)
+    end = time.time() + seconds
+    while time.time() < end:
+        while user.PeekMessageW(m, None, 0, 0, 1):
+            user.DispatchMessageW(m)
+        time.sleep(0.05)
+
+
+def lead(h):
+    press(0x12)
+    user.SetForegroundWindow(h)
+    calm(1.2)
+    return user.GetForegroundWindow() == h
+
+
+def bar_seen():
+    return bool(user.IsWindowVisible(bar_up))
+
+
+movie = user.CreateWindowExW(0x40000, "Static", "film", 0x90000000, 0, 0, user.GetSystemMetrics(0), user.GetSystemMetrics(1), None, None, None, None)
+print("ETAT film devant", lead(movie), flush=True)
+check("plein écran : barre cachée", not bar_seen())
+small = user.CreateWindowExW(0x40000 | 0x8, "Static", "volume", 0x90000000, 40, 40, 240, 160, None, None, None, None)
+print("ETAT volume devant", lead(small), flush=True)
+check("plein écran sans le clavier : barre cachée", not bar_seen())
+shot("A-plein-ecran-sans-clavier")
+note = user.CreateWindowExW(0x40000, "Static", "note", 0x90000000, 300, 200, 300, 200, None, None, None, None)
+print("ETAT note devant", lead(note), flush=True)
+check("fenêtre ordinaire devant : barre visible", bar_seen())
+for h in (note, small, movie):
+    user.DestroyWindow(h)
+calm(1.2)
+check("plein écran fermé : barre visible", bar_seen())
 time.sleep(0.5)
 
 vues = os.path.join(out, "vues")

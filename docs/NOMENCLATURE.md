@@ -79,8 +79,8 @@ ne pas le modifier à la main.
 | [`ONG`](#ong) | Onglets | 13 |
 | [`VUE`](#vue) | Dessin de l’explorateur | 30 |
 | [`FEN`](#fen) | Fenêtre de l’explorateur | 72 |
-| [`DCK`](#dck) | Barre des tâches (shade-core) | 15 |
-| [`DAP`](#dap) | Barre : application | 51 |
+| [`DCK`](#dck) | Barre des tâches (shade-core) | 16 |
+| [`DAP`](#dap) | Barre : application | 53 |
 | [`BAR`](#bar) | Barre de Windows | 8 |
 | [`TSK`](#tsk) | Fenêtres ouvertes | 4 |
 | [`ETA`](#eta) | État du PC | 3 |
@@ -13643,6 +13643,22 @@ pub fn favourite(&mut self, nom: &str, cible: &str) {
 }
 ```
 
+### [DCK-21] Sous un plein écran
+
+Lit les fenêtres de l’écran de la barre, de la plus haute à la plus basse : la barre se cache si la première est en plein écran.
+
+`crates/shade-core/src/dock.rs` ligne 309
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layer {
+    Desktop,
+    Full,
+    Above,
+    Window,
+}
+```
+
 
 ## DAP
 
@@ -13990,7 +14006,7 @@ fn fullscreen(&self, f: HWND) -> bool {
 
 Ouvre et ferme les aperçus, les autres icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 661
+`crates/shade-win/src/dock/app.rs` ligne 705
 
 ```rust
 fn hovering(&mut self) {
@@ -14012,7 +14028,7 @@ fn hovering(&mut self) {
 
 Survol et déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 706
+`crates/shade-win/src/dock/app.rs` ligne 750
 
 ```rust
 fn motion(&mut self, x: f32, y: f32) {
@@ -14034,7 +14050,7 @@ fn motion(&mut self, x: f32, y: f32) {
 
 Anime le survol au rythme de l’écran.
 
-`crates/shade-win/src/dock/app.rs` ligne 726
+`crates/shade-win/src/dock/app.rs` ligne 770
 
 ```rust
 fn next(&mut self) {
@@ -14050,7 +14066,7 @@ fn next(&mut self) {
 
 Début d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 735
+`crates/shade-win/src/dock/app.rs` ligne 779
 
 ```rust
 fn press(&mut self, x: f32, y: f32) {
@@ -14067,7 +14083,7 @@ fn press(&mut self, x: f32, y: f32) {
 
 Fin d’un clic ou d’un déplacement.
 
-`crates/shade-win/src/dock/app.rs` ligne 745
+`crates/shade-win/src/dock/app.rs` ligne 789
 
 ```rust
 fn release(&mut self, x: f32, y: f32) -> Then {
@@ -14089,7 +14105,7 @@ fn release(&mut self, x: f32, y: f32) -> Then {
 
 Applique la règle de clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 799
+`crates/shade-win/src/dock/app.rs` ligne 843
 
 ```rust
 fn click(&mut self, i: usize, mid: i32) -> Then {
@@ -14111,7 +14127,7 @@ fn click(&mut self, i: usize, mid: i32) -> Then {
 
 Menu d’une icône.
 
-`crates/shade-win/src/dock/app.rs` ligne 822
+`crates/shade-win/src/dock/app.rs` ligne 866
 
 ```rust
 fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
@@ -14133,7 +14149,7 @@ fn context(&self, s: Option<Spot>) -> Vec<Row<Act>> {
 
 Assistants choisis par l’utilisateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 854
+`crates/shade-win/src/dock/app.rs` ligne 898
 
 ```rust
 fn ai(&self) -> Vec<Row<Act>> {
@@ -14155,7 +14171,7 @@ fn ai(&self) -> Vec<Row<Act>> {
 
 Affiche ou range les modules de bureau.
 
-`crates/shade-win/src/dock/app.rs` ligne 882
+`crates/shade-win/src/dock/app.rs` ligne 926
 
 ```rust
 fn drawer(&self) -> Vec<Row<Act>> {
@@ -14171,7 +14187,7 @@ fn drawer(&self) -> Vec<Row<Act>> {
 
 Réglages de la barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 891
+`crates/shade-win/src/dock/app.rs` ligne 935
 
 ```rust
 pub fn settings(&self) -> Vec<Row<Act>> {
@@ -14193,7 +14209,7 @@ pub fn settings(&self) -> Vec<Row<Act>> {
 
 Ouvre ou ferme le menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 945
+`crates/shade-win/src/dock/app.rs` ligne 989
 
 ```rust
 fn toggle(&mut self) {
@@ -14215,7 +14231,7 @@ fn toggle(&mut self) {
 
 Épingles et réglages.
 
-`crates/shade-win/src/dock/app.rs` ligne 1033
+`crates/shade-win/src/dock/app.rs` ligne 1077
 
 ```rust
 fn act(&mut self, a: Act) {
@@ -14237,7 +14253,7 @@ fn act(&mut self, a: Act) {
 
 Affiche un menu Windows.
 
-`crates/shade-win/src/dock/app.rs` ligne 1113
+`crates/shade-win/src/dock/app.rs` ligne 1157
 
 ```rust
 fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
@@ -14259,7 +14275,7 @@ fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
 
 Lance une cible.
 
-`crates/shade-win/src/dock/app.rs` ligne 1128
+`crates/shade-win/src/dock/app.rs` ligne 1172
 
 ```rust
 fn launch(t: &str) {
@@ -14281,7 +14297,7 @@ fn launch(t: &str) {
 
 Lance une commande tapée.
 
-`crates/shade-win/src/dock/app.rs` ligne 1167
+`crates/shade-win/src/dock/app.rs` ligne 1211
 
 ```rust
 fn command(t: &str) {
@@ -14300,7 +14316,7 @@ fn command(t: &str) {
 
 Met une fenêtre au premier plan.
 
-`crates/shade-win/src/dock/app.rs` ligne 1179
+`crates/shade-win/src/dock/app.rs` ligne 1223
 
 ```rust
 pub fn reveal(h: isize) {
@@ -14318,7 +14334,7 @@ pub fn reveal(h: isize) {
 
 Verrouiller, veille, session, redémarrage, arrêt.
 
-`crates/shade-win/src/dock/app.rs` ligne 1190
+`crates/shade-win/src/dock/app.rs` ligne 1234
 
 ```rust
 fn power(p: Power) {
@@ -14340,7 +14356,7 @@ fn power(p: Power) {
 
 Exécute l’action choisie, hors de l’état.
 
-`crates/shade-win/src/dock/app.rs` ligne 1206
+`crates/shade-win/src/dock/app.rs` ligne 1250
 
 ```rust
 fn perform(a: Act) {
@@ -14362,7 +14378,7 @@ fn perform(a: Act) {
 
 Exécute la suite d’un clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 1325
+`crates/shade-win/src/dock/app.rs` ligne 1369
 
 ```rust
 fn then(t: Option<Then>) {
@@ -14384,7 +14400,7 @@ fn then(t: Option<Then>) {
 
 Clavier et souris du menu.
 
-`crates/shade-win/src/dock/app.rs` ligne 1365
+`crates/shade-win/src/dock/app.rs` ligne 1409
 
 ```rust
 fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -14406,7 +14422,7 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Messages de la fenêtre.
 
-`crates/shade-win/src/dock/app.rs` ligne 1607
+`crates/shade-win/src/dock/app.rs` ligne 1651
 
 ```rust
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -14449,7 +14465,7 @@ fn relook(&mut self) {
 
 Indique si SHADE tient lieu de barre.
 
-`crates/shade-win/src/dock/app.rs` ligne 621
+`crates/shade-win/src/dock/app.rs` ligne 665
 
 ```rust
 pub fn replacing(&self) -> bool {
@@ -14461,7 +14477,7 @@ pub fn replacing(&self) -> bool {
 
 Lance ou arrête l’hôte et relit les icônes.
 
-`crates/shade-win/src/dock/app.rs` ligne 626
+`crates/shade-win/src/dock/app.rs` ligne 670
 
 ```rust
 fn notify(&mut self) -> bool {
@@ -14483,7 +14499,7 @@ fn notify(&mut self) -> bool {
 
 Distingue le double clic.
 
-`crates/shade-win/src/dock/app.rs` ligne 790
+`crates/shade-win/src/dock/app.rs` ligne 834
 
 ```rust
 fn notice(&mut self, i: usize, t: Touch) {
@@ -14499,7 +14515,7 @@ fn notice(&mut self, i: usize, t: Touch) {
 
 Souris sur les aperçus, les icônes et les messages.
 
-`crates/shade-win/src/dock/app.rs` ligne 1443
+`crates/shade-win/src/dock/app.rs` ligne 1487
 
 ```rust
 fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
@@ -14521,7 +14537,7 @@ fn side_message(n: usize, m: u32, l: LPARAM) -> Option<LRESULT> {
 
 Win+E, R, S, I, X, D et flèches, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1532
+`crates/shade-win/src/dock/app.rs` ligne 1576
 
 ```rust
 fn shortcut(k: VIRTUAL_KEY) {
@@ -14543,7 +14559,7 @@ fn shortcut(k: VIRTUAL_KEY) {
 
 Moitié d’écran, agrandir, rétablir ou réduire.
 
-`crates/shade-win/src/dock/app.rs` ligne 1560
+`crates/shade-win/src/dock/app.rs` ligne 1604
 
 ```rust
 fn snap(k: VIRTUAL_KEY) {
@@ -14565,7 +14581,7 @@ fn snap(k: VIRTUAL_KEY) {
 
 Volume et lecture, sans l’Explorateur.
 
-`crates/shade-win/src/dock/app.rs` ligne 1595
+`crates/shade-win/src/dock/app.rs` ligne 1639
 
 ```rust
 fn command_key(l: LPARAM) {
@@ -14584,7 +14600,7 @@ fn command_key(l: LPARAM) {
 
 Réduit toutes les fenêtres, puis les rétablit.
 
-`crates/shade-win/src/dock/app.rs` ligne 990
+`crates/shade-win/src/dock/app.rs` ligne 1034
 
 ```rust
 fn desktop(&mut self) {
@@ -14606,7 +14622,7 @@ fn desktop(&mut self) {
 
 Souris et molette.
 
-`crates/shade-win/src/dock/app.rs` ligne 1509
+`crates/shade-win/src/dock/app.rs` ligne 1553
 
 ```rust
 fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
@@ -14628,7 +14644,7 @@ fn center_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
 
 Accès direct aux outils d’administration.
 
-`crates/shade-win/src/dock/app.rs` ligne 1147
+`crates/shade-win/src/dock/app.rs` ligne 1191
 
 ```rust
 fn windows_tools() -> Row<Act> {
@@ -14650,7 +14666,7 @@ fn windows_tools() -> Row<Act> {
 
 Transmet une action à la barre, ou l’écrit dans son fichier si elle est fermée.
 
-`crates/shade-win/src/dock/app.rs` ligne 1289
+`crates/shade-win/src/dock/app.rs` ligne 1333
 
 ```rust
 pub fn send(a: Act) {
@@ -14672,7 +14688,7 @@ pub fn send(a: Act) {
 
 Met la barre à jour et montre la bulle.
 
-`crates/shade-win/src/dock/app.rs` ligne 1022
+`crates/shade-win/src/dock/app.rs` ligne 1066
 
 ```rust
 fn hear(&mut self, level: u32, muted: bool) {
@@ -14690,7 +14706,7 @@ fn hear(&mut self, level: u32, muted: bool) {
 
 Redemande le clavier à Windows. Ferme le menu au clic à côté ou au changement de fenêtre, même si Windows a refusé.
 
-`crates/shade-win/src/dock/app.rs` ligne 968
+`crates/shade-win/src/dock/app.rs` ligne 1012
 
 ```rust
 fn keep_start(&mut self) {
@@ -14705,6 +14721,50 @@ fn keep_start(&mut self) {
     if away || self.held == u32::MAX && !ours(front) && !front.is_invalid() {
         return self.close_start();
     }
+…
+```
+
+### [DAP-53] Plein écran sans le clavier
+
+La barre reste cachée sous un jeu ou une vidéo en plein écran, même si une fenêtre d’un autre écran est active.
+
+`crates/shade-win/src/dock/app.rs` ligne 621
+
+```rust
+fn buried(&self, f: HWND) -> bool {
+    if matches!(
+        taskbar::class(f).as_str(),
+        "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
+    ) {
+        return false;
+    }
+    let mut next = unsafe { GetTopWindow(None) }.ok();
+    let stack = std::iter::from_fn(|| {
+        let h = next?;
+        next = unsafe { GetWindow(h, GW_HWNDNEXT) }.ok();
+        Some(h)
+…
+```
+
+### [DAP-54] Rang d’une fenêtre
+
+Classe une fenêtre : bureau, plein écran, toujours au-dessus ou ordinaire. Les surcouches transparentes ne comptent pas.
+
+`crates/shade-win/src/dock/app.rs` ligne 638
+
+```rust
+fn layer(&self, h: HWND) -> Option<Layer> {
+    if !unsafe { IsWindowVisible(h) }.as_bool() || unsafe { IsIconic(h) }.as_bool() {
+        return None;
+    }
+    let class = taskbar::class(h);
+    if matches!(class.as_str(), "Progman" | "WorkerW" | "ShadePlan") {
+        return Some(Layer::Desktop);
+    }
+    if class == "Windows.UI.Core.CoreWindow" || !tasks::shown(h) || screen::ghost(h) {
+        return None;
+    }
+    let mut r = RECT::default();
 …
 ```
 

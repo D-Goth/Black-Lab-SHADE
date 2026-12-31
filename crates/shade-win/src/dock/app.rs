@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use shade_core::assist::{ago, span};
 use shade_core::config::{Config, Glass, Kind};
-use shade_core::dock::{self, App, Click, DockConfig, Item, Pin, WinTap};
+use shade_core::dock::{self, App, Click, DockConfig, Item, Layer, Pin, WinTap};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::net;
@@ -39,7 +39,7 @@ use super::launcher::{self, Launcher};
 use super::previews::Previews;
 use super::status::{self, Status};
 use super::taskbar;
-use super::tasks::Tasks;
+use super::tasks::{self, Tasks};
 use super::tray::{self, Zone};
 use crate::{fichiers, host, maj, presse, reglages, session, taches, trace, vue};
 use shade_win::panel::Panel;
@@ -570,7 +570,7 @@ impl Dock {
         }
         self.hovering();
         if taskbar::class(f) != "ShadeCapture" {
-            self.bar.show(mine || !self.fullscreen(f));
+            self.bar.show(mine || !self.fullscreen(f) && !self.buried(f));
         }
         if self.ticks.is_multiple_of(10) {
             if stamp(&self.look) != self.stamp {
@@ -616,6 +616,47 @@ impl Dock {
             taskbar::class(f).as_str(),
             "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
         )
+    }
+
+    // [DAP-53]
+    fn buried(&self, f: HWND) -> bool {
+        if matches!(taskbar::class(f).as_str(), "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow") {
+            return false;
+        }
+        let mut next = unsafe { GetTopWindow(None) }.ok();
+        let stack = std::iter::from_fn(|| {
+            let h = next?;
+            next = unsafe { GetWindow(h, GW_HWNDNEXT) }.ok();
+            Some(h)
+        });
+        dock::buried(stack.take(2000).filter_map(|h| self.layer(h)))
+    }
+
+    // [DAP-54]
+    fn layer(&self, h: HWND) -> Option<Layer> {
+        if !unsafe { IsWindowVisible(h) }.as_bool() || unsafe { IsIconic(h) }.as_bool() {
+            return None;
+        }
+        let class = taskbar::class(h);
+        if matches!(class.as_str(), "Progman" | "WorkerW" | "ShadePlan") {
+            return Some(Layer::Desktop);
+        }
+        if class == "Windows.UI.Core.CoreWindow" || !tasks::shown(h) || screen::ghost(h) {
+            return None;
+        }
+        let mut r = RECT::default();
+        unsafe { GetWindowRect(h, &mut r) }.ok()?;
+        if !self.monitor.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2) {
+            return None;
+        }
+        let x = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
+        Some(if self.fullscreen(h) && x & WS_EX_LAYERED.0 == 0 {
+            Layer::Full
+        } else if x & WS_EX_TOPMOST.0 != 0 || self.fullscreen(h) {
+            Layer::Above
+        } else {
+            Layer::Window
+        })
     }
 
     // [DAP-40]

@@ -4969,3 +4969,15 @@ definition = "Regroupe les mesures par partie de la carte, de la plus occupée �
 [codes.PNT-18]
 titre = "Source Sans 3"
 definition = "Troisième police fournie avec SHADE, sous licence libre OFL."
+
+[codes.DCK-21]
+titre = "Sous un plein écran"
+definition = "Lit les fenêtres de l’écran de la barre, de la plus haute à la plus basse : la barre se cache si la première est en plein écran."
+
+[codes.DAP-53]
+titre = "Plein écran sans le clavier"
+definition = "La barre reste cachée sous un jeu ou une vidéo en plein écran, même si une fenêtre d’un autre écran est active."
+
+[codes.DAP-54]
+titre = "Rang d’une fenêtre"
+definition = "Classe une fenêtre : bureau, plein écran, toujours au-dessus ou ordinaire. Les surcouches transparentes ne comptent pas."

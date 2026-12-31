@@ -8,7 +8,7 @@ Une seule application, `shade.exe`, d’environ 5 Mo : barre des tâches, explor
 
 > **Windows 10 et 11 uniquement.** SHADE remplace des éléments propres à Windows et ne fonctionne pas sous Linux.
 
-![Bureau de SHADE : lecteur de musique, modules et barre](docs/images/bureau.jpg)
+![Bureau de SHADE : lecteur vidéo, explorateur, modules et barre](docs/images/bureau.jpg)
 
 ## En bref
 
@@ -58,7 +58,7 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 
 ## Barre des tâches
 
-![Barre et menu](docs/images/barre.jpg)
+![Barre et menu SHADE](docs/images/barre.jpg)
 
 SHADE affiche une barre flottante sur l’écran principal : menu avec recherche, applications épinglées et ouvertes, assistants IA, tiroir à modules, réseau, batterie, volume et horloge.
 
@@ -134,7 +134,7 @@ Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode.
 
 Le menu des réglages (en haut à droite) permet d’ouvrir les dossiers et Win+E avec SHADE. Ce choix ne touche que votre compte et se retire au même endroit. Décochez-le avant de supprimer `shade.exe`.
 
-![Vue en icônes](docs/images/vues.jpg)
+![Grandes icônes et volet d’aperçu d’une vidéo 4K](docs/images/vues.jpg)
 
 **Annuler (Ctrl+Z)** : création, renommage, copie, déplacement et mise à la corbeille, jusqu’à 40 opérations depuis le lancement de SHADE. Le menu du dossier indique la prochaine.
 
@@ -175,7 +175,7 @@ Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’ut
 
 ## Visionneuse d’images
 
-![Visionneuse](docs/images/visionneuse.jpg)
+![Visionneuse, avec les photos du dossier](docs/images/visionneuse.jpg)
 
 Un double-clic sur une image l’ouvre dans SHADE, avec les autres images du dossier dans le même ordre.
 

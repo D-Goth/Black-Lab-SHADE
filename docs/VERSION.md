@@ -1,13 +1,14 @@
-Lecteur vidéo et audio, avec le moteur de Windows et celui de VLC.
+Chaque dossier garde son tri, l’aperçu décrit vos vidéos, et une troisième police rejoint SHADE.
 
-- Lecteur intégré : clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE »
-- Moteur de Windows par défaut, avec décodage par la carte graphique, dédiée ou intégrée
-- Si VLC 3 est installé, son moteur prend le relais pour les fichiers que Windows ne sait pas lire
-- Sous-titres SRT et VTT placés à côté de la vidéo, pistes audio, vitesse, plein écran
-- Musique : pochette, titre, artiste, album et morceau suivant
-- Touches multimédia du clavier, même si le lecteur est derrière une autre fenêtre
-- Reprise des vidéos en cours, au choix et coupée au départ
-- Lecture au double-clic et lecteur par défaut de Windows : à activer dans le centre de commande, page Explorateur
-- Aucun historique de lecture sans votre accord, aucune requête sur Internet
+- Explorateur : le tri est propre à chaque dossier. « Utiliser ce tri partout », dans le menu « Trier », l’étend à tous
+- Volet d’aperçu : miniature, dimensions, définition (1080p, 4K, 8K…), images par seconde et durée des vidéos ; durée des morceaux
+- Gestionnaire des tâches : la partie de la carte graphique qui travaille le plus (3D, décodage vidéo…)
+- Police Source Sans 3, libre et fournie avec SHADE. DM Sans et Doto restent celles de départ
+- Compagnon : il reconnaît une vidéo en cours
+- Corrigé : la barre et les modules restent visibles sous une surcouche transparente en plein écran
+- Corrigé : les menus de la barre d’actions s’ouvrent sous leur bouton, dans la fenêtre
+- Corrigé : dans « Infos IP », un nom de PC long ne touche plus son libellé
+
+Vos réglages ne changent pas.
 
 Pour Windows 10 et 11 uniquement : SHADE ne fonctionne pas sous Linux.

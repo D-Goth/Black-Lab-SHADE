@@ -8,7 +8,7 @@ Une seule application, `shade.exe`, d’environ 5 Mo : barre des tâches, explor
 
 > **Windows 10 et 11 uniquement.** SHADE remplace des éléments propres à Windows et ne fonctionne pas sous Linux.
 
-![Modules de bureau](docs/images/filament.jpg)
+![Bureau de SHADE : lecteur de musique, modules et barre](docs/images/bureau.jpg)
 
 ## En bref
 
@@ -153,7 +153,7 @@ Limites actuelles : les fenêtres « Ouvrir » et « Enregistrer sous » des aut
 
 Clic droit sur une vidéo ou un morceau, puis « Lire dans SHADE ». Pour l’utiliser au double-clic : centre de commande, Explorateur, « Lire vidéos et musique dans SHADE ». L’option est coupée au départ.
 
-- **Moteur de Windows** par défaut, avec décodage par la carte graphique, dédiée ou intégrée.
+- **Moteur de Windows** par défaut, avec décodage par la carte graphique, dédiée ou intégrée. Vidéos jusqu’en 4K, et même en 8K si votre matériel le permet.
 - **Moteur de VLC** (libVLC) si VLC 3 est installé : il prend le relais quand Windows ne sait pas lire un fichier. SHADE ne fournit pas VLC et ne modifie pas le vôtre.
 - **Sous-titres** : un fichier `.srt` ou `.vtt` du même nom à côté de la vidéo (`film.srt`, `film.fr.srt`) s’affiche tout seul. Ceux qui sont intégrés à la vidéo demandent le moteur de VLC.
 - **Musique** : pochette, titre, artiste et album, morceau suivant à la fin.

@@ -50,7 +50,7 @@ ne pas le modifier à la main.
 | [`CAZ`](#caz) | Choix de la zone à capturer | 12 |
 | [`CAN`](#can) | Note après une capture | 5 |
 | [`CFG`](#cfg) | Réglages (shade-core) | 23 |
-| [`PNT`](#pnt) | Dessin et texte (shade-core) | 17 |
+| [`PNT`](#pnt) | Dessin et texte (shade-core) | 18 |
 | [`GLS`](#gls) | Verre (shade-core) | 10 |
 | [`SPC`](#spc) | Analyse du son (shade-core) | 7 |
 | [`FLX`](#flx) | Flux et services (shade-core) | 11 |
@@ -4712,7 +4712,7 @@ pub struct Font {
 
 Vérifie la police puis calcule un facteur d’échelle pour qu’elle occupe la même largeur que la police de référence.
 
-`crates/shade-core/src/paint.rs` ligne 108
+`crates/shade-core/src/paint.rs` ligne 109
 
 ```rust
 pub fn from_bytes(data: Vec<u8>, weights: [f32; 2]) -> Result<Self, FontError> {
@@ -4734,7 +4734,7 @@ pub fn from_bytes(data: Vec<u8>, weights: [f32; 2]) -> Result<Self, FontError> {
 
 Taille réelle d’un texte : réduite si le texte dépasse la place prévue par la maquette.
 
-`crates/shade-core/src/paint.rs` ligne 211
+`crates/shade-core/src/paint.rs` ligne 217
 
 ```rust
 pub fn fit(&mut self, t: &str, size: f32, bold: bool) -> (f32, f32) {
@@ -4750,7 +4750,7 @@ pub fn fit(&mut self, t: &str, size: f32, bold: bool) -> (f32, f32) {
 
 Alignement horizontal du texte.
 
-`crates/shade-core/src/paint.rs` ligne 221
+`crates/shade-core/src/paint.rs` ligne 227
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -4765,7 +4765,7 @@ pub enum Align {
 
 Image, police et transformation courante ; toutes les coordonnées sont en unités de maquette.
 
-`crates/shade-core/src/paint.rs` ligne 229
+`crates/shade-core/src/paint.rs` ligne 235
 
 ```rust
 pub struct Canvas<'a> {
@@ -4779,7 +4779,7 @@ pub struct Canvas<'a> {
 
 Arc de cercle tracé avec des courbes de Bézier, en degrés, 0 à droite et sens horaire.
 
-`crates/shade-core/src/paint.rs` ligne 264
+`crates/shade-core/src/paint.rs` ligne 270
 
 ```rust
 pub fn arc(&mut self, x: f32, y: f32, r: f32, start: f32, sweep: f32, w: f32, c: Color) {
@@ -4801,7 +4801,7 @@ pub fn arc(&mut self, x: f32, y: f32, r: f32, start: f32, sweep: f32, w: f32, c:
 
 Dessine un texte ajusté à son emplacement.
 
-`crates/shade-core/src/paint.rs` ligne 302
+`crates/shade-core/src/paint.rs` ligne 308
 
 ```rust
 pub fn text(&mut self, x: f32, y: f32, size: f32, t: &str, align: Align, bold: bool, c: Color) {
@@ -4823,7 +4823,7 @@ pub fn text(&mut self, x: f32, y: f32, size: f32, t: &str, align: Align, bold: b
 
 Dessine une icône de 24 unités de côté.
 
-`crates/shade-core/src/paint.rs` ligne 320
+`crates/shade-core/src/paint.rs` ligne 326
 
 ```rust
 pub fn icon(&mut self, d: &str, x: f32, y: f32, size: f32, c: Color, filled: bool) {
@@ -4843,7 +4843,7 @@ pub fn icon(&mut self, d: &str, x: f32, y: f32, size: f32, c: Color, filled: boo
 
 Contour d’un rectangle aux angles arrondis.
 
-`crates/shade-core/src/paint.rs` ligne 351
+`crates/shade-core/src/paint.rs` ligne 357
 
 ```rust
 pub fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
@@ -4865,7 +4865,7 @@ pub fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
 
 Lit un tracé simplifié (M, L, C, Z).
 
-`crates/shade-core/src/paint.rs` ligne 369
+`crates/shade-core/src/paint.rs` ligne 375
 
 ```rust
 pub(crate) fn parse_icon(d: &str) -> Option<Path> {
@@ -4887,7 +4887,7 @@ pub(crate) fn parse_icon(d: &str) -> Option<Path> {
 
 Fonction appelée quand un caractère manque, pour ne charger une police de Windows que si elle est utile.
 
-`crates/shade-core/src/paint.rs` ligne 160
+`crates/shade-core/src/paint.rs` ligne 166
 
 ```rust
 pub fn with_fallback(mut self, find: Finder) -> Self {
@@ -4900,7 +4900,7 @@ pub fn with_fallback(mut self, find: Finder) -> Self {
 
 Deux-points et point de la police pixel dessinés avec des points ronds.
 
-`crates/shade-core/src/paint.rs` ligne 166
+`crates/shade-core/src/paint.rs` ligne 172
 
 ```rust
 fn dot(c: char) -> Option<Glyph> {
@@ -4916,7 +4916,7 @@ fn dot(c: char) -> Option<Glyph> {
 
 Police normale et sa version grasse dans deux fichiers.
 
-`crates/shade-core/src/paint.rs` ligne 131
+`crates/shade-core/src/paint.rs` ligne 132
 
 ```rust
 pub fn family(plain: Vec<u8>, strong: Option<Vec<u8>>) -> Result<Self, FontError> {
@@ -4931,7 +4931,7 @@ pub fn family(plain: Vec<u8>, strong: Option<Vec<u8>>) -> Result<Self, FontError
 
 Dessine une image déjà à la bonne taille, sans la déformer.
 
-`crates/shade-core/src/paint.rs` ligne 341
+`crates/shade-core/src/paint.rs` ligne 347
 
 ```rust
 impl Canvas<'_> {
@@ -4941,6 +4941,18 @@ impl Canvas<'_> {
         let p = PixmapPaint { opacity: glow as f32 / 255.0, ..Default::default() };
         self.pix.draw_pixmap(at(x, off.0), at(y, off.1), img.as_ref(), &p, Transform::identity(), None);
     }
+}
+```
+
+### [PNT-18] Source Sans 3
+
+Troisième police fournie avec SHADE, sous licence libre OFL.
+
+`crates/shade-core/src/paint.rs` ligne 151
+
+```rust
+pub fn source() -> Result<Self, FontError> {
+    Self::from_bytes(SOURCE.to_vec(), [400.0, 700.0])
 }
 ```
 
@@ -19812,6 +19824,7 @@ pub fn find(name: &str) -> Option<Font> {
     let f = match name {
         "doto" => Font::doto(),
         "dmsans" => Font::sans(),
+        "sourcesans" => Font::source(),
         n if n.contains(['\\', '/']) => Font::from_bytes(std::fs::read(n).ok()?, [400.0, 700.0]),
         n => {
             let plain = data(n, 400)?;
@@ -19819,7 +19832,6 @@ pub fn find(name: &str) -> Option<Font> {
             Font::family(plain, strong)
         }
     };
-    let mut f = f.ok()?.with_fallback(shell::fallback);
 …
 ```
 
@@ -19827,7 +19839,7 @@ pub fn find(name: &str) -> Option<Font> {
 
 Pinceau avec la police choisie pour la barre, les menus et les fenêtres, renouvelé si elle change.
 
-`crates/shade-win/src/police.rs` ligne 124
+`crates/shade-win/src/police.rs` ligne 126
 
 ```rust
 pub fn brush() -> Option<Brush> {
@@ -20297,7 +20309,7 @@ fn choose(l: List, cmd: Cmd) {
     match l {
         List::Font | List::Face => {
             let now = if l == List::Font { &c.police } else { &c.interface };
-            let own = [("Doto (pixel)", "doto"), ("DM Sans", "dmsans")].map(|(n, v)| (n.to_string(), v.to_string()));
+            let own = [("Doto (pixel)", "doto"), ("DM Sans", "dmsans"), ("Source Sans 3", "sourcesans")].map(|(n, v)| (n.to_string(), v.to_string()));
             let mut all: Vec<(String, String)> = own.into();
 …
 ```

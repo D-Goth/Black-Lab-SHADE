@@ -100,6 +100,7 @@ pub fn find(name: &str) -> Option<Font> {
     let f = match name {
         "doto" => Font::doto(),
         "dmsans" => Font::sans(),
+        "sourcesans" => Font::source(),
         n if n.contains(['\\', '/']) => Font::from_bytes(std::fs::read(n).ok()?, [400.0, 700.0]),
         n => {
             let plain = data(n, 400)?;
@@ -117,6 +118,7 @@ pub fn title(name: &str) -> String {
     match name {
         "doto" => "Doto (pixel)".into(),
         "dmsans" => "DM Sans".into(),
+        "sourcesans" => "Source Sans 3".into(),
         n => n.rsplit(['\\', '/']).next().unwrap_or(n).into(),
     }
 }

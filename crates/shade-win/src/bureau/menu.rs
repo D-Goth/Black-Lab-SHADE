@@ -71,6 +71,7 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
         vec![
             Row::new("Doto (pixel)", Font("doto".into())).check(cfg.police == "doto"),
             Row::new("DM Sans", Font("dmsans".into())).check(cfg.police == "dmsans"),
+            Row::new("Source Sans 3", Font("sourcesans".into())).check(cfg.police == "sourcesans"),
         ],
     ));
     v.push(look::rows(&cfg.verre, Action::Look));

@@ -298,7 +298,7 @@ Tous les réglages dans une seule fenêtre : apparence, modules, barre, explorat
 - **Où** : première ligne du clic droit sur la barre, menu de l’icône près de l’horloge, ou menu d’un module.
 - **Fond d’écran** : une image par écran ou la même partout, position, couleur et diaporama, avec ou sans l’Explorateur.
 - **Couleurs** : celles proposées, ou la vôtre au format `#17b8a6`.
-- **Polices** : celles de SHADE ou toute police installée dans Windows, une pour les modules et une pour le reste.
+- **Polices** : celles de SHADE (Doto, DM Sans, Source Sans 3) ou toute police installée dans Windows, une pour les modules et une pour le reste.
 
 ## Sans l’Explorateur de Windows (essai)
 
@@ -402,4 +402,4 @@ Le code ne contient pas de commentaires : chaque élément porte un code de réf
 
 ## Licence
 
-[GPL-3.0](LICENSE) ou ultérieure. Polices Doto et DM Sans sous licence SIL OFL 1.1 (`assets/fonts`), image du compagnon fournie pour le projet, icônes issues de [Lucide](https://lucide.dev) (ISC, `assets/LICENCE-lucide.txt`).
+[GPL-3.0](LICENSE) ou ultérieure. Polices Doto, DM Sans et Source Sans 3 sous licence SIL OFL 1.1 (`assets/fonts`), image du compagnon fournie pour le projet, icônes issues de [Lucide](https://lucide.dev) (ISC, `assets/LICENCE-lucide.txt`).

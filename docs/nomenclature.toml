@@ -4965,3 +4965,7 @@ definition = "Nom lisible de chaque partie : 3D, décodage vidéo, copie, calcul
 [codes.MES-12]
 titre = "Charge de chaque partie"
 definition = "Regroupe les mesures par partie de la carte, de la plus occupée à la moins occupée."
+
+[codes.PNT-18]
+titre = "Source Sans 3"
+definition = "Troisième police fournie avec SHADE, sous licence libre OFL."

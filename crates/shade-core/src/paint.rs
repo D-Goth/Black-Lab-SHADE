@@ -79,6 +79,7 @@ pub struct Font {
 
 const DOTO: &[u8] = include_bytes!("../../../assets/fonts/Doto.ttf");
 const SANS: &[u8] = include_bytes!("../../../assets/fonts/DMSans.ttf");
+const SOURCE: &[u8] = include_bytes!("../../../assets/fonts/SourceSans3.ttf");
 const ADVANCE: f32 = 0.6;
 
 struct Outline {
@@ -145,6 +146,11 @@ impl Font {
 
     pub fn sans() -> Result<Self, FontError> {
         Self::from_bytes(SANS.to_vec(), [500.0, 700.0])
+    }
+
+    // [PNT-18]
+    pub fn source() -> Result<Self, FontError> {
+        Self::from_bytes(SOURCE.to_vec(), [400.0, 700.0])
     }
 
     fn load(data: &[u8], c: char, weight: f32) -> Option<Glyph> {
@@ -389,7 +395,7 @@ mod tests {
 
     #[test]
     fn texte_dans_son_emplacement() {
-        for mut f in [Font::doto().unwrap(), Font::sans().unwrap()] {
+        for mut f in [Font::doto().unwrap(), Font::sans().unwrap(), Font::source().unwrap()] {
             for t in ["192.168.100.200", "WWWWW", "05:26", "15 / 32 Go"] {
                 let (_, w) = f.fit(t, 20.0, true);
                 assert!(w <= t.chars().count() as f32 * 12.0 * 1.05, "{t} {w}");

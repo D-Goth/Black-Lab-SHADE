@@ -349,7 +349,7 @@ fn choose(l: List, cmd: Cmd) {
     match l {
         List::Font | List::Face => {
             let now = if l == List::Font { &c.police } else { &c.interface };
-            let own = [("Doto (pixel)", "doto"), ("DM Sans", "dmsans")].map(|(n, v)| (n.to_string(), v.to_string()));
+            let own = [("Doto (pixel)", "doto"), ("DM Sans", "dmsans"), ("Source Sans 3", "sourcesans")].map(|(n, v)| (n.to_string(), v.to_string()));
             let mut all: Vec<(String, String)> = own.into();
             if now.contains(['\\', '/']) {
                 all.push((police::title(now), now.clone()));

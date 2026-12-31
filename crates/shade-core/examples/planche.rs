@@ -106,7 +106,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let style = args.next().and_then(|n| Style::ALL.into_iter().find(|s| s.label().eq_ignore_ascii_case(&n))).unwrap_or(Style::Monolith);
     let variant: usize = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let mut font = if args.next().as_deref() == Some("sans") { Font::sans()? } else { Font::doto()? };
+    let mut font = match args.next().as_deref() {
+        Some("sans") => Font::sans()?,
+        Some("source") => Font::source()?,
+        _ => Font::doto()?,
+    };
     let (cfg, snap) = (Config::default(), sample());
     let mut page = Pixmap::load_png(&wall)?;
     let k = Backdrop::factor_for(cfg.verre.flou);

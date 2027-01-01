@@ -22,6 +22,7 @@ Une seule application, `shade.exe`, d’environ 5 Mo : barre des tâches, explor
 | **[Modules](#modules)** | Météo, bourse, son, disques, services web… en cinq styles |
 | **[Presse-papiers et fenêtres](#fenêtres-et-presse-papiers)** | Historique au choix, vue de toutes les fenêtres |
 | **[Gestionnaire des tâches](#gestionnaire-des-tâches)** | Processus, performances, démarrage, services, connexions |
+| **[Calculatrice](#calculatrice)** | Au clavier ou à la souris, avec historique ; aussi depuis la recherche du menu |
 | **[Sans l’Explorateur](#sans-lexplorateur-de-windows-essai)** | SHADE à la place d’`explorer.exe`, à l’essai et réversible |
 
 Aucun compte, aucune publicité, et [aucune requête sur Internet](#vie-privée) tant que vous ne configurez pas un service.
@@ -52,6 +53,7 @@ Lancez `shade.exe`, sans installation ni droit administrateur. La barre s’affi
 | `shade.exe --capture` | Capturer l’écran |
 | `shade.exe --reglages` | Ouvrir le centre de commande |
 | `shade.exe --taches` | Ouvrir le gestionnaire des tâches |
+| `shade.exe --calculatrice` | Ouvrir la calculatrice |
 | `shade.exe --rendre` | Rétablir l’Explorateur et la barre de Windows |
 
 ![Menus](docs/images/menus.jpg)
@@ -79,7 +81,10 @@ SHADE affiche une barre flottante sur l’écran principal : menu avec recherche
 
 Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
 
-- **Favoris du menu** : clic droit sur une application du menu SHADE, « Ajouter aux favoris ». Ils s’affichent en haut, jusqu’à dix-huit, dans l’ordre de votre choix.
+- **Sur le bord de votre choix** : en bas, en haut, à gauche ou à droite. Menus, aperçus et panneaux s’ouvrent à côté.
+- **Cachée au besoin** : elle glisse vers son bord et laisse toute la place aux fenêtres. Amenez la souris contre ce bord, ou ouvrez le menu SHADE, pour la revoir.
+- **Favoris du menu** : clic droit sur une application du menu SHADE, « Ajouter aux favoris ». Ils s’affichent en haut, jusqu’à dix-huit. Glissez-les à la souris pour changer leur ordre ; Échap annule.
+- **Trois hauteurs de menu** : compacte, normale ou grande.
 - **Icônes de notification** : la flèche `^` montre les autres icônes. Choisissez celles à garder dans la barre depuis ses réglages.
 - **Aperçus** : laissez la souris sur une application ouverte pour voir ses fenêtres en direct.
 
@@ -288,6 +293,22 @@ Clic droit sur la barre, puis « Gestionnaire des tâches ». Celui de Windows r
 « Lecture » et « Écriture » comptent tout ce que lit et écrit un programme, réseau compris. Les droits d’administrateur ne sont demandés que pour une action qui les exige.
 
 L’historique reste sur votre PC, dans `%LOCALAPPDATA%\SHADE\historique`. Il s’efface d’un clic et n’est jamais envoyé.
+
+## Calculatrice
+
+- **Où** : clic droit sur la barre, « Calculatrice SHADE » dans le menu, ou `shade.exe --calculatrice`. Elle peut rester au premier plan.
+- **Dans la recherche du menu** : tapez `12*3,5`, le résultat s’affiche ; Entrée l’ouvre dans la calculatrice.
+- **Calculs** : parenthèses, puissances, racines, π et pourcentages (`200+10%` donne 220). Le résultat s’affiche pendant la saisie.
+- **Historique** : cinquante calculs, en mémoire seulement, effacés à la fermeture de SHADE.
+
+| Raccourci | Effet |
+| --- | --- |
+| Entrée | Égal |
+| Échap | Effacer, puis fermer |
+| Ctrl+C, Ctrl+V | Copier le résultat, coller un calcul |
+| Ctrl+H | Historique |
+| F9 | Changer de signe |
+| R, P | √ et π |
 
 ## Centre de commande
 

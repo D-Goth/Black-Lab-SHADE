@@ -1,8 +1,11 @@
-Une correction pour la barre, juste après la version 0.10.0.
+La barre se place où vous voulez, les favoris se glissent à la souris, et SHADE a sa calculatrice.
 
-- Corrigé : la barre reste cachée sous un jeu ou une vidéo en plein écran, même si vous cliquez sur une fenêtre d’un autre écran. Elle revient à la fin du plein écran
-
-La version 0.10.0 a apporté le tri propre à chaque dossier, l’aperçu des vidéos, la partie de la carte graphique qui travaille le plus et la police Source Sans 3.
+- Barre : en bas, en haut, à gauche ou à droite. Menus, aperçus et panneaux s’ouvrent à côté
+- Barre : au choix, elle se cache en glissant vers son bord et revient quand la souris touche ce bord
+- Menu SHADE : glissez les favoris à la souris pour changer leur ordre
+- Menu SHADE : trois hauteurs, compacte, normale ou grande
+- Calculatrice : au clavier ou à la souris, avec résultat en direct et historique
+- Recherche du menu : tapez un calcul, le résultat s’affiche
 
 Vos réglages ne changent pas.
 

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use shade_core::assist::{ago, span};
 use shade_core::config::{Config, Glass, Kind};
-use shade_core::dock::{self, App, Click, DockConfig, Item, Layer, Pin, WinTap};
+use shade_core::dock::{self, App, Click, DockConfig, Item, Layer, MenuSize, Pin, Side, WinTap};
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
 use shade_core::net;
@@ -41,7 +41,7 @@ use super::status::{self, Status};
 use super::taskbar;
 use super::tasks::{self, Tasks};
 use super::tray::{self, Zone};
-use crate::{fichiers, host, maj, presse, reglages, session, taches, trace, vue};
+use crate::{calcul, fichiers, host, maj, presse, reglages, session, taches, trace, vue};
 use shade_win::panel::Panel;
 use shade_win::sys::{OURS, tap};
 
@@ -51,6 +51,7 @@ const OPEN: u32 = WM_APP + 3;
 const HEARD: u32 = WM_APP + 4;
 const KEYS: [VIRTUAL_KEY; 14] = [VK_E, VK_R, VK_D, VK_I, VK_X, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_S, VK_A, VK_N, VK_V, VK_TAB];
 pub const HERE: &str = "shade:fichiers";
+pub const SUMS: &str = "shade:calculatrice";
 const TRASH: &str = "shade:corbeille";
 const TICK: usize = 1;
 const CLASS: PCWSTR = w!("ShadeDock");
@@ -80,6 +81,7 @@ pub enum Then {
     Toggle,
     CloseStart,
     Key(String),
+    Sum(String),
 }
 
 #[derive(Debug, Clone)]
@@ -109,6 +111,10 @@ pub enum Act {
     Trial,
     Zone(String),
     Size(f32),
+    Side(Side),
+    Hide,
+    Height(MenuSize),
+    Sums,
     Autostart,
     Look(Look),
     Power(Power),
@@ -129,7 +135,10 @@ pub enum Power {
 pub struct Dock {
     pub k: f32,
     pub monitor: Monitor,
-    pub edge: i32,
+    pub area: [i32; 4],
+    pub tuck: f32,
+    hidden: bool,
+    left: Option<Instant>,
     pub back: Option<Arc<Backdrop>>,
     pub glass: Glass,
     pub dark_text: bool,
@@ -327,6 +336,10 @@ fn cursor() -> POINT {
     p
 }
 
+fn framed(h: HWND) -> bool {
+    unsafe { IsZoomed(h).as_bool() && GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0 }
+}
+
 fn stamp(p: &Path) -> Option<SystemTime> {
     std::fs::metadata(p).and_then(|m| m.modified()).ok()
 }
@@ -351,7 +364,10 @@ impl Dock {
         let icons = Icons::new(apps::painter(bar.hwnd));
         let mut d = Self {
             k: monitor.dpi,
-            edge: monitor.rect.bottom,
+            area: monitor.sides(),
+            tuck: 0.0,
+            hidden: false,
+            left: None,
             monitor,
             back: None,
             dark_text: false,
@@ -458,13 +474,14 @@ impl Dock {
         for m in screen::monitors() {
             let mut want = if replace { m.rect } else { taskbar::room(&m, &bars) };
             if m.name == self.monitor.name {
-                let edge = want.bottom;
-                if edge != self.edge {
-                    self.edge = edge;
+                let area = [want.left, want.top, want.right, want.bottom];
+                if area != self.area {
+                    self.area = area;
                     self.paint_bar();
                 }
-                if self.bar.at[1] > m.rect.top {
-                    want.bottom = self.bar.at[1] - (8.0 * self.k) as i32;
+                if self.bar.at[2] > 0 && !self.cfg.cacher {
+                    let [left, top, right, bottom] = dock::left_free(self.cfg.cote, area, self.bar.at, (8.0 * self.k) as i32);
+                    want = RECT { left, top, right, bottom };
                 }
             }
             let t = self.tries.entry(m.name.clone()).or_insert((want, 0));
@@ -535,6 +552,8 @@ impl Dock {
         }
         if let Some(v) = self.apps_rx.as_ref().and_then(|r| r.try_recv().ok()) {
             self.apps_rx = None;
+            let mut v = v;
+            v.push(App::new("Calculatrice SHADE", SUMS));
             if v != self.launcher.apps {
                 self.launcher.apps = v;
                 if self.open {
@@ -570,7 +589,8 @@ impl Dock {
         }
         self.hovering();
         if taskbar::class(f) != "ShadeCapture" {
-            self.bar.show(mine || !self.fullscreen(f) && !self.buried(f));
+            self.conceal(mine);
+            self.bar.show(self.tuck < 1.0 && (mine || !self.fullscreen(f) && !self.buried(f)));
         }
         if self.ticks.is_multiple_of(10) {
             if stamp(&self.look) != self.stamp {
@@ -611,11 +631,57 @@ impl Dock {
             && r.left <= m.left
             && r.top <= m.top
             && r.right >= m.right
-            && r.bottom >= m.bottom;
+            && r.bottom >= m.bottom
+            && !(r.left < m.left && r.top < m.top && framed(f));
         full && !matches!(
             taskbar::class(f).as_str(),
             "Progman" | "WorkerW" | "ShadePlan" | "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "Windows.UI.Core.CoreWindow"
         )
+    }
+
+    // [DAP-55]
+    fn conceal(&mut self, mine: bool) {
+        let p = cursor();
+        let side = self.cfg.cote;
+        let m = self.monitor.sides();
+        let edge = || dock::at_edge(side, m, self.bar.at, (p.x, p.y), (3.0 * self.k) as i32);
+        let [x, y, w, h] = self.bar.at;
+        let e = (10.0 * self.k) as i32;
+        let near = p.x >= x - e && p.y >= y - e && p.x < x + w + e && p.y < y + h + e;
+        let pressed = [VK_LBUTTON, VK_RBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0);
+        let busy =
+            mine || self.open || self.rest_open || self.center.page.is_some() || self.previews.item.is_some() || self.drag.is_some() || menu::roof().is_some();
+        let want = !self.cfg.cacher || busy || edge() && !(self.hidden && pressed) || !self.hidden && near;
+        let hide = if want {
+            self.left = None;
+            false
+        } else {
+            self.hidden || self.left.get_or_insert_with(Instant::now).elapsed().as_millis() > 500
+        };
+        if hide != self.hidden {
+            self.hidden = hide;
+            if self.tuck == 0.0 || self.tuck == 1.0 {
+                self.next();
+            }
+        }
+    }
+
+    // [DAP-56]
+    fn slide(&mut self) -> bool {
+        let to = if self.hidden { 1.0 } else { 0.0 };
+        if self.tuck == to {
+            return false;
+        }
+        let d = to - self.tuck;
+        self.tuck = if d.abs() < 0.02 { to } else { self.tuck + d * 0.22 };
+        if self.tuck == 1.0 {
+            self.bar.show(false);
+            self.paint_tip();
+        } else if !self.hidden && !self.bar.visible() {
+            let f = unsafe { GetForegroundWindow() };
+            self.bar.show(self.open || !self.fullscreen(f) && !self.buried(f));
+        }
+        self.tuck != to
     }
 
     // [DAP-53]
@@ -746,9 +812,10 @@ impl Dock {
 
     // [DAP-19]
     fn motion(&mut self, x: f32, y: f32) {
+        let main = if self.cfg.cote.flat() { x } else { y };
         if let Some(d) = &mut self.drag {
-            d.x = x;
-            d.moved |= (x - d.from).abs() > 7.0 * self.k;
+            d.x = main;
+            d.moved |= (main - d.from).abs() > 7.0 * self.k;
             if d.moved {
                 self.paint_bar();
                 self.paint_tip();
@@ -766,7 +833,7 @@ impl Dock {
 
     // [DAP-20]
     fn next(&mut self) {
-        let on = self.ease();
+        let on = self.slide() | self.ease();
         self.paint_bar();
         if on {
             let _ = unsafe { PostMessageW(Some(self.bar.hwnd), NEXT, WPARAM(0), LPARAM(0)) };
@@ -779,6 +846,7 @@ impl Dock {
         if let Some(Spot::App(i)) = self.pressed
             && self.items.get(i).is_some_and(|i| i.pinned.is_some())
         {
+            let x = if self.cfg.cote.flat() { x } else { y };
             self.drag = Some(Drag { item: i, from: x, x, moved: false });
         }
     }
@@ -798,7 +866,7 @@ impl Dock {
         if s.is_none() || s != self.pressed.take() {
             return Then::Nothing;
         }
-        let mid = self.hits.iter().find(|h| Some(h.1) == s).map(|h| self.bar.at[0] + (h.0.x + h.0.w / 2.0) as i32).unwrap_or(0);
+        let mid = self.hits.iter().find(|h| Some(h.1) == s).map(|h| self.middle(h.0)).unwrap_or(0);
         match s {
             Some(Spot::Start) => Then::Toggle,
             Some(Spot::App(i)) => self.click(i, mid),
@@ -957,11 +1025,15 @@ impl Dock {
         v.extend([
             look::rows(&self.glass, Act::Look),
             Row::sub("Taille des icônes", sizes.iter().map(|s| Row::new(&format!("{s:.0} px"), Act::Size(*s)).check(self.cfg.taille == *s)).collect()),
+            Row::sub("Position de la barre", Side::ALL.map(|s| Row::new(s.label(), Act::Side(s)).check(self.cfg.cote == s)).into()),
+            Row::new("Cacher la barre automatiquement", Act::Hide).check(self.cfg.cacher),
+            Row::sub("Hauteur du menu", MenuSize::ALL.map(|s| Row::new(s.label(), Act::Height(s)).check(self.cfg.menu == s)).into()),
             Row::new("Démarrer avec Windows", Act::Autostart).check(sys::autostart("SHADE")),
             Row::Line,
             Row::new("Toutes les fenêtres\tWin+Tab", Act::Windows).icon(icons::TILES),
             Row::new("Presse-papiers\tWin+V", Act::Clips).icon(icons::COPY),
             Row::new("Gestionnaire des tâches", Act::Tasks).icon(icons::TREND),
+            Row::new("Calculatrice", Act::Sums).icon(icons::CALC),
             Row::new("Paramètres de Windows", Act::Launch("ms-settings:".into())).icon(icons::SETTINGS),
             windows_tools(),
             Row::sub(
@@ -1008,7 +1080,7 @@ impl Dock {
 
     // [DAP-52]
     fn keep_start(&mut self) {
-        if !self.open {
+        if !self.open || self.launcher.grab.is_some() {
             return;
         }
         let front = unsafe { GetForegroundWindow() };
@@ -1047,6 +1119,7 @@ impl Dock {
     fn close_start(&mut self) {
         if self.open {
             self.open = false;
+            self.launcher.grab = None;
             unguard(self.start.hwnd);
             self.closed = Instant::now();
             self.start.show(false);
@@ -1110,6 +1183,22 @@ impl Dock {
                 self.paint_bar();
                 self.keep();
             }
+            Act::Side(s) => {
+                self.cfg.cote = s;
+                self.close_previews();
+                self.show_center(None);
+                self.place();
+            }
+            Act::Hide => {
+                self.cfg.cacher = !self.cfg.cacher;
+                self.keep();
+            }
+            Act::Height(s) => {
+                self.cfg.menu = s;
+                if self.open {
+                    self.paint_launcher();
+                }
+            }
             _ => return,
         }
         self.save();
@@ -1142,7 +1231,11 @@ impl Dock {
     }
 
     fn pin_found(&mut self, i: usize) {
-        let Some(p) = self.launcher.found.get(i).and_then(|i| self.launcher.apps.get(*i)).map(apps::pin_of) else { return };
+        let Some(p) =
+            self.launcher.found.get(i).and_then(|i| self.launcher.apps.get(*i)).map(|a| if a.id == SUMS { Pin::new(&a.name, SUMS) } else { apps::pin_of(a) })
+        else {
+            return;
+        };
         if let Some(v) = self.cfg.epingles.as_mut().filter(|v| v.iter().all(|o: &Pin| o.cible != p.cible)) {
             v.push(p);
             self.save();
@@ -1153,12 +1246,18 @@ impl Dock {
 
 // [DAP-30]
 fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
-    let top = with(|d| {
+    let place = with(|d| {
         d.tip.show(false);
-        d.bar.at[1]
+        let [x, y, w, h] = d.bar.at;
+        at.map(|p| match d.cfg.cote {
+            Side::Bas => Place::Above(p, y),
+            Side::Haut => Place::Drop(p, y + h),
+            Side::Gauche => Place::Right(x + w, p),
+            Side::Droite => Place::Left(x, p),
+        })
     })?;
     with(Dock::close_previews);
-    let r = menu::show(rows, at.map(|x| Place::Above(x, top)).unwrap_or(Place::Cursor));
+    let r = menu::show(rows, place.unwrap_or(Place::Cursor));
     with(|d| {
         d.close_previews();
         d.since = Instant::now();
@@ -1170,6 +1269,9 @@ fn popup(rows: Vec<Row<Act>>, at: Option<i32>) -> Option<Act> {
 fn launch(t: &str) {
     if t == TRASH {
         return fichiers::win::open(PathBuf::from(net::BIN), true);
+    }
+    if t == SUMS || t.ends_with("\\shade:calculatrice") {
+        return calcul::open(None);
     }
     if t == HERE {
         return fichiers::win::open(PathBuf::new(), true);
@@ -1262,6 +1364,7 @@ fn perform(a: Act) {
         }
         Act::Center => reglages::open(),
         Act::Tasks => taches::open(),
+        Act::Sums => calcul::open(None),
         Act::Clips => presse::open(),
         Act::Windows => vue::open(),
         Act::Say(title, text) => {
@@ -1344,6 +1447,9 @@ pub fn send(a: Act) {
             Act::Bin => c.corbeille = !c.corbeille,
             Act::Level => c.bulle_son = !c.bulle_son,
             Act::Size(s) => c.taille = s,
+            Act::Side(s) => c.cote = s,
+            Act::Hide => c.cacher = !c.cacher,
+            Act::Height(s) => c.menu = s,
             Act::EditAi => {
                 if let Some(t) = ask_ai(&c) {
                     c.ia = dock::pins_from_text(&t);
@@ -1379,6 +1485,10 @@ fn then(t: Option<Then>) {
         Then::Command(t) => {
             with(Dock::close_start);
             command(&t);
+        }
+        Then::Sum(t) => {
+            with(Dock::close_start);
+            calcul::open(Some(t));
         }
         Then::Show(h) => reveal(h),
         Then::Toggle => {
@@ -1424,6 +1534,9 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
         }
         WM_MOUSEMOVE => {
             with(|d| {
+                if d.carry(x, y) {
+                    return;
+                }
                 let o = d.launcher.hit(x, y);
                 if o != d.launcher.over {
                     d.launcher.over = o;
@@ -1440,7 +1553,20 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
                 d.paint_launcher();
             });
         }
+        WM_LBUTTONDOWN => {
+            if let Some(h) = with(|d| d.grab(x, y)).flatten() {
+                unsafe { SetCapture(h) };
+            }
+        }
+        WM_CAPTURECHANGED => {
+            with(Dock::let_go);
+        }
         WM_LBUTTONUP => {
+            let dropped = with(Dock::drop_favourite).unwrap_or(false);
+            let _ = unsafe { ReleaseCapture() };
+            if dropped {
+                return Some(LRESULT(0));
+            }
             let hit = with(|d| d.launcher.hit(x, y)).flatten();
             match hit {
                 Some(launcher::Spot::App(i)) => then(with(|d| {
@@ -1448,7 +1574,7 @@ fn start_message(m: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
                     d.launcher_open()
                 })),
                 Some(launcher::Spot::Fav(i)) => then(with(|d| d.favourite_open(i))),
-                Some(launcher::Spot::Run) => then(with(Dock::launcher_open)),
+                Some(launcher::Spot::Run | launcher::Spot::Sum) => then(with(Dock::launcher_open)),
                 Some(launcher::Spot::Settings) => {
                     if let Some(a) = with(|d| d.settings()).and_then(|v| popup(v, None)) {
                         perform(a);
@@ -1732,7 +1858,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             .unwrap_or(false) => {}
         WM_RBUTTONUP => {
             let v = with(|d| d.context(d.hits.iter().find(|h| h.0.has(x, y)).map(|h| h.1)));
-            let px = cursor().x;
+            let p = cursor();
+            let px = if with(|d| d.cfg.cote.flat()) == Some(false) { p.y } else { p.x };
             then(v.map(|v| Then::Menu(v, px)));
         }
         WM_MOUSEWHEEL => {

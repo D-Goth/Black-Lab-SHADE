@@ -29,6 +29,52 @@ impl Pin {
 }
 
 pub const FAVOURITES: usize = 18;
+pub const ACROSS: usize = 6;
+
+// [DCK-22]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    #[default]
+    Bas,
+    Haut,
+    Gauche,
+    Droite,
+}
+
+impl Side {
+    pub const ALL: [Side; 4] = [Side::Bas, Side::Haut, Side::Gauche, Side::Droite];
+
+    pub fn label(self) -> &'static str {
+        ["En bas", "En haut", "À gauche", "À droite"][self as usize]
+    }
+
+    pub fn flat(self) -> bool {
+        matches!(self, Side::Bas | Side::Haut)
+    }
+}
+
+// [DCK-23]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MenuSize {
+    Compact,
+    #[default]
+    Normal,
+    Grand,
+}
+
+impl MenuSize {
+    pub const ALL: [MenuSize; 3] = [MenuSize::Compact, MenuSize::Normal, MenuSize::Grand];
+
+    pub fn label(self) -> &'static str {
+        ["Compacte", "Normale", "Grande"][self as usize]
+    }
+
+    pub fn rows(self, lines: usize, room: usize) -> usize {
+        [6, 9, 13][self as usize].max(lines * 2 + 3).min(room.max(lines * 2 + 1))
+    }
+}
 
 // [DCK-02]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,6 +85,9 @@ pub struct DockConfig {
     pub bulle_son: bool,
     pub touche_windows: bool,
     pub taille: f32,
+    pub cote: Side,
+    pub cacher: bool,
+    pub menu: MenuSize,
     pub epingles: Option<Vec<Pin>>,
     pub ia: Vec<Pin>,
     pub favoris: Vec<Pin>,
@@ -54,6 +103,9 @@ impl Default for DockConfig {
             bulle_son: true,
             touche_windows: true,
             taille: 36.0,
+            cote: Side::Bas,
+            cacher: false,
+            menu: MenuSize::Normal,
             epingles: None,
             ia: vec![
                 Pin::new("Claude", "https://claude.ai"),
@@ -306,6 +358,105 @@ impl WinTap {
     }
 }
 
+// [DCK-24]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Along {
+    Start,
+    Mid(i32),
+    End,
+}
+
+pub fn beside(side: Side, bar: [i32; 4], m: [i32; 4], (w, h): (i32, i32), along: Along, gap: i32, edge: i32) -> (i32, i32) {
+    let place = |at: i32, len: i32, size: i32, lo: i32, hi: i32| {
+        let p = match along {
+            Along::Start => at,
+            Along::Mid(c) => c - size / 2,
+            Along::End => at + len - size,
+        };
+        p.min(hi - size - edge).max(lo + edge)
+    };
+    let [x, y, bw, bh] = bar;
+    match side {
+        Side::Bas => (place(x, bw, w, m[0], m[2]), (y - h - gap).max(m[1])),
+        Side::Haut => (place(x, bw, w, m[0], m[2]), y + bh + gap),
+        Side::Gauche => (x + bw + gap, place(y, bh, h, m[1], m[3])),
+        Side::Droite => (x - w - gap, place(y, bh, h, m[1], m[3])),
+    }
+}
+
+// [DCK-25]
+pub fn seat(side: Side, area: [i32; 4], m: [i32; 4], (w, h): (i32, i32), gap: i32) -> (i32, i32) {
+    let (x, y) = (m[0] + (m[2] - m[0] - w) / 2, area[1] + (area[3] - area[1] - h) / 2);
+    match side {
+        Side::Bas => (x, area[3] - gap - h),
+        Side::Haut => (x, area[1] + gap),
+        Side::Gauche => (area[0] + gap, y),
+        Side::Droite => (area[2] - gap - w, y),
+    }
+}
+
+// [DCK-26]
+pub fn left_free(side: Side, mut area: [i32; 4], bar: [i32; 4], gap: i32) -> [i32; 4] {
+    match side {
+        Side::Bas => area[3] = bar[1] - gap,
+        Side::Haut => area[1] = bar[1] + bar[3] + gap,
+        Side::Gauche => area[0] = bar[0] + bar[2] + gap,
+        Side::Droite => area[2] = bar[0] - gap,
+    }
+    area
+}
+
+// [DCK-27]
+pub fn tuck(side: Side, bar: [i32; 4], m: [i32; 4], part: f32) -> (i32, i32) {
+    let go = |d: i32| (d as f32 * part).round() as i32;
+    match side {
+        Side::Bas => (0, go(m[3] - bar[1])),
+        Side::Haut => (0, go(m[1] - bar[1] - bar[3])),
+        Side::Gauche => (go(m[0] - bar[0] - bar[2]), 0),
+        Side::Droite => (go(m[2] - bar[0]), 0),
+    }
+}
+
+// [DCK-28]
+pub fn cut(at: [i32; 4], off: (i32, i32), m: Option<[i32; 4]>) -> Option<([i32; 4], (i32, i32))> {
+    let (x, y) = (at[0] + off.0, at[1] + off.1);
+    let m = m.filter(|_| off != (0, 0)).unwrap_or([i32::MIN, i32::MIN, i32::MAX, i32::MAX]);
+    let (l, t) = (x.max(m[0]), y.max(m[1]));
+    let (w, h) = ((x + at[2]).min(m[2]) - l, (y + at[3]).min(m[3]) - t);
+    (w > 0 && h > 0).then_some(([l, t, w, h], (l - x, t - y)))
+}
+
+// [DCK-29]
+pub fn at_edge(side: Side, m: [i32; 4], bar: [i32; 4], (x, y): (i32, i32), band: i32) -> bool {
+    if x < m[0] || y < m[1] || x >= m[2] || y >= m[3] {
+        return false;
+    }
+    let near = match side {
+        Side::Bas => m[3] - 1 - y,
+        Side::Haut => y - m[1],
+        Side::Gauche => x - m[0],
+        Side::Droite => m[2] - 1 - x,
+    };
+    let (p, at, len) = if side.flat() { (x, bar[0], bar[2]) } else { (y, bar[1], bar[3]) };
+    near < band && p >= at && p < at + len
+}
+
+// [DCK-30]
+pub fn fit(want: [i32; 4], r: [i32; 4]) -> Option<[i32; 4]> {
+    let over = [want[0] - r[0], want[1] - r[1], r[2] - want[2], r[3] - want[3]];
+    let count = |d: i32| over.iter().filter(|o| **o == d).count();
+    let d = over.into_iter().filter(|d| (0..=32).contains(d)).max_by_key(|d| (count(*d), -d)).filter(|d| count(*d) >= 2)?;
+    let to = [want[0] - d, want[1] - d, want[2] + d, want[3] + d];
+    (to != r).then_some(to)
+}
+
+// [DCK-31]
+pub fn cell_at((x, y): (f32, f32), (w, h): (f32, f32), across: usize, n: usize) -> usize {
+    let col = ((x / w).floor().max(0.0) as usize).min(across - 1);
+    let row = (y / h).floor().max(0.0) as usize;
+    (row * across + col).min(n.saturating_sub(1))
+}
+
 // [DCK-21]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Layer {
@@ -400,5 +551,61 @@ mod tests {
         assert!(!buried([Window, Full, Desktop]));
         assert!(!buried([Desktop, Full]));
         assert!(!buried([Above]) && !buried([]));
+    }
+
+    const M: [i32; 4] = [0, 0, 1920, 1080];
+
+    fn bar(side: Side) -> [i32; 4] {
+        let (w, h) = if side.flat() { (600, 58) } else { (58, 600) };
+        let (x, y) = seat(side, M, M, (w, h), 8);
+        [x, y, w, h]
+    }
+
+    #[test]
+    fn barre_sur_les_quatre_bords() {
+        assert_eq!(Side::ALL.map(bar), [[660, 1014, 600, 58], [660, 8, 600, 58], [8, 240, 58, 600], [1854, 240, 58, 600]]);
+        assert_eq!(Side::ALL.map(|s| left_free(s, M, bar(s), 8)), [[0, 0, 1920, 1006], [0, 74, 1920, 1080], [74, 0, 1920, 1080], [0, 0, 1846, 1080]]);
+        let go = |s, a| beside(s, bar(s), M, (400, 300), a, 10, 8);
+        assert_eq!(Side::ALL.map(|s| go(s, Along::Start)), [(660, 704), (660, 76), (76, 240), (1444, 240)]);
+        assert_eq!(go(Side::Bas, Along::Mid(100)), (8, 704));
+        assert_eq!(go(Side::Droite, Along::End), (1444, 540));
+        assert_eq!(beside(Side::Bas, bar(Side::Bas), M, (400, 2000), Along::Start, 10, 8).1, 0);
+    }
+
+    #[test]
+    fn barre_cachee_au_bord() {
+        for s in Side::ALL {
+            let b = bar(s);
+            assert_eq!(cut(b, tuck(s, b, M, 0.0), Some(M)), Some((b, (0, 0))));
+            assert_eq!(cut(b, tuck(s, b, M, 1.0), Some(M)), None, "{s:?}");
+            let (v, from) = cut(b, tuck(s, b, M, 0.5), Some(M)).unwrap();
+            assert!(v[0] >= 0 && v[1] >= 0 && v[0] + v[2] <= 1920 && v[1] + v[3] <= 1080);
+            assert_eq!(from != (0, 0), matches!(s, Side::Haut | Side::Gauche));
+        }
+        assert!(at_edge(Side::Bas, M, bar(Side::Bas), (900, 1079), 3) && !at_edge(Side::Bas, M, bar(Side::Bas), (900, 1070), 3));
+        assert!(!at_edge(Side::Bas, M, bar(Side::Bas), (20, 1079), 3) && !at_edge(Side::Bas, M, bar(Side::Bas), (900, 1080), 3));
+        assert!(at_edge(Side::Haut, M, bar(Side::Haut), (900, 0), 3) && at_edge(Side::Droite, M, bar(Side::Droite), (1919, 500), 3));
+    }
+
+    #[test]
+    fn fenetres_agrandies_suivent_la_barre() {
+        let (bas, gauche) = ([0, 0, 1920, 1006], [74, 0, 1920, 1080]);
+        assert_eq!(fit(gauche, [-8, -8, 1928, 1014]), Some([66, -8, 1928, 1088]));
+        assert_eq!(fit(bas, [66, -8, 1928, 1088]), Some([-8, -8, 1928, 1014]));
+        assert_eq!(fit(bas, [-8, -8, 1928, 1004]), Some([-8, -8, 1928, 1014]));
+        assert_eq!(fit(bas, [-8, -8, 1928, 1014]), None);
+        assert_eq!(fit(bas, [0, 0, 1920, 1080]), Some([0, 0, 1920, 1006]));
+        assert_eq!(fit(bas, [200, 300, 900, 800]), None);
+    }
+
+    #[test]
+    fn hauteur_du_menu_et_favoris() {
+        let rows = |s: MenuSize, l| s.rows(l, 30);
+        assert_eq!(MenuSize::ALL.map(|s| rows(s, 0)), [6, 9, 13]);
+        assert_eq!((rows(MenuSize::Compact, 3), MenuSize::Grand.rows(0, 8), MenuSize::Grand.rows(3, 2)), (9, 8, 7));
+        let at = |x, y| cell_at((x, y), (70.0, 88.0), 6, 8);
+        assert_eq!([at(-5.0, -5.0), at(75.0, 10.0), at(900.0, 10.0), at(10.0, 100.0), at(300.0, 400.0)], [0, 1, 5, 6, 7]);
+        let d: DockConfig = serde_json::from_str(r#"{"cote":"gauche","cacher":true,"menu":"grand"}"#).unwrap();
+        assert_eq!((d.cote, d.cacher, d.menu), (Side::Gauche, true, MenuSize::Grand));
     }
 }

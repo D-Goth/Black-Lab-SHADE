@@ -1,5 +1,5 @@
 use shade_core::config::{ACCENTS, Config, Kind, TINTS};
-use shade_core::dock::DockConfig;
+use shade_core::dock::{DockConfig, FAVOURITES};
 use shade_core::files::FilesConfig;
 use shade_core::icons;
 use shade_core::views::View;
@@ -33,6 +33,7 @@ pub enum Flag {
     Follow,
     Replace,
     WinKey,
+    Tuck,
     Bin,
     Level,
     Auto,
@@ -97,6 +98,8 @@ pub enum List {
     Every,
     Place,
     Pace,
+    Side,
+    Menu,
 }
 
 // [CCO-04]
@@ -391,6 +394,17 @@ impl State {
         vec![
             Section { title: "Barre", lines: first },
             Section {
+                title: "Place",
+                lines: vec![
+                    line("Position", "", vec![Ctl::Pick(self.dock.cote.label().into(), Cmd::Choose(List::Side))]),
+                    line(
+                        "Cacher automatiquement",
+                        "La barre glisse vers son bord. Amenez la souris contre ce bord pour la revoir.",
+                        vec![switch(self.dock.cacher, Flag::Tuck)],
+                    ),
+                ],
+            },
+            Section {
                 title: "Contenu",
                 lines: vec![
                     line("Taille des icônes", "", vec![self.slider(Knob::Bar)]),
@@ -403,6 +417,14 @@ impl State {
                     ),
                     line("Assistants IA", "Liens ouverts par le bouton IA.", vec![push("Modifier…", Go::Ai)]),
                 ],
+            },
+            Section {
+                title: "Menu SHADE",
+                lines: vec![line(
+                    "Hauteur",
+                    &format!("Glissez les favoris à la souris pour changer leur ordre, {FAVOURITES} au plus."),
+                    vec![Ctl::Pick(self.dock.menu.label().into(), Cmd::Choose(List::Menu))],
+                )],
             },
         ]
     }

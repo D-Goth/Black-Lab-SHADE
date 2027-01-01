@@ -1,4 +1,5 @@
 use shade_core::config::Glass;
+use shade_core::dock::cut;
 use shade_core::glass::{Backdrop, Shape};
 use shade_core::paint::Color;
 use shade_core::ui::Frame;
@@ -19,6 +20,8 @@ pub struct Panel {
     pub hwnd: HWND,
     pub frame: Frame,
     pub at: [i32; 4],
+    pub off: (i32, i32),
+    pub bounds: Option<[i32; 4]>,
     base: Vec<u32>,
     mask: Vec<u8>,
     key: Option<([i32; 4], u32, u32)>,
@@ -41,7 +44,17 @@ impl Panel {
             let ex = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | ex;
             CreateWindowExW(ex, class, &HSTRING::from(title), WS_POPUP, 0, 0, 1, 1, None, None, Some(inst.into()), None)?
         };
-        Ok(Self { hwnd, frame: Frame::new(1, 1), at: [0; 4], base: Vec::new(), mask: Vec::new(), key: None, surface: Surface::new() })
+        Ok(Self {
+            hwnd,
+            frame: Frame::new(1, 1),
+            at: [0; 4],
+            off: (0, 0),
+            bounds: None,
+            base: Vec::new(),
+            mask: Vec::new(),
+            key: None,
+            surface: Surface::new(),
+        })
     }
 
     // [PAN-03]
@@ -78,7 +91,9 @@ impl Panel {
 
     // [PAN-04]
     pub fn present(&mut self) {
-        let _ = self.surface.show(self.hwnd, &self.frame, &self.mask, (self.at[0], self.at[1]));
+        if let Some((to, from)) = cut(self.at, self.off, self.bounds) {
+            let _ = self.surface.show_part(self.hwnd, &self.frame, &self.mask, to, from);
+        }
     }
 
     pub fn show(&self, on: bool) {

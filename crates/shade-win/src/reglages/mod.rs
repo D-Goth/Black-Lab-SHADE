@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use shade_core::config::{Glass, Kind, Style};
+use shade_core::dock::{MenuSize, Side};
 use shade_core::files::FilesConfig;
 use shade_core::glass::{Backdrop, text_is_dark};
 use shade_core::icons;
@@ -280,6 +281,7 @@ fn flip(f: Flag) {
         Flag::Replace => dock::app::send(Act::Replace),
         Flag::WinKey => dock::app::send(Act::WinKey),
         Flag::Bin => dock::app::send(Act::Bin),
+        Flag::Tuck => dock::app::send(Act::Hide),
         Flag::Clips => {
             look::change(|c| c.presse_papiers = !c.presse_papiers);
             presse::apply();
@@ -393,6 +395,18 @@ fn choose(l: List, cmd: Cmd) {
             let now = with(|c| c.state.screens.first().map(|s| s.1.position)).flatten().unwrap_or(4);
             if let Some(p) = pick(pages::places().map(|(n, p)| (n.to_string(), p)).into(), |p| *p == now, at) {
                 forms::change(None, fond::Change { position: Some(p), ..Default::default() });
+            }
+        }
+        List::Side => {
+            let now = with(|c| c.state.dock.cote).unwrap_or_default();
+            if let Some(s) = pick(Side::ALL.map(|s| (s.label().to_string(), s)).into(), |s| *s == now, at) {
+                dock::app::send(Act::Side(s));
+            }
+        }
+        List::Menu => {
+            let now = with(|c| c.state.dock.menu).unwrap_or_default();
+            if let Some(s) = pick(MenuSize::ALL.map(|s| (s.label().to_string(), s)).into(), |s| *s == now, at) {
+                dock::app::send(Act::Height(s));
             }
         }
         List::Pace => {

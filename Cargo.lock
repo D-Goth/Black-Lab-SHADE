@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "shade"
-version = "0.10.5"
+version = "0.11.5"
 dependencies = [
  "embed-resource",
  "serde_json",
@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "shade-core"
-version = "0.10.5"
+version = "0.11.5"
 dependencies = [
  "minisign-verify",
  "quick-xml",

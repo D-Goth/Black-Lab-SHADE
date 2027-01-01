@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender};
 
 use shade_core::assist::{Gauge, State};
-use shade_core::dock::{Item, slot};
+use shade_core::dock::{Along, Item, Side, beside, seat, slot, tuck};
 use shade_core::icons;
 use shade_core::modules::level;
 use shade_core::paint::{Align, Color};
@@ -12,7 +12,7 @@ use tiny_skia::Pixmap;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
 
-use super::app::{Dock, HERE};
+use super::app::{Dock, HERE, SUMS};
 use super::apps::{Order, Picture};
 use super::status::Net;
 use shade_win::assist;
@@ -132,68 +132,86 @@ impl Dock {
         v
     }
 
+    pub fn beside(&self, size: (i32, i32), along: Along, gap: i32) -> (i32, i32) {
+        beside(self.cfg.cote, self.bar.at, self.monitor.sides(), size, along, gap, (8.0 * self.k) as i32)
+    }
+
+    // [DOC-13]
+    pub fn middle(&self, z: Box2) -> i32 {
+        if self.cfg.cote.flat() { self.bar.at[0] + (z.x + z.w / 2.0) as i32 } else { self.bar.at[1] + (z.y + z.h / 2.0) as i32 }
+    }
+
     // [DOC-05]
     pub fn paint_bar(&mut self) {
         let k = self.k;
+        let side = self.cfg.cote;
+        let flat = side.flat();
         let tools = self.tools();
         let (hour, date) = clock();
+        let date = if flat { date } else { date.split_once(' ').map(|d| d.1.to_string()).unwrap_or(date) };
         let size = self.brush.width(&hour, 14.0 * k, true).max(self.brush.width(&date, 11.0 * k, false));
-        let clock_w = size + 24.0 * k;
+        let clock_w = if flat { size + 24.0 * k } else { 46.0 * k };
         let (pad, gap) = (8.0 * k, 4.0 * k);
         let tool = 34.0 * k;
         let fixed = 2.0 * pad + tools.len() as f32 * tool + clock_w + 40.0 * k;
         let n = self.items.len() as f32 + 1.0;
-        let all = (self.monitor.rect.right - self.monitor.rect.left) as f32;
+        let m = self.monitor.clone();
+        let all = if flat { m.rect.right - m.rect.left } else { self.area[3] - self.area[1] } as f32;
         let icon = (self.cfg.taille * k).min((all - 32.0 * k - fixed) / n - gap - 8.0 * k).max(12.0).floor();
         let cell = icon + 8.0 * k;
-        let h = (icon + 22.0 * k).max(44.0 * k).round();
-        let w = (fixed + n * (cell + gap)).ceil();
-        let x = self.monitor.rect.left + ((all - w) / 2.0) as i32;
-        let y = self.edge - (8.0 * k) as i32 - h as i32;
-        let r = self.radius().min(h / 2.0);
+        let t = (icon + 22.0 * k).max(if flat { 44.0 * k } else { (size + 12.0 * k).max(50.0 * k) }).round();
+        let long = (fixed + n * (cell + gap)).ceil();
+        let (w, h) = if flat { (long, t) } else { (t, long) };
+        let (x, y) = seat(side, self.area, m.sides(), (w as i32, h as i32), (8.0 * k) as i32);
+        let r = self.radius().min(t / 2.0);
         let (ink, accent) = (self.ink(), self.accent());
-        let m = self.monitor.clone();
         let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         self.bar.begin([x, y, w as i32, h as i32], r, &skin);
+        self.bar.bounds = Some(m.sides());
+        self.bar.off = tuck(side, self.bar.at, m.sides(), self.tuck);
         self.hits.clear();
+        let bx = |a: f32, c: f32, la: f32, lc: f32| if flat { Box2::new(a, c, la, lc) } else { Box2::new(c, a, lc, la) };
+        let outer = matches!(side, Side::Bas | Side::Droite);
         let (f, b) = (&mut self.bar.frame, &mut self.brush);
         let ir = (r * 0.7).min(cell / 2.0);
-        let cy = (h - cell) / 2.0;
+        let cy = (t - cell) / 2.0;
         let glow = |s: Spot| if self.over == Some(s) { 0.12 } else { 0.0 };
         let mut at = pad;
-        let z = Box2::new(at, cy, cell, cell);
+        let z = bx(at, cy, cell, cell);
         let on = if self.open { 0.18 } else { glow(Spot::Start) };
         if on > 0.0 {
             f.round(b, z, ir, ink.alpha(on));
         }
         let gs = (icon * 0.66).round();
-        f.icon(b, icons::GRID, at + (cell - gs) / 2.0, cy + (cell - gs) / 2.0, gs, accent, true);
+        f.icon(b, icons::GRID, z.x + (cell - gs) / 2.0, z.y + (cell - gs) / 2.0, gs, accent, true);
         self.hits.push((z, Spot::Start));
         at += cell + gap;
         let mut centers = Vec::new();
         for (i, it) in self.items.iter().enumerate() {
             let held = self.drag.filter(|d| d.moved && d.item == i);
             let lift = self.lift.get(i).copied().unwrap_or(0.0);
-            let px = held.map(|d| (d.x - cell / 2.0).clamp(0.0, w - cell)).unwrap_or(at);
-            let z = Box2::new(at, cy, cell, cell);
+            let from = held.map(|d| (d.x - cell / 2.0).clamp(0.0, long - cell)).unwrap_or(at);
+            let z = bx(at, cy, cell, cell);
             let front = it.windows.iter().any(|t| t.0 == self.front);
             let calls = it.windows.iter().any(|t| self.flash.contains(&t.0));
             let a = if front { 0.13 } else { 0.0 } + lift * 0.09;
             if calls {
-                f.round(b, Box2::new(px, cy, cell, cell), ir, accent.alpha(0.4));
+                f.round(b, bx(from, cy, cell, cell), ir, accent.alpha(0.4));
             } else if a > 0.0 && held.is_none() {
                 f.round(b, z, ir, ink.alpha(a));
             }
-            let iy = cy + 4.0 * k - lift * 3.0 * k;
-            if it.pin.appid == HERE {
-                f.icon(b, icons::FOLDER, px + 4.0 * k, iy, icon, accent, true);
+            let up = lift * 3.0 * k;
+            let p = bx(from + 4.0 * k, cy + 4.0 * k + if outer { -up } else { up }, icon, icon);
+            if it.pin.appid == HERE || it.pin.cible == SUMS {
+                let (d, full) = if it.pin.cible == SUMS { (icons::CALC, false) } else { (icons::FOLDER, true) };
+                f.icon(b, d, p.x, p.y, icon, accent, full);
             } else {
                 match self.icons.get(&it.key, icon as u32, || it.pin.cible.clone()) {
-                    Some(p) => f.image(p, px + 4.0 * k, iy),
+                    Some(i) => f.image(i, p.x, p.y),
                     None => {
                         let t: String = it.pin.nom.chars().take(1).flat_map(char::to_uppercase).collect();
-                        f.round(b, Box2::new(px + 4.0 * k, iy, icon, icon), ir * 0.8, ink.alpha(0.14));
-                        f.text(b, px + cell / 2.0, iy + icon * 0.68, icon * 0.5, &t, Align::Center, true, ink);
+                        f.round(b, p, ir * 0.8, ink.alpha(0.14));
+                        f.text(b, p.x + icon / 2.0, p.y + icon * 0.68, icon * 0.5, &t, Align::Center, true, ink);
                     }
                 }
             }
@@ -201,11 +219,11 @@ impl Dock {
             if n > 0 {
                 let (dot, wide) = (4.0 * k, if front { 14.0 * k } else { 4.0 * k });
                 let total = wide + (n - 1) as f32 * (dot + 2.0 * k);
-                let mut dx = px + (cell - total) / 2.0;
-                let dy = h - 6.5 * k;
+                let mut dx = from + (cell - total) / 2.0;
+                let dy = if outer { t - 6.5 * k } else { 3.5 * k };
                 for j in 0..n {
                     let dw = if j == 0 { wide } else { dot };
-                    f.round(b, Box2::new(dx, dy, dw, 3.0 * k), 1.5 * k, if front { accent } else { ink.alpha(0.55) });
+                    f.round(b, bx(dx, dy, dw, 3.0 * k), 1.5 * k, if front { accent } else { ink.alpha(0.55) });
                     dx += dw + 2.0 * k;
                 }
             }
@@ -219,27 +237,27 @@ impl Dock {
             let i = slot(&centers, d.x);
             let c = if i == 0 { centers.first().map(|c| c - cell / 2.0) } else { centers.get(i - 1).map(|c| c + cell / 2.0) };
             if let Some(c) = c {
-                f.round(b, Box2::new(c, cy, 2.0 * k, cell), k, accent);
+                f.round(b, bx(c, cy, 2.0 * k, cell), k, accent);
             }
             self.target = i;
         }
         at += 6.0 * k;
-        f.fill(Box2::new(at, h * 0.26, k.max(1.0), h * 0.48), ink.alpha(0.16));
+        f.fill(bx(at, t * 0.26, k.max(1.0), t * 0.48), ink.alpha(0.16));
         at += 8.0 * k;
         for (s, d) in tools {
-            let z = Box2::new(at, (h - tool) / 2.0, tool, tool);
+            let z = bx(at, (t - tool) / 2.0, tool, tool);
             if self.over == Some(s) {
                 f.round(b, z, ir.min(tool / 2.0), ink.alpha(0.12));
             }
             match s {
                 Spot::Notice(i) if self.zone.get(i).is_some_and(|z| z.picture.is_some()) => {
                     if let Some(p) = &self.zone[i].picture {
-                        f.image(p, at + (tool - p.width() as f32) / 2.0, (h - p.height() as f32) / 2.0);
+                        f.image(p, z.x + (tool - p.width() as f32) / 2.0, z.y + (tool - p.height() as f32) / 2.0);
                     }
                 }
                 Spot::Ai if self.watch.on => {
                     let t = assist::now();
-                    let (cx, cy) = (at + tool / 2.0, h / 2.0);
+                    let (cx, cy) = (z.x + tool / 2.0, z.y + tool / 2.0);
                     f.ring(cx, cy, 13.0 * k, 2.0 * k, 1.0, ink.alpha(0.16));
                     if let Some(p) = self.watch.usage.cinq_heures.and_then(|g| g.live(t)) {
                         f.ring(cx, cy, 13.0 * k, 2.0 * k, p / 100.0, level(p, accent));
@@ -256,18 +274,19 @@ impl Dock {
                         f.round(b, Box2::new(cx + 5.0 * k, cy - 14.0 * k, 9.0 * k, 9.0 * k), 4.5 * k, c);
                     }
                 }
-                _ => f.icon(b, d, at + 8.0 * k, (h - 18.0 * k) / 2.0, 18.0 * k, ink.alpha(0.88), false),
+                _ => f.icon(b, d, z.x + 8.0 * k, z.y + 8.0 * k, 18.0 * k, ink.alpha(0.88), false),
             }
             self.hits.push((z, s));
             at += tool;
         }
-        let z = Box2::new(at + 4.0 * k, (h - 38.0 * k) / 2.0, w - pad - at - 4.0 * k, 38.0 * k);
+        let deep = if flat { 38.0 * k } else { t - 8.0 * k };
+        let z = bx(at + 4.0 * k, (t - deep) / 2.0, long - pad - at - 4.0 * k, deep);
         if self.over == Some(Spot::Clock) {
-            f.round(b, z, ir.min(z.h / 2.0), ink.alpha(0.12));
+            f.round(b, z, ir.min(z.h.min(z.w) / 2.0), ink.alpha(0.12));
         }
-        let cx = z.x + z.w / 2.0;
-        f.text(b, cx, h / 2.0 - k, 14.0 * k, &hour, Align::Center, true, ink);
-        f.text(b, cx, h / 2.0 + 13.0 * k, 11.0 * k, &date, Align::Center, false, ink.alpha(0.7));
+        let (cx, mid) = (z.x + z.w / 2.0, z.y + z.h / 2.0);
+        f.text(b, cx, mid - k, 14.0 * k, &hour, Align::Center, true, ink);
+        f.text(b, cx, mid + 13.0 * k, 11.0 * k, &date, Align::Center, false, ink.alpha(0.7));
         if self.center.fresh > 0 {
             f.round(b, Box2::new(z.x + z.w - 10.0 * k, z.y + 3.0 * k, 7.0 * k, 7.0 * k), 3.5 * k, accent);
         }
@@ -344,8 +363,9 @@ impl Dock {
         let cols = v.len().min(5);
         let (w, h) = ((cols as f32 * cell + 2.0 * pad) as i32, (v.len().div_ceil(cols) as f32 * cell + 2.0 * pad) as i32);
         let m = self.monitor.clone();
-        let mid = self.hits.iter().find(|h| h.1 == Spot::Tray).map(|h| h.0.x + h.0.w / 2.0).unwrap_or(0.0);
-        let at = [self.bar.at[0] + mid as i32 - w / 2, self.bar.at[1] - h - (8.0 * k) as i32, w, h];
+        let mid = self.hits.iter().find(|h| h.1 == Spot::Tray).map(|h| self.middle(h.0)).unwrap_or(0);
+        let (x, y) = self.beside((w, h), Along::Mid(mid), (8.0 * k) as i32);
+        let at = [x, y, w, h];
         let (ink, r) = (self.ink(), self.radius().min(16.0 * k));
         let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         self.rest.begin(at, r, &skin);
@@ -371,10 +391,10 @@ impl Dock {
         let size = 13.0 * k;
         let (w, h) = ((340.0 * k) as i32, (84.0 * k) as i32);
         let m = self.monitor.clone();
-        let x = (self.bar.at[0] + self.bar.at[2] - w).min(m.rect.right - w - 8);
+        let (x, y) = self.beside((w, h), Along::End, (8.0 * k) as i32);
         let (ink, r) = (self.ink(), self.radius().min(16.0 * k));
         let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
-        self.toast.begin([x, self.bar.at[1] - h - (8.0 * k) as i32, w, h], r, &skin);
+        self.toast.begin([x, y, w, h], r, &skin);
         let room = w as f32 - 32.0 * k;
         let t = self.brush.elide(&b.title, 14.0 * k, true, room);
         let (l1, l2) = self.brush.wrap(&b.text.replace(['\r', '\n'], " "), size, room);
@@ -388,7 +408,11 @@ impl Dock {
 
     // [DOC-07]
     pub fn paint_tip(&mut self) {
-        let text = if self.open || self.previews.item.is_some() || self.heard.is_some() && self.over == Some(Spot::Volume) || self.drag.is_some_and(|d| d.moved)
+        let text = if self.tuck > 0.0
+            || self.open
+            || self.previews.item.is_some()
+            || self.heard.is_some() && self.over == Some(Spot::Volume)
+            || self.drag.is_some_and(|d| d.moved)
         {
             None
         } else {
@@ -401,8 +425,7 @@ impl Dock {
         let t = self.brush.elide(&t, 13.0 * k, false, 360.0 * k);
         let (w, h) = ((self.brush.width(&t, 13.0 * k, false) + 24.0 * k).ceil() as i32, (30.0 * k) as i32);
         let m = self.monitor.clone();
-        let x = (self.bar.at[0] + (z.x + z.w / 2.0) as i32 - w / 2).clamp(m.rect.left + 4, (m.rect.right - w - 4).max(m.rect.left + 4));
-        let y = self.bar.at[1] - h - (8.0 * k) as i32;
+        let (x, y) = self.beside((w, h), Along::Mid(self.middle(z)), (8.0 * k) as i32);
         let (ink, r) = (self.ink(), self.radius().min(10.0 * k));
         let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         self.tip.begin([x, y, w, h], r, &skin);
@@ -416,8 +439,8 @@ impl Dock {
         let k = self.k;
         let (w, h) = ((236.0 * k) as i32, (44.0 * k) as i32);
         let m = self.monitor.clone();
-        let x = m.rect.left + (m.rect.right - m.rect.left - w) / 2;
-        let y = self.bar.at[1] - h - (12.0 * k) as i32;
+        let c = if self.cfg.cote.flat() { m.rect.left + m.rect.right } else { m.rect.top + m.rect.bottom } / 2;
+        let (x, y) = self.beside((w, h), Along::Mid(c), (12.0 * k) as i32);
         let (ink, accent, r) = (self.ink(), self.accent(), self.radius().min(h as f32 / 2.0));
         let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };
         self.gauge.begin([x, y, w, h], r, &skin);

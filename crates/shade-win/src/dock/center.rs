@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use shade_core::assist::ago;
 use shade_core::center::{Links, Note, Sound, month, turn};
+use shade_core::dock::{Along, Side};
 use shade_core::icons;
 use shade_core::paint::{Align, Color};
 use shade_core::ui::Box2;
@@ -471,10 +472,17 @@ impl Dock {
         let head = if tabs { 58.0 } else { 12.0 };
         let full: f32 = lines.iter().map(Line::height).sum::<f32>();
         let m = self.monitor.clone();
-        let most = ((self.bar.at[1] - m.rect.top) as f32 / k - 24.0).min(640.0);
+        let bar = self.bar.at;
+        let tall = match self.cfg.cote {
+            Side::Bas => bar[1] - m.rect.top,
+            Side::Haut => m.rect.bottom - bar[1] - bar[3],
+            _ => m.rect.bottom - m.rect.top,
+        };
+        let most = (tall as f32 / k - 24.0).min(640.0);
         let high = (head + full + 12.0).min(most);
         let (w, h) = ((W * k) as i32, (high * k) as i32);
-        let at = [(self.bar.at[0] + self.bar.at[2] - w).min(m.rect.right - w - 8), self.bar.at[1] - h - (10.0 * k) as i32, w, h];
+        let (x, y) = self.beside((w, h), Along::End, (10.0 * k) as i32);
+        let at = [x, y, w, h];
         let (ink, accent, r) = (self.ink(), self.accent(), self.radius().min(26.0 * k));
         let q = r * 0.55;
         let skin = Skin { back: self.back.as_deref(), monitor: &m, glass: &self.glass, k, turn: self.turn };

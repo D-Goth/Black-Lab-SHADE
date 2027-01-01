@@ -1,3 +1,4 @@
+use shade_core::dock::{Along, Side};
 use shade_core::icons;
 use shade_core::paint::Align;
 use shade_core::ui::Box2;
@@ -48,11 +49,13 @@ impl Dock {
         let (cw, ch, pad) = (212.0 * k, 158.0 * k, 8.0 * k);
         let n = windows.len().min((((m.rect.right - m.rect.left) as f32 - 4.0 * pad) / (cw + pad)) as usize).max(1);
         let (w, h) = ((n as f32 * (cw + pad) + pad) as i32, (ch + 2.0 * pad) as i32);
-        let z = self.hits.iter().find(|h| h.1 == super::bar::Spot::App(i)).map(|h| h.0.x + h.0.w / 2.0).unwrap_or(0.0);
+        let z = self.hits.iter().find(|h| h.1 == super::bar::Spot::App(i)).map(|h| self.middle(h.0)).unwrap_or(0);
         let edge = (8.0 * k) as i32;
-        let x = (self.bar.at[0] + z as i32 - w / 2).clamp(m.rect.left + edge, (m.rect.right - w - edge).max(m.rect.left + edge));
-        let y = menu::roof().unwrap_or(self.bar.at[1]) - h - edge;
-        if y < m.rect.top {
+        let (x, mut y) = self.beside((w, h), Along::Mid(z), edge);
+        if let Some(top) = menu::roof() {
+            y = top - h - edge;
+        }
+        if y < m.rect.top || menu::roof().is_some() && self.cfg.cote != Side::Bas {
             return self.close_previews();
         }
         let (ink, accent, r) = (self.ink(), self.accent(), self.radius().min(18.0 * k));

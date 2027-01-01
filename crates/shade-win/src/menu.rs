@@ -87,6 +87,9 @@ pub enum Place {
     Above(i32, i32),
     Below(i32, i32),
     Under(i32, i32),
+    Drop(i32, i32),
+    Right(i32, i32),
+    Left(i32, i32),
 }
 
 #[derive(Clone)]
@@ -252,7 +255,7 @@ fn run(cells: Vec<Cell>, place: Place) -> Option<usize> {
     }
     let p = match place {
         Place::Cursor => cursor(),
-        Place::Above(x, y) | Place::Below(x, y) | Place::Under(x, y) => POINT { x, y },
+        Place::Above(x, y) | Place::Below(x, y) | Place::Under(x, y) | Place::Drop(x, y) | Place::Right(x, y) | Place::Left(x, y) => POINT { x, y },
     };
     let all = screen::monitors();
     let monitor = all.iter().find(|m| m.contains(p.x, p.y)).or(all.first())?.clone();
@@ -278,6 +281,9 @@ fn run(cells: Vec<Cell>, place: Place) -> Option<usize> {
         Place::Above(x, y) => (x - w / 2, y - h - (6.0 * k) as i32, 0),
         Place::Below(x, y) => (x - w, y, 0),
         Place::Under(x, y) => (x, y, 0),
+        Place::Drop(x, y) => (x - w / 2, y + (6.0 * k) as i32, 0),
+        Place::Right(x, y) => (x + (6.0 * k) as i32, y - h / 2, 0),
+        Place::Left(x, y) => (x - w - (6.0 * k) as i32, y - h / 2, 0),
     });
     ROOF.set(c.levels.first().map(|l| l.panel.at[1]));
     let r = c.pump();

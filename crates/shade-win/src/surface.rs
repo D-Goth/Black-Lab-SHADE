@@ -81,13 +81,18 @@ impl Surface {
                 d.copy_from_slice(&[s[2], s[1], s[0], s[3]]);
             }
         }
-        self.push(hwnd, (w, h), at)
+        self.push(hwnd, [at.0, at.1, w, h], (0, 0))
     }
 }
 
 impl Surface {
     // [SRF-04]
     pub fn show(&mut self, hwnd: HWND, f: &Frame, mask: &[u8], at: (i32, i32)) -> Result<()> {
+        self.show_part(hwnd, f, mask, [at.0, at.1, f.w, f.h], (0, 0))
+    }
+
+    // [SRF-05]
+    pub fn show_part(&mut self, hwnd: HWND, f: &Frame, mask: &[u8], to: [i32; 4], from: (i32, i32)) -> Result<()> {
         self.ensure(f.w, f.h)?;
         let dst = unsafe { std::slice::from_raw_parts_mut(self.bits.cast::<u32>(), (self.w * self.h) as usize) };
         let n = f.w as usize;
@@ -102,13 +107,13 @@ impl Surface {
                 };
             }
         }
-        self.push(hwnd, (f.w, f.h), at)
+        self.push(hwnd, to, from)
     }
 
-    fn push(&self, hwnd: HWND, size: (i32, i32), at: (i32, i32)) -> Result<()> {
+    fn push(&self, hwnd: HWND, to: [i32; 4], from: (i32, i32)) -> Result<()> {
         let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
-        let (pos, size, zero) = (POINT { x: at.0, y: at.1 }, SIZE { cx: size.0, cy: size.1 }, POINT::default());
-        unsafe { UpdateLayeredWindow(hwnd, None, Some(&pos), Some(&size), Some(self.dc), Some(&zero), COLORREF(0), Some(&blend), ULW_ALPHA) }
+        let (pos, size, from) = (POINT { x: to[0], y: to[1] }, SIZE { cx: to[2], cy: to[3] }, POINT { x: from.0, y: from.1 });
+        unsafe { UpdateLayeredWindow(hwnd, None, Some(&pos), Some(&size), Some(self.dc), Some(&from), COLORREF(0), Some(&blend), ULW_ALPHA) }
     }
 }
 

@@ -3,6 +3,8 @@
 #[cfg(windows)]
 mod bureau;
 #[cfg(windows)]
+mod calcul;
+#[cfg(windows)]
 mod capture;
 #[cfg(windows)]
 mod depart;

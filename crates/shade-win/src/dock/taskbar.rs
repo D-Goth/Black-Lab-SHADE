@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use shade_core::dock::fit;
 use shade_win::screen::{Monitor, monitors};
 use shade_win::sys::wide;
 use windows::Win32::Foundation::{HWND, RECT};
@@ -95,10 +96,8 @@ pub fn refit(windows: &[isize], m: &Monitor, want: RECT) {
             if !IsZoomed(h).as_bool() || GetWindowRect(h, &mut r).is_err() || !m.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2) {
                 continue;
             }
-            let edge = (want.left - r.left).clamp(0, 32);
-            let bottom = want.bottom + edge;
-            if r.bottom != bottom {
-                let _ = SetWindowPos(h, None, 0, 0, r.right - r.left, bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+            if let Some([x, y, right, bottom]) = fit([want.left, want.top, want.right, want.bottom], [r.left, r.top, r.right, r.bottom]) {
+                let _ = SetWindowPos(h, None, x, y, right - x, bottom - y, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
             }
         }
     }

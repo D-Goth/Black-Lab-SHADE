@@ -4,6 +4,7 @@ pub mod archive;
 pub mod assist;
 pub mod bin;
 pub mod buddy;
+pub mod calc;
 pub mod center;
 pub mod clips;
 pub mod config;

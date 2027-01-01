@@ -36,6 +36,10 @@ impl Monitor {
         (self.rect.right - self.rect.left, self.rect.bottom - self.rect.top)
     }
 
+    pub fn sides(&self) -> [i32; 4] {
+        [self.rect.left, self.rect.top, self.rect.right, self.rect.bottom]
+    }
+
     pub fn contains(&self, x: i32, y: i32) -> bool {
         x >= self.rect.left && x < self.rect.right && y >= self.rect.top && y < self.rect.bottom
     }

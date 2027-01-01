@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DEL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{bureau, capture, depart, dock, fichiers, images, lecteur, maj, plan, presse, reglages, session, taches, vue};
+use super::{bureau, calcul, capture, depart, dock, fichiers, images, lecteur, maj, plan, presse, reglages, session, taches, vue};
 
 pub const GUARD: &str = "--gardien";
 pub const FIOLE: &[u8] = include_bytes!("../../../assets/img/fiole.png");
@@ -33,6 +33,7 @@ const OPEN: usize = 11;
 const CENTER: usize = 12;
 const SNIP: usize = 13;
 const TASKS: usize = 14;
+const SUMS: usize = 15;
 const CAPTURE: &str = "--capture";
 pub const SETTINGS: &str = "--reglages";
 
@@ -168,12 +169,14 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     let center = args.first().is_some_and(|a| a == SETTINGS);
     let snip = args.first().is_some_and(|a| a == CAPTURE);
     let tasks = args.first().is_some_and(|a| a == taches::OPEN);
-    let path = target(&args).filter(|_| !desk && !center && !snip && !tasks);
+    let sums = args.first().is_some_and(|a| a == calcul::OPEN);
+    let path = target(&args).filter(|_| !desk && !center && !snip && !tasks && !sums);
     if let Ok(h) = unsafe { FindWindowW(CLASS, None) } {
         match &path {
             Some(p) => send(h, OPEN, &p.to_string_lossy()),
             None if snip => send(h, SNIP, ""),
             None if tasks => send(h, TASKS, ""),
+            None if sums => send(h, SUMS, ""),
             None => send(h, if center { CENTER } else { RESIDENT }, ""),
         }
         return Ok(());
@@ -194,9 +197,12 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     if tasks {
         taches::open();
     }
+    if sums {
+        calcul::open(None);
+    }
     match path {
         Some(p) => visit(p, true),
-        None if tasks => {}
+        None if tasks || sums => {}
         None => resident()?,
     }
     if center {
@@ -230,6 +236,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     vue::close();
     taches::journal::stop();
     images::close();
+    calcul::close();
     let end = Instant::now() + Duration::from_secs(8);
     while Instant::now() < end
         && (PARTS.into_iter().any(running)
@@ -239,6 +246,7 @@ pub fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
             || presse::shown()
             || vue::shown()
             || images::shown()
+            || calcul::shown()
             || capture::busy())
     {
         std::thread::sleep(Duration::from_millis(20));
@@ -316,6 +324,7 @@ enum Act {
     Files,
     Snip,
     Tasks,
+    Sums,
     Center,
     Part(Part),
     Look(look::Look),
@@ -335,6 +344,7 @@ fn open_menu() {
         Row::new("Explorateur de fichiers", Act::Files).icon(icons::FOLDER),
         Row::new("Capturer l’écran\tImpr. écran", Act::Snip).icon(icons::CAMERA),
         Row::new("Gestionnaire des tâches", Act::Tasks).icon(icons::TREND),
+        Row::new("Calculatrice", Act::Sums).icon(icons::CALC),
         Row::new("Centre de commande…", Act::Center).icon(icons::SETTINGS),
         Row::Line,
         Row::new("Barre des tâches", Act::Part(Part::Bar)).check(running(Part::Bar)).when(!session::alone()),
@@ -353,6 +363,7 @@ fn open_menu() {
         Some(Act::Files) => fichiers::win::open(PathBuf::new(), true),
         Some(Act::Snip) => capture::start(capture::Mode::Choose),
         Some(Act::Tasks) => taches::open(),
+        Some(Act::Sums) => calcul::open(None),
         Some(Act::Center) => reglages::open(),
         Some(Act::Part(p)) => enable(p, !running(p)),
         Some(Act::Look(l)) => look::apply(l),
@@ -377,6 +388,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 && !reglages::shown()
                 && !taches::shown()
                 && !images::shown()
+                && !calcul::shown()
                 && !capture::busy()
                 && !fichiers::copie::busy()
             {
@@ -395,6 +407,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 }
                 CENTER => reglages::open(),
                 TASKS => taches::open(),
+                SUMS => calcul::open(None),
                 SNIP => capture::start(capture::Mode::Choose),
                 _ => return LRESULT(0),
             }

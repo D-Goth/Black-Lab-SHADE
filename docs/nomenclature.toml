@@ -64,6 +64,8 @@ ETA = "État du PC"
 APL = "Applications et icônes"
 PAN = "Fenêtres de verre"
 LAN = "Menu SHADE"
+CLC = "Calcul (shade-core)"
+CLW = "Calculatrice"
 DOC = "Barre : dessin"
 HOT = "Application"
 BUS = "Échanges internes"
@@ -4981,3 +4983,167 @@ definition = "La barre reste cachée sous un jeu ou une vidéo en plein écran, 
 [codes.DAP-54]
 titre = "Rang d’une fenêtre"
 definition = "Classe une fenêtre : bureau, plein écran, toujours au-dessus ou ordinaire. Les surcouches transparentes ne comptent pas."
+
+[codes.CLC-01]
+titre = "Erreurs de calcul"
+definition = "Messages affichés quand un calcul est incomplet ou impossible."
+
+[codes.CLC-02]
+titre = "Touches acceptées"
+definition = "Traduit les touches du clavier en signes de calcul ; les autres sont ignorées."
+
+[codes.CLC-03]
+titre = "Lecture d’un calcul"
+definition = "Position dans le texte et profondeur, limitée pour refuser les calculs démesurés."
+
+[codes.CLC-04]
+titre = "Additions et soustractions"
+definition = "« 200 + 10 % » ajoute dix pour cent de 200."
+
+[codes.CLC-05]
+titre = "Produits et divisions"
+definition = "Le signe × peut être omis devant une parenthèse, une racine ou π."
+
+[codes.CLC-06]
+titre = "Signe et puissance"
+definition = "« −2^2 » vaut −4 ; les puissances se lisent de droite à gauche."
+
+[codes.CLC-07]
+titre = "Nombre, racine ou parenthèse"
+definition = "La dernière parenthèse peut rester ouverte."
+
+[codes.CLC-08]
+titre = "Résoudre"
+definition = "Calcule un texte entier, ou dit pourquoi c’est impossible."
+
+[codes.CLC-09]
+titre = "Résultat en texte"
+definition = "Douze chiffres significatifs, virgule française, puissance de dix pour les très grands et très petits nombres."
+
+[codes.CLC-10]
+titre = "Nombre lisible"
+definition = "Sépare les milliers par une espace."
+
+[codes.CLC-11]
+titre = "Calcul à la volée"
+definition = "Résultat d’un texte qui ressemble vraiment à un calcul, sinon rien."
+
+[codes.CLC-12]
+titre = "État de la calculatrice"
+definition = "Saisie, dernier calcul, erreur et historique de cinquante lignes."
+
+[codes.CLC-13]
+titre = "Touche de la calculatrice"
+definition = "Après un résultat, un chiffre commence un nouveau calcul et un signe continue le précédent."
+
+[codes.CLC-14]
+titre = "Changer de signe"
+definition = "Ajoute ou retire le signe moins du dernier nombre."
+
+[codes.CLC-15]
+titre = "Égal"
+definition = "Garde le calcul dans l’historique et affiche son résultat."
+
+[codes.CLW-01]
+titre = "Pavé de touches"
+definition = "Les vingt-quatre touches de la calculatrice."
+
+[codes.CLW-02]
+titre = "Ouvrir la calculatrice"
+definition = "Une seule fenêtre ; un calcul peut être fourni à l’ouverture."
+
+[codes.CLW-03]
+titre = "Fenêtre de la calculatrice"
+definition = "Créée au centre de l’écran de la souris. L’historique reste en mémoire jusqu’à la fermeture de SHADE."
+
+[codes.CLW-04]
+titre = "Messages de la calculatrice"
+definition = "Souris, clavier, écran et apparence."
+
+[codes.CLW-05]
+titre = "Boutons de la fenêtre"
+definition = "Fermer, réduire et garder au premier plan."
+
+[codes.CLW-06]
+titre = "Clavier de la calculatrice"
+definition = "Entrée, Échap, Ctrl+C, Ctrl+V, Ctrl+H et F9."
+
+[codes.CLW-07]
+titre = "Dessin de la calculatrice"
+definition = "Saisie, résultat en direct et texte ajusté à la place."
+
+[codes.CLW-08]
+titre = "Dessin du pavé"
+definition = "Touches ordinaires, signes et égal à la couleur d’accent."
+
+[codes.CLW-09]
+titre = "Historique des calculs"
+definition = "Un clic reprend un résultat."
+
+[codes.DCK-22]
+titre = "Bord de la barre"
+definition = "En bas, en haut, à gauche ou à droite."
+
+[codes.DCK-23]
+titre = "Hauteur du menu"
+definition = "Compacte, normale ou grande, limitée à la place de l’écran."
+
+[codes.DCK-24]
+titre = "À côté de la barre"
+definition = "Place un menu ou un panneau contre la barre, quel que soit son bord."
+
+[codes.DCK-25]
+titre = "Place de la barre"
+definition = "Centrée le long de son bord."
+
+[codes.DCK-26]
+titre = "Place restante"
+definition = "Zone laissée aux fenêtres agrandies."
+
+[codes.DCK-27]
+titre = "Glissement de la barre"
+definition = "Décalage vers son bord pendant qu’elle se cache."
+
+[codes.DCK-28]
+titre = "Partie visible"
+definition = "Coupe la barre au bord de l’écran, pour qu’elle ne passe pas sur l’écran voisin."
+
+[codes.DCK-29]
+titre = "Souris contre le bord"
+definition = "Vrai quand la souris touche le bord, en face de la barre."
+
+[codes.DCK-30]
+titre = "Fenêtre agrandie à replacer"
+definition = "Nouvelle taille d’une fenêtre agrandie quand la place a changé. Les fenêtres à taille limitée sont laissées."
+
+[codes.DCK-31]
+titre = "Case sous la souris"
+definition = "Case d’un favori pendant le glissement."
+
+[codes.DAP-55]
+titre = "Cacher et montrer la barre"
+definition = "Elle reste visible sous la souris, avec un menu ou un panneau ouvert, et se cache une demi-seconde après."
+
+[codes.DAP-56]
+titre = "Animer le glissement"
+definition = "Avance la barre vers son bord, ou la ramène."
+
+[codes.DOC-13]
+titre = "Milieu d’un bouton"
+definition = "Point de la barre en face duquel s’ouvrent bulles et menus."
+
+[codes.LAN-08]
+titre = "Favori tenu à la souris"
+definition = "Favori en cours de déplacement et case visée."
+
+[codes.LAN-09]
+titre = "Dessin d’un favori"
+definition = "Icône et nom."
+
+[codes.LAN-10]
+titre = "Glisser un favori"
+definition = "Les autres favoris s’écartent ; Échap annule."
+
+[codes.SRF-05]
+titre = "Afficher une partie"
+definition = "Envoie à l’écran une partie seulement du dessin."

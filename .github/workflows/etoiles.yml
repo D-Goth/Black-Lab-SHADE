@@ -1,0 +1,33 @@
+name: Étoiles
+
+on:
+  watch:
+    types: [started]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: etoiles
+  cancel-in-progress: true
+
+jobs:
+  dessiner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dessiner la courbe
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/etoiles.py "Black-Lab SHADE" /tmp/etoiles.svg "#ff1654"
+      - name: Publier l’image sur sa branche
+        run: |
+          git checkout --orphan etoiles
+          git rm -rfq --cached .
+          cp /tmp/etoiles.svg etoiles.svg
+          git add -f etoiles.svg
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "met à jour la courbe des étoiles"
+          git push -qf origin etoiles

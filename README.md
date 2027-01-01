@@ -430,3 +430,9 @@ Le code ne contient pas de commentaires : chaque élément porte un code de réf
 ## Licence
 
 [GPL-3.0](LICENSE) ou ultérieure. Polices Doto, DM Sans et Source Sans 3 sous licence SIL OFL 1.1 (`assets/fonts`), image du compagnon fournie pour le projet, icônes issues de [Lucide](https://lucide.dev) (ISC, `assets/LICENCE-lucide.txt`).
+
+---
+
+SHADE vous plaît ? Une étoile aide d’autres personnes à le trouver.
+
+[![Historique des étoiles de SHADE sur GitHub, en pixel art](https://raw.githubusercontent.com/D-Goth/Black-Lab-SHADE/etoiles/etoiles.svg)](https://github.com/D-Goth/Black-Lab-SHADE)

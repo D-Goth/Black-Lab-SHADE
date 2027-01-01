@@ -248,8 +248,10 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 - **Plusieurs écrans** : glissez un module où vous voulez. Si un écran est débranché, le module revient sur l’écran principal, puis reprend sa place.
 - **Notifications** : liste de celles gardées par Windows, avec son accord (Confidentialité, Notifications). Elles sont lues sur ce PC et SHADE n’en enregistre aucune.
 - **Usage IA** (facultatif, coupé au départ) : jauges de 5 heures et de 7 jours et état des sessions, transmis par Claude Code installé sur ce PC. SHADE ne lit ni cookie, ni mot de passe, ni conversation, et n’envoie rien. L’activer ajoute des lignes aux réglages de Claude Code, après une copie de sauvegarde ; le couper les retire. SHADE n’est pas un produit d’Anthropic.
-- **Compagnon** (facultatif) : un petit robot animé, avec ou sans les jauges. Quand Claude Code travaille, il lit, cherche, tape au clavier, lance des commandes ou réfléchit ; il vous fait signe si une réponse est attendue et fête la fin. Le reste du temps, il écoute la musique, suit vos copies, boit un café ou dort. SHADE ne garde que la sorte d’outil utilisée, jamais les commandes ni les fichiers. Il reste immobile si les animations de Windows sont coupées.
+- **Compagnon** (facultatif) : un petit robot animé, avec ou sans les jauges. Quand Claude Code travaille, il lit, cherche, tape au clavier, lance des commandes ou réfléchit ; il vous fait signe si une réponse est attendue et fête la fin. Le reste du temps, il écoute la musique, suit vos copies, boit un café, regarde la lune ou dort. SHADE ne garde que la sorte d’outil utilisée, jamais les commandes ni les fichiers. Il reste immobile si les animations de Windows sont coupées.
 - **Verre réglable** : teinte, accent, dureté, flou, arrondi, taille et police. Le verre peut être désactivé.
+
+![Module Lune et ciel dans les cinq styles, et le compagnon qui regarde la lune](docs/images/lune.jpg)
 
 | Orbit | Filament |
 | --- | --- |

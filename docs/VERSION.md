@@ -1,4 +1,4 @@
-La barre se place où vous voulez, les favoris se glissent à la souris, et SHADE a sa calculatrice.
+Première version 1.0 de SHADE : la barre se place où vous voulez, les favoris se glissent à la souris, et une calculatrice rejoint l’ensemble.
 
 - Barre : en bas, en haut, à gauche ou à droite. Menus, aperçus et panneaux s’ouvrent à côté
 - Barre : au choix, elle se cache en glissant vers son bord et revient quand la souris touche ce bord

@@ -81,6 +81,8 @@ SHADE affiche une barre flottante sur l’écran principal : menu avec recherche
 
 Pour reconnaître la touche Windows, SHADE écoute le clavier dans ce seul mode. Il ne lit, ne garde et ne transmet aucune autre touche.
 
+![Barre à gauche, menu ouvert et calculatrice](docs/images/cote.jpg)
+
 - **Sur le bord de votre choix** : en bas, en haut, à gauche ou à droite. Menus, aperçus et panneaux s’ouvrent à côté.
 - **Cachée au besoin** : elle glisse vers son bord et laisse toute la place aux fenêtres. Amenez la souris contre ce bord, ou ouvrez le menu SHADE, pour la revoir.
 - **Favoris du menu** : clic droit sur une application du menu SHADE, « Ajouter aux favoris ». Ils s’affichent en haut, jusqu’à dix-huit. Glissez-les à la souris pour changer leur ordre ; Échap annule.
@@ -295,6 +297,10 @@ Clic droit sur la barre, puis « Gestionnaire des tâches ». Celui de Windows r
 L’historique reste sur votre PC, dans `%LOCALAPPDATA%\SHADE\historique`. Il s’efface d’un clic et n’est jamais envoyé.
 
 ## Calculatrice
+
+| Calcul | Historique |
+| --- | --- |
+| ![Calculatrice](docs/images/calculatrice.jpg) | ![Historique des calculs](docs/images/calcul-historique.jpg) |
 
 - **Où** : clic droit sur la barre, « Calculatrice SHADE » dans le menu, ou `shade.exe --calculatrice`. Elle peut rester au premier plan.
 - **Dans la recherche du menu** : tapez `12*3,5`, le résultat s’affiche ; Entrée l’ouvre dans la calculatrice.

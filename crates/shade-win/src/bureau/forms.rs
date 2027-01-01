@@ -24,7 +24,7 @@ fn lines(t: &str) -> Vec<String> {
 
 // [FRM-02]
 pub fn city() {
-    let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLaissez vide pour désactiver la météo.";
+    let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLe module Lune et ciel s’en sert aussi.\nLaissez vide pour désactiver la météo.";
     if let Some(t) = prompt::ask("Météo", help, &look::config().meteo.ville, false) {
         look::change(|c| {
             c.meteo.ville = t.trim().chars().take(80).collect();

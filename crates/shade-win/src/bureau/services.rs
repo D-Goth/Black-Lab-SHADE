@@ -4,11 +4,17 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::Life;
-use shade_core::config::{Config, from_symbol};
+use shade_core::config::{Config, Kind, from_symbol};
 use shade_core::feeds::{self, Headline, Place, Quote};
 use shade_core::modules::{Remote, Snapshot};
+use shade_core::moon::{self, Spot};
 use shade_core::watch::{Health, Probe, Site, Target, Watch, judge, probe};
+use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+use windows::Win32::Globalization::GetUserDefaultGeoName;
 use windows::Win32::Networking::WinHttp::*;
+use windows::Win32::System::Time::{
+    DYNAMIC_TIME_ZONE_INFORMATION, FileTimeToSystemTime, GetDynamicTimeZoneInformation, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTimeEx,
+};
 use windows::core::{Error, HRESULT, HSTRING, PCWSTR, PWSTR, Result, w};
 
 const LIMIT: usize = 3 << 20;
@@ -118,6 +124,7 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
         let mut due = [const { Due { at: None } }; 4];
         let mut seen = Config::default();
         let mut place: Option<Place> = None;
+        let mut sky = None;
         while life.on() {
             let Ok(c) = cfg.lock().map(|c| c.clone()) else { return };
             if c.meteo != seen.meteo {
@@ -133,6 +140,7 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
                 due[3].at = None;
             }
             seen = c;
+            heavens(&snap, &seen, place.as_ref(), &mut sky);
             weather(&snap, &seen, &mut place, &mut due[0]);
             news(&snap, &seen, &mut due[1]);
             quotes(&snap, &seen, &mut due[2]);
@@ -161,6 +169,53 @@ fn settle<T>(slot: &mut Remote<T>, v: Option<T>) -> bool {
             false
         }
     }
+}
+
+// [SVC-12]
+fn zone() -> (String, String) {
+    let (mut z, mut land) = (DYNAMIC_TIME_ZONE_INFORMATION::default(), [0u16; 16]);
+    unsafe {
+        GetDynamicTimeZoneInformation(&mut z);
+        GetUserDefaultGeoName(&mut land);
+    }
+    let text = |v: &[u16]| String::from_utf16_lossy(v.split(|c| *c == 0).next().unwrap_or_default());
+    (text(&z.TimeZoneKeyName), text(&land))
+}
+
+// [SVC-13]
+fn offset(t: i64) -> i64 {
+    const EPOCH: i64 = 11_644_473_600;
+    let ticks = ((t + EPOCH) * 10_000_000) as u64;
+    let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let (mut utc, mut local, mut back) = (SYSTEMTIME::default(), SYSTEMTIME::default(), FILETIME::default());
+    let ok = unsafe {
+        FileTimeToSystemTime(&file, &mut utc).is_ok()
+            && SystemTimeToTzSpecificLocalTimeEx(None, &utc, &mut local).is_ok()
+            && SystemTimeToFileTime(&local, &mut back).is_ok()
+    };
+    let moved = (back.dwHighDateTime as u64) << 32 | back.dwLowDateTime as u64;
+    if ok { (moved as i64 - ticks as i64) / 10_000_000 } else { 0 }
+}
+
+// [SVC-14]
+fn heavens(snap: &Mutex<Snapshot>, c: &Config, place: Option<&Place>, last: &mut Option<(u64, Spot)>) {
+    if !c.modules.iter().any(|p| p.visible && matches!(p.module, Kind::Moon | Kind::Buddy)) {
+        *last = None;
+        return;
+    }
+    let now = shade_win::assist::now();
+    let (zone, land) = zone();
+    let own = place.filter(|p| moon::shares(&p.timezone, &zone)).map(|p| Spot { city: p.name.clone(), latitude: p.latitude, longitude: p.longitude });
+    let Some(spot) = own.or_else(|| moon::spot(&zone, &land)) else {
+        *last = None;
+        return put(snap, |s| s.heaven = Remote::Unset);
+    };
+    if last.as_ref().is_some_and(|(t, s)| *t == now / 60 && *s == spot) {
+        return;
+    }
+    let h = moon::heaven(now as i64, &spot, offset);
+    put(snap, |s| s.heaven = Remote::Ready(h));
+    *last = Some((now / 60, spot));
 }
 
 // [SVC-06]
@@ -324,6 +379,13 @@ mod tests {
     fn caracteres_reserves_encodes() {
         assert_eq!(encode("Saint-Étienne & co"), "Saint-%C3%89tienne%20%26%20co");
         assert_eq!(encode("^FCHI"), "%5EFCHI");
+    }
+
+    #[test]
+    fn ciel_du_pc() {
+        let (z, _) = zone();
+        assert!(!z.is_empty());
+        assert!(offset(1_798_801_200).abs() <= 14 * 3600 && offset(1_798_801_200) % 900 == 0);
     }
 
     #[test]

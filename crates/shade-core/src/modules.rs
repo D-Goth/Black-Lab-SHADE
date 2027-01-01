@@ -1,6 +1,7 @@
 mod capsule;
 mod filament;
 mod pellicule;
+mod sky;
 
 use std::time::Instant;
 
@@ -12,6 +13,7 @@ use crate::config::{Glass, Kind, Style};
 use crate::feeds::{Forecast, Headline, Quote, Sky};
 use crate::glass::{Backdrop, Shape, halo, render, text_is_dark};
 use crate::icons;
+use crate::moon::Heaven;
 use crate::paint::{Align, Canvas, Color};
 use crate::spectrum::Levels;
 use crate::watch::{Health, KEPT, Site, summary};
@@ -85,6 +87,7 @@ pub struct Snapshot {
     pub muted: bool,
     pub mic_muted: bool,
     pub weather: Remote<Forecast>,
+    pub heaven: Remote<Heaven>,
     pub news: Remote<Vec<Headline>>,
     pub news_at: usize,
     pub quotes: Remote<Vec<Quote>>,
@@ -137,7 +140,7 @@ pub fn discs(k: Kind, drives: usize) -> usize {
         Kind::Clock | Kind::System => 3,
         Kind::Disk => drives.clamp(1, 6),
         Kind::Stocks => drives.clamp(1, 20),
-        Kind::Usage => 2,
+        Kind::Usage | Kind::Moon => 2,
         _ => 1,
     }
 }
@@ -167,7 +170,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
             match k {
                 Kind::Clock => 280.0,
                 Kind::Disk => 360.0,
-                Kind::Sites => 330.0,
+                Kind::Sites | Kind::Moon => 330.0,
                 Kind::System => 440.0,
                 Kind::Rss => 440.0,
                 Kind::Stocks => 230.0 * columns(drives, 4),
@@ -193,6 +196,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
             Kind::Network => (400.0, 178.0),
             Kind::Ip => (400.0, 176.0),
             Kind::Date => (400.0, 162.0),
+            Kind::Moon => (390.0, 178.0),
             Kind::Rss => (400.0, 238.0),
             Kind::Stocks => (400.0 * columns(drives, 8), (22.0 + 52.0 * drives.min(8) as f32).max(92.0)),
             Kind::Buddy => (230.0, TILE_H),
@@ -206,7 +210,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
                 * match k {
                     Kind::Stocks => 9.0 * columns(drives, 4),
                     Kind::Clock | Kind::Weather | Kind::Usage => 9.0,
-                    Kind::Disk | Kind::System | Kind::Sites => 11.0,
+                    Kind::Disk | Kind::System | Kind::Sites | Kind::Moon => 11.0,
                     Kind::Rss => 13.0,
                     Kind::Mic | Kind::Volume => 7.0,
                     _ => 8.0,
@@ -528,6 +532,7 @@ impl Pen<'_, '_> {
         let (w, _) = size(k, Style::Monolith, count(k, d));
         let m = w / 2.0;
         match k {
+            Kind::Moon => self.sky(Style::Monolith, 0),
             Kind::Clock if self.v == 1 => {
                 let n = &d.now;
                 self.mid(m, 92.0, 84.0, &format!("{:02}:{:02}", n.hour, n.minute), true, fg);
@@ -795,7 +800,17 @@ impl Pen<'_, '_> {
         }
         if !matches!(
             k,
-            Kind::Disk | Kind::Weather | Kind::Network | Kind::Ip | Kind::Rss | Kind::Stocks | Kind::Media | Kind::Usage | Kind::Sites | Kind::Buddy
+            Kind::Disk
+                | Kind::Weather
+                | Kind::Network
+                | Kind::Ip
+                | Kind::Rss
+                | Kind::Stocks
+                | Kind::Media
+                | Kind::Usage
+                | Kind::Sites
+                | Kind::Buddy
+                | Kind::Moon
         ) {
             self.logo(w - 20.0, 240.0);
         }
@@ -874,6 +889,7 @@ impl Pen<'_, '_> {
             let (x, y) = orb(k, i);
             self.c.t = keep.pre_translate(x, y);
             match k {
+                Kind::Moon => self.sky(Style::Orbit, i),
                 Kind::Clock => {
                     let (n, v) = [("Heures", d.now.hour), ("Minutes", d.now.minute), ("Secondes", d.now.second)][i];
                     self.title(80.0, 40.0, n);
@@ -1038,6 +1054,12 @@ impl Pen<'_, '_> {
         let Some(s) = &l.buddy else { return };
         let w = sway(s.pose, if self.d.still { 0 } else { (self.d.phase * RATE) as u32 });
         s.draw(self.c, x, y, w);
+        if let Remote::Ready(h) = &self.d.heaven
+            && buddy::mood(self.d).1 == buddy::GAZE
+        {
+            let r = s.size as f32 / self.c.t.sx * 0.11;
+            self.globe(x + 2.9 * r, y - 2.7 * r, r, h);
+        }
     }
 
     // [MOD-33]

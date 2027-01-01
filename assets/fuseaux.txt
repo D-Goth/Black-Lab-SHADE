@@ -1,0 +1,557 @@
+=UTC-11
+AS|Pacific/Pago_Pago|-14.27|-170.70|Pago Pago
+NU|Pacific/Niue|-19.02|-169.92|Niue
+UM|Pacific/Midway|28.22|-177.37|Midway
+=Aleutian Standard Time
+US|America/Adak|51.88|-176.66|Adak
+=Hawaiian Standard Time
+US|Pacific/Honolulu|21.31|-157.86|Honolulu
+CK|Pacific/Rarotonga|-21.23|-159.77|Rarotonga
+PF|Pacific/Tahiti|-17.53|-149.57|Tahiti
+=Marquesas Standard Time
+PF|Pacific/Marquesas|-9.00|-139.50|Marquises
+=Alaskan Standard Time
+US|America/Anchorage|61.22|-149.90|Anchorage
+US|America/Juneau|58.30|-134.42|Juneau
+US|America/Metlakatla|55.13|-131.58|Metlakatla
+US|America/Nome|64.50|-165.41|Nome
+US|America/Sitka|57.18|-135.30|Sitka
+US|America/Yakutat|59.55|-139.73|Yakutat
+=UTC-09
+PF|Pacific/Gambier|-23.13|-134.95|Gambier
+=Pacific Standard Time (Mexico)
+MX|America/Tijuana|32.53|-117.02|Tijuana
+=UTC-08
+PN|Pacific/Pitcairn|-25.07|-130.08|Pitcairn
+=Pacific Standard Time
+US|America/Los_Angeles|34.05|-118.24|Los Angeles
+=US Mountain Standard Time
+US|America/Phoenix|33.45|-112.07|Phoenix
+CA|America/Creston|49.10|-116.52|Creston
+CA|America/Dawson_Creek|55.77|-120.23|Dawson Creek
+CA|America/Fort_Nelson|58.80|-122.70|Fort Nelson
+MX|America/Hermosillo|29.07|-110.97|Hermosillo
+=Mountain Standard Time (Mexico)
+MX|America/Mazatlan|23.22|-106.42|Mazatlán
+=Mountain Standard Time
+US|America/Denver|39.74|-104.98|Denver
+CA|America/Cambridge_Bay|69.11|-105.05|Cambridge Bay
+MX|America/Ciudad_Juarez|31.73|-106.48|Ciudad Juárez
+US|America/Boise|43.61|-116.20|Boise
+=British Columbia Standard Time
+CA|America/Vancouver|49.27|-123.12|Vancouver
+=Yukon Standard Time
+CA|America/Whitehorse|60.72|-135.05|Whitehorse
+CA|America/Dawson|64.07|-139.42|Dawson
+=Alberta Standard Time
+CA|America/Edmonton|53.55|-113.47|Edmonton
+CA|America/Inuvik|68.35|-133.72|Inuvik
+=Central America Standard Time
+GT|America/Guatemala|14.63|-90.52|Guatemala
+BZ|America/Belize|17.50|-88.20|Belize
+CR|America/Costa_Rica|9.93|-84.08|Costa Rica
+EC|Pacific/Galapagos|-0.90|-89.60|Galápagos
+HN|America/Tegucigalpa|14.10|-87.22|Tegucigalpa
+NI|America/Managua|12.15|-86.28|Managua
+SV|America/El_Salvador|13.70|-89.20|El Salvador
+=Central Standard Time
+US|America/Chicago|41.85|-87.65|Chicago
+CA|America/Rankin_Inlet|62.82|-92.08|Rankin Inlet
+CA|America/Resolute|74.70|-94.83|Resolute
+MX|America/Matamoros|25.83|-97.50|Matamoros
+MX|America/Ojinaga|29.57|-104.42|Ojinaga
+US|America/Indiana/Knox|41.30|-86.62|Knox [Indiana]
+US|America/Indiana/Tell_City|37.95|-86.76|Tell City [Indiana]
+US|America/Menominee|45.11|-87.61|Menominee
+US|America/North_Dakota/Beulah|47.26|-101.78|Beulah (Dakota du Nord)
+US|America/North_Dakota/Center|47.12|-101.30|Center (Dakota du Nord)
+US|America/North_Dakota/New_Salem|46.84|-101.41|New Salem (Dakota du Nord)
+=Easter Island Standard Time
+CL|Pacific/Easter|-27.15|-109.43|Île de Pâques
+=Central Standard Time (Mexico)
+MX|America/Mexico_City|19.40|-99.15|Mexico
+MX|America/Bahia_Banderas|20.80|-105.25|Bahia de Banderas
+MX|America/Merida|20.97|-89.62|Mérida
+MX|America/Monterrey|25.67|-100.32|Monterrey
+MX|America/Chihuahua|28.63|-106.08|Chihuahua
+=Canada Central Standard Time
+CA|America/Regina|50.40|-104.65|Regina
+CA|America/Swift_Current|50.28|-107.83|Swift Current
+=Manitoba Standard Time
+CA|America/Winnipeg|49.88|-97.15|Winnipeg
+=SA Pacific Standard Time
+CO|America/Bogota|4.60|-74.08|Bogota
+BR|America/Rio_Branco|-9.97|-67.80|Rio Branco
+BR|America/Eirunepe|-6.67|-69.87|Eirunepé
+CA|America/Atikokan|48.76|-91.62|Atikokan
+EC|America/Guayaquil|-2.17|-79.83|Guayaquil
+JM|America/Jamaica|17.97|-76.79|Jamaïque
+KY|America/Cayman|19.30|-81.38|Caïmans
+PA|America/Panama|8.97|-79.53|Panama
+PE|America/Lima|-12.05|-77.05|Lima
+=Eastern Standard Time (Mexico)
+MX|America/Cancun|21.08|-86.77|Cancún
+=Eastern Standard Time
+US|America/New_York|40.71|-74.01|New York
+BS|America/Nassau|25.08|-77.35|Nassau
+CA|America/Toronto|43.65|-79.38|Toronto
+CA|America/Iqaluit|63.73|-68.47|Iqaluit
+US|America/Detroit|42.33|-83.05|Détroit
+US|America/Indiana/Petersburg|38.49|-87.28|Petersburg [Indiana]
+US|America/Indiana/Vincennes|38.68|-87.53|Vincennes [Indiana]
+US|America/Indiana/Winamac|41.05|-86.60|Winamac [Indiana]
+US|America/Kentucky/Monticello|36.83|-84.85|Monticello [Kentucky]
+US|America/Kentucky/Louisville|38.25|-85.76|Louisville
+=Haiti Standard Time
+HT|America/Port-au-Prince|18.53|-72.33|Port-au-Prince
+=Cuba Standard Time
+CU|America/Havana|23.13|-82.37|La Havane
+=US Eastern Standard Time
+US|America/Indiana/Indianapolis|39.77|-86.16|Indianapolis
+US|America/Indiana/Marengo|38.38|-86.34|Marengo [Indiana]
+US|America/Indiana/Vevay|38.75|-85.07|Vevay [Indiana]
+=Turks And Caicos Standard Time
+TC|America/Grand_Turk|21.47|-71.13|Grand Turk
+=Paraguay Standard Time
+PY|America/Asuncion|-25.27|-57.67|Asunción
+=Atlantic Standard Time
+CA|America/Halifax|44.65|-63.60|Halifax
+BM|Atlantic/Bermuda|32.28|-64.77|Bermudes
+CA|America/Glace_Bay|46.20|-59.95|Glace Bay
+CA|America/Goose_Bay|53.33|-60.42|Goose Bay
+CA|America/Moncton|46.10|-64.78|Moncton
+GL|America/Thule|76.57|-68.78|Thulé
+=Venezuela Standard Time
+VE|America/Caracas|10.50|-66.93|Caracas
+=Central Brazilian Standard Time
+BR|America/Cuiaba|-15.58|-56.08|Cuiabá
+BR|America/Campo_Grande|-20.45|-54.62|Campo Grande
+=SA Western Standard Time
+BO|America/La_Paz|-16.50|-68.15|La Paz
+AG|America/Antigua|17.05|-61.80|Antigua
+AI|America/Anguilla|18.20|-63.07|Anguilla
+AW|America/Aruba|12.50|-69.97|Aruba
+BB|America/Barbados|13.10|-59.62|La Barbade
+BL|America/St_Barthelemy|17.88|-62.85|Saint-Barthélemy
+BQ|America/Kralendijk|12.15|-68.28|Kralendijk
+BR|America/Manaus|-3.13|-60.02|Manaos
+BR|America/Boa_Vista|2.82|-60.67|Boa Vista
+BR|America/Porto_Velho|-8.77|-63.90|Porto Velho
+CA|America/Blanc-Sablon|51.42|-57.12|Blanc-Sablon
+CW|America/Curacao|12.18|-69.00|Curaçao
+DM|America/Dominica|15.30|-61.40|Dominique
+DO|America/Santo_Domingo|18.47|-69.90|Saint-Domingue
+GD|America/Grenada|12.05|-61.75|Grenade
+GP|America/Guadeloupe|16.23|-61.53|Guadeloupe
+GY|America/Guyana|6.80|-58.17|Guyana
+KN|America/St_Kitts|17.30|-62.72|Saint-Christophe
+LC|America/St_Lucia|14.02|-61.00|Sainte-Lucie
+MF|America/Marigot|18.07|-63.08|Marigot
+MQ|America/Martinique|14.60|-61.08|Martinique
+MS|America/Montserrat|16.72|-62.22|Montserrat
+PR|America/Puerto_Rico|18.47|-66.11|Porto Rico
+SX|America/Lower_Princes|18.05|-63.05|Lower Prince’s Quarter
+TT|America/Port_of_Spain|10.65|-61.52|Port-d’Espagne
+VC|America/St_Vincent|13.15|-61.23|Saint-Vincent
+VG|America/Tortola|18.45|-64.62|Tortola
+VI|America/St_Thomas|18.35|-64.93|Saint-Thomas
+=Pacific SA Standard Time
+CL|America/Santiago|-33.45|-70.67|Santiago
+=Newfoundland Standard Time
+CA|America/St_Johns|47.57|-52.72|Saint-Jean de Terre-Neuve
+=Tocantins Standard Time
+BR|America/Araguaina|-7.20|-48.20|Araguaína
+=E. South America Standard Time
+BR|America/Sao_Paulo|-23.53|-46.62|São Paulo
+=SA Eastern Standard Time
+GF|America/Cayenne|4.93|-52.33|Cayenne
+AQ|Antarctica/Rothera|-67.57|-68.13|Rothera
+AQ|Antarctica/Palmer|-64.80|-64.10|Palmer
+BR|America/Fortaleza|-3.72|-38.50|Fortaleza
+BR|America/Belem|-1.45|-48.48|Belém
+BR|America/Maceio|-9.67|-35.72|Maceió
+BR|America/Recife|-8.05|-34.90|Recife
+BR|America/Santarem|-2.43|-54.87|Santarém
+FK|Atlantic/Stanley|-51.70|-57.85|Stanley
+SR|America/Paramaribo|5.83|-55.17|Paramaribo
+=Argentina Standard Time
+AR|America/Argentina/Buenos_Aires|-34.60|-58.45|Buenos Aires
+AR|America/Argentina/La_Rioja|-29.43|-66.85|La Rioja
+AR|America/Argentina/Rio_Gallegos|-51.63|-69.22|Río Gallegos
+AR|America/Argentina/Salta|-24.78|-65.42|Salta
+AR|America/Argentina/San_Juan|-31.53|-68.52|San Juan
+AR|America/Argentina/San_Luis|-33.32|-66.35|San Luis
+AR|America/Argentina/Tucuman|-26.82|-65.22|Tucumán
+AR|America/Argentina/Ushuaia|-54.80|-68.30|Ushuaïa
+AR|America/Argentina/Catamarca|-28.47|-65.78|Catamarca
+AR|America/Argentina/Cordoba|-31.40|-64.18|Córdoba
+AR|America/Argentina/Jujuy|-24.18|-65.30|Jujuy
+AR|America/Argentina/Mendoza|-32.88|-68.82|Mendoza
+=Greenland Standard Time
+GL|America/Nuuk|64.18|-51.73|Nuuk
+=Montevideo Standard Time
+UY|America/Montevideo|-34.91|-56.21|Montevideo
+=Magallanes Standard Time
+CL|America/Punta_Arenas|-53.15|-70.92|Punta Arenas
+CL|America/Coyhaique|-45.57|-72.07|Coyhaique
+=Saint Pierre Standard Time
+PM|America/Miquelon|47.05|-56.33|Miquelon
+=Bahia Standard Time
+BR|America/Bahia|-12.98|-38.52|Bahia
+=UTC-02
+BR|America/Noronha|-3.85|-32.42|Fernando de Noronha
+GS|Atlantic/South_Georgia|-54.27|-36.53|Géorgie du Sud
+=Azores Standard Time
+PT|Atlantic/Azores|37.73|-25.67|Açores
+GL|America/Scoresbysund|70.48|-21.97|Ittoqqortoormiit
+=Cape Verde Standard Time
+CV|Atlantic/Cape_Verde|14.92|-23.52|Cap-Vert
+=GMT Standard Time
+GB|Europe/London|51.51|-0.13|Londres
+ES|Atlantic/Canary|28.10|-15.40|Îles Canaries
+FO|Atlantic/Faroe|62.02|-6.77|Îles Féroé
+GG|Europe/Guernsey|49.45|-2.54|Guernesey
+IE|Europe/Dublin|53.33|-6.25|Dublin
+IM|Europe/Isle_of_Man|54.15|-4.47|Île de Man
+JE|Europe/Jersey|49.18|-2.11|Jersey
+PT|Europe/Lisbon|38.72|-9.13|Lisbonne
+PT|Atlantic/Madeira|32.63|-16.90|Madère
+=Greenwich Standard Time
+IS|Atlantic/Reykjavik|64.15|-21.85|Reykjavik
+BF|Africa/Ouagadougou|12.37|-1.52|Ouagadougou
+CI|Africa/Abidjan|5.32|-4.03|Abidjan
+GH|Africa/Accra|5.55|-0.22|Accra
+GL|America/Danmarkshavn|76.77|-18.67|Danmarkshavn
+GM|Africa/Banjul|13.47|-16.65|Banjul
+GN|Africa/Conakry|9.52|-13.72|Conakry
+GW|Africa/Bissau|11.85|-15.58|Bissau
+LR|Africa/Monrovia|6.30|-10.78|Monrovia
+ML|Africa/Bamako|12.65|-8.00|Bamako
+MR|Africa/Nouakchott|18.10|-15.95|Nouakchott
+SH|Atlantic/St_Helena|-15.92|-5.70|Sainte-Hélène
+SL|Africa/Freetown|8.50|-13.25|Freetown
+SN|Africa/Dakar|14.67|-17.43|Dakar
+TG|Africa/Lome|6.13|1.22|Lomé
+=Sao Tome Standard Time
+ST|Africa/Sao_Tome|0.33|6.73|São Tomé
+=Morocco Standard Time
+MA|Africa/Casablanca|33.65|-7.58|Casablanca
+EH|Africa/El_Aaiun|27.15|-13.20|Laâyoune
+=W. Europe Standard Time
+DE|Europe/Berlin|52.50|13.37|Berlin
+AD|Europe/Andorra|42.50|1.52|Andorre
+AT|Europe/Vienna|48.22|16.33|Vienne
+CH|Europe/Zurich|47.38|8.53|Zurich
+DE|Europe/Busingen|47.70|8.68|Büsingen
+GI|Europe/Gibraltar|36.13|-5.35|Gibraltar
+IT|Europe/Rome|41.90|12.48|Rome
+LI|Europe/Vaduz|47.15|9.52|Vaduz
+LU|Europe/Luxembourg|49.60|6.15|Luxembourg
+MC|Europe/Monaco|43.70|7.38|Monaco
+MT|Europe/Malta|35.90|14.52|Malte
+NL|Europe/Amsterdam|52.37|4.90|Amsterdam
+NO|Europe/Oslo|59.92|10.75|Oslo
+SE|Europe/Stockholm|59.33|18.05|Stockholm
+SJ|Arctic/Longyearbyen|78.00|16.00|Longyearbyen
+SM|Europe/San_Marino|43.92|12.47|Saint-Marin
+VA|Europe/Vatican|41.90|12.45|Le Vatican
+=Central Europe Standard Time
+HU|Europe/Budapest|47.50|19.08|Budapest
+AL|Europe/Tirane|41.33|19.83|Tirana
+CZ|Europe/Prague|50.08|14.43|Prague
+ME|Europe/Podgorica|42.43|19.27|Podgorica
+RS|Europe/Belgrade|44.83|20.50|Belgrade
+SI|Europe/Ljubljana|46.05|14.52|Ljubljana
+SK|Europe/Bratislava|48.15|17.12|Bratislava
+=Romance Standard Time
+FR|Europe/Paris|48.87|2.33|Paris
+BE|Europe/Brussels|50.83|4.33|Bruxelles
+DK|Europe/Copenhagen|55.67|12.58|Copenhague
+ES|Europe/Madrid|40.40|-3.68|Madrid
+ES|Africa/Ceuta|35.88|-5.32|Ceuta
+=Central European Standard Time
+PL|Europe/Warsaw|52.25|21.00|Varsovie
+BA|Europe/Sarajevo|43.87|18.42|Sarajevo
+HR|Europe/Zagreb|45.80|15.97|Zagreb
+MK|Europe/Skopje|41.98|21.43|Skopje
+=W. Central Africa Standard Time
+NG|Africa/Lagos|6.45|3.40|Lagos
+AO|Africa/Luanda|-8.80|13.23|Luanda
+BJ|Africa/Porto-Novo|6.48|2.62|Porto-Novo
+CD|Africa/Kinshasa|-4.30|15.30|Kinshasa
+CF|Africa/Bangui|4.37|18.58|Bangui
+CG|Africa/Brazzaville|-4.27|15.28|Brazzaville
+CM|Africa/Douala|4.05|9.70|Douala
+DZ|Africa/Algiers|36.78|3.05|Alger
+GA|Africa/Libreville|0.38|9.45|Libreville
+GQ|Africa/Malabo|3.75|8.78|Malabo
+NE|Africa/Niamey|13.52|2.12|Niamey
+TD|Africa/Ndjamena|12.12|15.05|N’Djamena
+TN|Africa/Tunis|36.80|10.18|Tunis
+=Jordan Standard Time
+JO|Asia/Amman|31.95|35.93|Amman
+=GTB Standard Time
+RO|Europe/Bucharest|44.43|26.10|Bucarest
+CY|Asia/Nicosia|35.17|33.37|Nicosie
+CY|Asia/Famagusta|35.12|33.95|Famagouste
+GR|Europe/Athens|37.97|23.72|Athènes
+=Middle East Standard Time
+LB|Asia/Beirut|33.88|35.50|Beyrouth
+=Egypt Standard Time
+EG|Africa/Cairo|30.05|31.25|Le Caire
+=E. Europe Standard Time
+MD|Europe/Chisinau|47.00|28.83|Chisinau
+=Syria Standard Time
+SY|Asia/Damascus|33.50|36.30|Damas
+=West Bank Standard Time
+PS|Asia/Hebron|31.53|35.09|Hébron
+PS|Asia/Gaza|31.50|34.47|Gaza
+=South Africa Standard Time
+ZA|Africa/Johannesburg|-26.25|28.00|Johannesburg
+BI|Africa/Bujumbura|-3.38|29.37|Bujumbura
+BW|Africa/Gaborone|-24.65|25.92|Gaborone
+CD|Africa/Lubumbashi|-11.67|27.47|Lubumbashi
+LS|Africa/Maseru|-29.47|27.50|Maseru
+MW|Africa/Blantyre|-15.78|35.00|Blantyre
+MZ|Africa/Maputo|-25.97|32.58|Maputo
+RW|Africa/Kigali|-1.95|30.07|Kigali
+SZ|Africa/Mbabane|-26.30|31.10|Mbabane
+ZM|Africa/Lusaka|-15.42|28.28|Lusaka
+ZW|Africa/Harare|-17.83|31.05|Harare
+=FLE Standard Time
+UA|Europe/Kyiv|50.43|30.52|Kiev
+AX|Europe/Mariehamn|60.10|19.95|Mariehamn
+BG|Europe/Sofia|42.68|23.32|Sofia
+EE|Europe/Tallinn|59.42|24.75|Tallinn
+FI|Europe/Helsinki|60.17|24.97|Helsinki
+LT|Europe/Vilnius|54.68|25.32|Vilnius
+LV|Europe/Riga|56.95|24.10|Riga
+=Israel Standard Time
+IL|Asia/Jerusalem|31.78|35.22|Jérusalem
+=South Sudan Standard Time
+SS|Africa/Juba|4.85|31.62|Juba
+=Kaliningrad Standard Time
+RU|Europe/Kaliningrad|54.72|20.50|Kaliningrad
+=Sudan Standard Time
+SD|Africa/Khartoum|15.60|32.53|Khartoum
+=Libya Standard Time
+LY|Africa/Tripoli|32.90|13.18|Tripoli (Libye)
+=Namibia Standard Time
+NA|Africa/Windhoek|-22.57|17.10|Windhoek
+=Arabic Standard Time
+IQ|Asia/Baghdad|33.35|44.42|Bagdad
+=Turkey Standard Time
+TR|Europe/Istanbul|41.02|28.97|Istanbul
+=Arab Standard Time
+SA|Asia/Riyadh|24.63|46.72|Riyad
+BH|Asia/Bahrain|26.38|50.58|Bahreïn
+KW|Asia/Kuwait|29.33|47.98|Koweït
+QA|Asia/Qatar|25.28|51.53|Qatar
+YE|Asia/Aden|12.75|45.20|Aden
+=Belarus Standard Time
+BY|Europe/Minsk|53.90|27.57|Minsk
+=Russian Standard Time
+RU|Europe/Moscow|55.76|37.62|Moscou
+RU|Europe/Kirov|58.60|49.65|Kirov
+UA|Europe/Simferopol|44.95|34.10|Simferopol
+=E. Africa Standard Time
+KE|Africa/Nairobi|-1.28|36.82|Nairobi
+AQ|Antarctica/Syowa|-69.01|39.59|Showa
+DJ|Africa/Djibouti|11.60|43.15|Djibouti
+ER|Africa/Asmara|15.33|38.88|Asmara
+ET|Africa/Addis_Ababa|9.03|38.70|Addis-Abeba
+KM|Indian/Comoro|-11.68|43.27|Comores
+MG|Indian/Antananarivo|-18.92|47.52|Antananarivo
+SO|Africa/Mogadishu|2.07|45.37|Mogadiscio
+TZ|Africa/Dar_es_Salaam|-6.80|39.28|Dar es Salaam
+UG|Africa/Kampala|0.32|32.42|Kampala
+YT|Indian/Mayotte|-12.78|45.23|Mayotte
+=Iran Standard Time
+IR|Asia/Tehran|35.67|51.43|Téhéran
+=Arabian Standard Time
+AE|Asia/Dubai|25.30|55.30|Dubaï
+OM|Asia/Muscat|23.60|58.58|Mascate
+=Astrakhan Standard Time
+RU|Europe/Astrakhan|46.35|48.05|Astrakhan
+RU|Europe/Ulyanovsk|54.33|48.40|Oulianovsk
+=Azerbaijan Standard Time
+AZ|Asia/Baku|40.38|49.85|Bakou
+=Russia Time Zone 3
+RU|Europe/Samara|53.20|50.15|Samara
+=Mauritius Standard Time
+MU|Indian/Mauritius|-20.17|57.50|Maurice
+RE|Indian/Reunion|-20.87|55.47|La Réunion
+SC|Indian/Mahe|-4.67|55.47|Mahé
+=Saratov Standard Time
+RU|Europe/Saratov|51.57|46.03|Saratov
+=Georgian Standard Time
+GE|Asia/Tbilisi|41.72|44.82|Tbilissi
+=Volgograd Standard Time
+RU|Europe/Volgograd|48.73|44.42|Volgograd
+=Caucasus Standard Time
+AM|Asia/Yerevan|40.18|44.50|Erevan
+=Afghanistan Standard Time
+AF|Asia/Kabul|34.52|69.20|Kaboul
+=West Asia Standard Time
+UZ|Asia/Tashkent|41.33|69.30|Tachkent
+AQ|Antarctica/Mawson|-67.60|62.88|Mawson
+KZ|Asia/Oral|51.22|51.35|Ouralsk
+KZ|Asia/Almaty|43.25|76.95|Alma Ata
+KZ|Asia/Aqtau|44.52|50.27|Aktaou
+KZ|Asia/Aqtobe|50.28|57.17|Aktioubinsk
+KZ|Asia/Atyrau|47.12|51.93|Atyraou
+KZ|Asia/Qostanay|53.20|63.62|Kostanaï
+MV|Indian/Maldives|4.17|73.50|Maldives
+TF|Indian/Kerguelen|-49.35|70.22|Kerguelen
+TJ|Asia/Dushanbe|38.58|68.80|Douchanbé
+TM|Asia/Ashgabat|37.95|58.38|Achgabat
+UZ|Asia/Samarkand|39.67|66.80|Samarcande
+=Ekaterinburg Standard Time
+RU|Asia/Yekaterinburg|56.85|60.60|Ekaterinbourg
+=Pakistan Standard Time
+PK|Asia/Karachi|24.87|67.05|Karachi
+=Qyzylorda Standard Time
+KZ|Asia/Qyzylorda|44.80|65.47|Kzyl Orda
+=India Standard Time
+IN|Asia/Kolkata|22.53|88.37|Calcutta
+=Sri Lanka Standard Time
+LK|Asia/Colombo|6.93|79.85|Colombo
+=Nepal Standard Time
+NP|Asia/Kathmandu|27.72|85.32|Katmandou
+=Central Asia Standard Time
+KG|Asia/Bishkek|42.90|74.60|Bichkek
+AQ|Antarctica/Vostok|-78.40|106.90|Vostok
+CN|Asia/Urumqi|43.80|87.58|Ürümqi
+IO|Indian/Chagos|-7.33|72.42|Chagos
+=Bangladesh Standard Time
+BD|Asia/Dhaka|23.72|90.42|Dhaka
+BT|Asia/Thimphu|27.47|89.65|Thimphu
+=Omsk Standard Time
+RU|Asia/Omsk|55.00|73.40|Omsk
+=Myanmar Standard Time
+MM|Asia/Yangon|16.78|96.17|Rangoun
+CC|Indian/Cocos|-12.17|96.92|Cocos
+=SE Asia Standard Time
+TH|Asia/Bangkok|13.75|100.52|Bangkok
+AQ|Antarctica/Davis|-68.58|77.97|Davis
+CX|Indian/Christmas|-10.42|105.72|Christmas
+ID|Asia/Jakarta|-6.17|106.80|Jakarta
+ID|Asia/Pontianak|-0.03|109.33|Pontianak
+KH|Asia/Phnom_Penh|11.55|104.92|Phnom Penh
+LA|Asia/Vientiane|17.97|102.60|Vientiane
+VN|Asia/Ho_Chi_Minh|10.75|106.67|Hô-Chi-Minh-Ville
+=Altai Standard Time
+RU|Asia/Barnaul|53.37|83.75|Barnaul
+=W. Mongolia Standard Time
+MN|Asia/Hovd|48.02|91.65|Hovd
+=North Asia Standard Time
+RU|Asia/Krasnoyarsk|56.02|92.83|Krasnoïarsk
+RU|Asia/Novokuznetsk|53.75|87.12|Novokuznetsk
+=N. Central Asia Standard Time
+RU|Asia/Novosibirsk|55.03|82.92|Novossibirsk
+=Tomsk Standard Time
+RU|Asia/Tomsk|56.50|84.97|Tomsk
+=China Standard Time
+CN|Asia/Shanghai|39.90|116.41|Pékin
+HK|Asia/Hong_Kong|22.28|114.15|Hong Kong
+MO|Asia/Macau|22.20|113.54|Macao
+=North Asia East Standard Time
+RU|Asia/Irkutsk|52.27|104.33|Irkoutsk
+=Singapore Standard Time
+SG|Asia/Singapore|1.28|103.85|Singapour
+BN|Asia/Brunei|4.93|114.92|Brunei
+ID|Asia/Makassar|-5.12|119.40|Macassar
+MY|Asia/Kuala_Lumpur|3.17|101.70|Kuala Lumpur
+MY|Asia/Kuching|1.55|110.33|Kuching
+PH|Asia/Manila|14.59|120.97|Manille
+=W. Australia Standard Time
+AU|Australia/Perth|-31.95|115.85|Perth
+=Taipei Standard Time
+TW|Asia/Taipei|25.05|121.50|Taipei
+=Ulaanbaatar Standard Time
+MN|Asia/Ulaanbaatar|47.92|106.88|Oulan-Bator
+=Aus Central W. Standard Time
+AU|Australia/Eucla|-31.72|128.87|Eucla
+=Transbaikal Standard Time
+RU|Asia/Chita|52.05|113.47|Tchita
+=Tokyo Standard Time
+JP|Asia/Tokyo|35.65|139.74|Tokyo
+ID|Asia/Jayapura|-2.53|140.70|Jayapura
+PW|Pacific/Palau|7.33|134.48|Palaos
+TL|Asia/Dili|-8.55|125.58|Dili
+=North Korea Standard Time
+KP|Asia/Pyongyang|39.02|125.75|Pyongyang
+=Korea Standard Time
+KR|Asia/Seoul|37.55|126.97|Séoul
+=Yakutsk Standard Time
+RU|Asia/Yakutsk|62.00|129.67|Iakoutsk
+RU|Asia/Khandyga|62.66|135.55|Khandyga
+=Cen. Australia Standard Time
+AU|Australia/Adelaide|-34.92|138.58|Adélaïde
+AU|Australia/Broken_Hill|-31.95|141.45|Broken Hill
+=AUS Central Standard Time
+AU|Australia/Darwin|-12.47|130.83|Darwin
+=E. Australia Standard Time
+AU|Australia/Brisbane|-27.47|153.03|Brisbane
+AU|Australia/Lindeman|-20.27|149.00|Lindeman
+=AUS Eastern Standard Time
+AU|Australia/Sydney|-33.87|151.22|Sydney
+AU|Australia/Melbourne|-37.82|144.97|Melbourne
+=West Pacific Standard Time
+PG|Pacific/Port_Moresby|-9.50|147.17|Port Moresby
+AQ|Antarctica/DumontDUrville|-66.67|140.02|Dumont-d’Urville
+FM|Pacific/Chuuk|7.42|151.78|Chuuk
+GU|Pacific/Guam|13.47|144.75|Guam
+MP|Pacific/Saipan|15.20|145.75|Saipan
+=Tasmania Standard Time
+AU|Australia/Hobart|-42.88|147.32|Hobart
+AU|Antarctica/Macquarie|-54.50|158.95|Macquarie
+=Vladivostok Standard Time
+RU|Asia/Vladivostok|43.17|131.93|Vladivostok
+RU|Asia/Ust-Nera|64.56|143.23|Ust-Nera
+=Lord Howe Standard Time
+AU|Australia/Lord_Howe|-31.55|159.08|Lord Howe
+=Bougainville Standard Time
+PG|Pacific/Bougainville|-6.22|155.57|Bougainville
+=Russia Time Zone 10
+RU|Asia/Srednekolymsk|67.47|153.72|Srednekolymsk
+=Magadan Standard Time
+RU|Asia/Magadan|59.57|150.80|Magadan
+=Norfolk Standard Time
+NF|Pacific/Norfolk|-29.05|167.97|Norfolk
+=Sakhalin Standard Time
+RU|Asia/Sakhalin|46.97|142.70|Sakhaline
+=Central Pacific Standard Time
+SB|Pacific/Guadalcanal|-9.53|160.20|Guadalcanal
+AQ|Antarctica/Casey|-66.28|110.52|Casey
+FM|Pacific/Pohnpei|6.97|158.22|Pohnpei
+FM|Pacific/Kosrae|5.32|162.98|Kosrae
+NC|Pacific/Noumea|-22.27|166.45|Nouméa
+VU|Pacific/Efate|-17.67|168.42|Éfaté
+=Russia Time Zone 11
+RU|Asia/Kamchatka|53.02|158.65|Kamtchatka
+RU|Asia/Anadyr|64.75|177.48|Anadyr
+=New Zealand Standard Time
+NZ|Pacific/Auckland|-36.87|174.77|Auckland
+AQ|Antarctica/McMurdo|-77.83|166.60|McMurdo
+=UTC+12
+KI|Pacific/Tarawa|1.42|173.00|Tarawa
+MH|Pacific/Majuro|7.15|171.20|Majuro
+MH|Pacific/Kwajalein|9.08|167.33|Kwajalein
+NR|Pacific/Nauru|-0.52|166.92|Nauru
+TV|Pacific/Funafuti|-8.52|179.22|Funafuti
+UM|Pacific/Wake|19.28|166.62|Wake
+WF|Pacific/Wallis|-13.30|-176.17|Wallis
+=Fiji Standard Time
+FJ|Pacific/Fiji|-18.13|178.42|Fidji
+=Chatham Islands Standard Time
+NZ|Pacific/Chatham|-43.95|-176.55|Chatham
+=UTC+13
+KI|Pacific/Kanton|-2.78|-171.72|Enderbury
+TK|Pacific/Fakaofo|-9.37|-171.23|Fakaofo
+=Tonga Standard Time
+TO|Pacific/Tongatapu|-21.13|-175.20|Tongatapu
+=Samoa Standard Time
+WS|Pacific/Apia|-13.83|-171.73|Apia
+=Line Islands Standard Time
+KI|Pacific/Kiritimati|1.87|-157.33|Kiritimati

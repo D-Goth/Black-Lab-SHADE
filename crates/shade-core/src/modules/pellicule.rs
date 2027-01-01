@@ -57,6 +57,7 @@ impl Pen<'_, '_> {
         self.c.text(w - 10.0, 42.0, 12.0, &k.label().to_uppercase(), Right, true, ac);
         self.mid(m, 244.0, 10.0, if at % 2 == 1 { "BLACK-LAB 400" } else { "SHADE" }, true, ac.alpha(0.75));
         match k {
+            Kind::Moon => self.sky(Style::Pellicule, 0),
             Kind::Clock => {
                 let n = &d.now;
                 self.mid(m, 142.0, 74.0, &format!("{:02}:{:02}", n.hour, n.minute), true, fg);

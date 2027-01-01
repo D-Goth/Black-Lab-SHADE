@@ -61,10 +61,11 @@ pub enum Kind {
     Usage,
     Sites,
     Buddy,
+    Moon,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 15] = [
+    pub const ALL: [Kind; 16] = [
         Kind::Clock,
         Kind::Disk,
         Kind::System,
@@ -80,6 +81,7 @@ impl Kind {
         Kind::Usage,
         Kind::Sites,
         Kind::Buddy,
+        Kind::Moon,
     ];
 
     pub fn label(self) -> &'static str {
@@ -99,6 +101,7 @@ impl Kind {
             Kind::Usage => "Usage IA",
             Kind::Sites => "Services web",
             Kind::Buddy => "Compagnon",
+            Kind::Moon => "Lune et ciel",
         }
     }
 
@@ -284,7 +287,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        let hidden = [Kind::Date, Kind::Rss, Kind::Stocks, Kind::Usage, Kind::Sites, Kind::Buddy];
+        let hidden = [Kind::Date, Kind::Rss, Kind::Stocks, Kind::Usage, Kind::Sites, Kind::Buddy, Kind::Moon];
         Self {
             style: Style::Monolith,
             fond: None,

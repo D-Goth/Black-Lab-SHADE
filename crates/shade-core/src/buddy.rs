@@ -7,6 +7,7 @@ use crate::paint::Canvas;
 
 const CELL: u32 = 248;
 pub const RATE: f32 = 8.0;
+pub const GAZE: &str = "Regarde la lune";
 
 // [CPG-01]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,6 +117,14 @@ fn rest(d: &Snapshot) -> (Pose, &'static str) {
     }
     if let Some(t) = d.track.as_ref().filter(|t| t.playing) {
         return if t.video { (Pose::Cafe, "Devant une vidéo") } else { (Pose::Musique, "En musique") };
+    }
+    if let Remote::Ready(h) = &d.heaven
+        && h.moon_up
+        && !h.sun_up
+        && h.face.lit > 0.04
+        && (d.now.minute / 5).is_multiple_of(2)
+    {
+        return (Pose::Cherche, GAZE);
     }
     if !(7..23).contains(&d.now.hour) {
         return (Pose::Dort, "Bonne nuit");
@@ -260,6 +269,7 @@ mod tests {
     use super::*;
     use crate::assist::Usage;
     use crate::modules::{Moment, Track};
+    use crate::moon::{Face, Heaven};
     use serde_json::json;
 
     const T: u64 = 1_800_000_000;
@@ -318,5 +328,13 @@ mod tests {
         assert_eq!([at(12, false, false), at(2, false, false), at(2, true, false), at(12, true, true)], [Pose::Zen, Pose::Dort, Pose::Musique, Pose::Recoit]);
         let track = Some(Track { playing: true, video: true, ..Default::default() });
         assert_eq!(mood(&Snapshot { track, ..Default::default() }).1, "Devant une vidéo");
+        let night = |moon_up, sun_up, minute| {
+            let heaven = Remote::Ready(Heaven { moon_up, sun_up, face: Face { lit: 0.5, ..Default::default() }, ..Default::default() });
+            mood(&Snapshot { now: Moment { hour: 1, minute, ..Default::default() }, heaven, ..Default::default() }).1
+        };
+        assert_eq!(
+            [night(true, false, 2), night(true, false, 7), night(false, false, 2), night(true, true, 2)],
+            [GAZE, "Bonne nuit", "Bonne nuit", "Bonne nuit"]
+        );
     }
 }

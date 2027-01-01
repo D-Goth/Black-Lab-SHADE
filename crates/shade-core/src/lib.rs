@@ -17,6 +17,7 @@ pub mod history;
 pub mod icons;
 pub mod layout;
 pub mod modules;
+pub mod moon;
 pub mod net;
 pub mod overview;
 pub mod paint;

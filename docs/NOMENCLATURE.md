@@ -62,7 +62,7 @@ ne pas le modifier à la main.
 | [`SCR`](#scr) | Écrans et fond d’écran | 12 |
 | [`AUD`](#aud) | Son | 11 |
 | [`SEN`](#sen) | Capteurs | 13 |
-| [`SVC`](#svc) | Services en ligne | 11 |
+| [`SVC`](#svc) | Services en ligne | 14 |
 | [`PRM`](#prm) | Saisie | 9 |
 | [`MNU`](#mnu) | Menu | 2 |
 | [`UIX`](#uix) | Interface des fenêtres (shade-core) | 22 |
@@ -88,6 +88,8 @@ ne pas le modifier à la main.
 | [`PAN`](#pan) | Fenêtres de verre | 4 |
 | [`LAN`](#lan) | Menu SHADE | 10 |
 | [`CLC`](#clc) | Calcul (shade-core) | 15 |
+| [`LUN`](#lun) | Lune et soleil (shade-core) | 13 |
+| [`CIE`](#cie) | Module Lune et ciel (shade-core) | 4 |
 | [`CLW`](#clw) | Calculatrice | 9 |
 | [`DOC`](#doc) | Barre : dessin | 13 |
 | [`HOT`](#hot) | Application | 14 |
@@ -147,7 +149,7 @@ Les grands chiffres sont fins, le reste garde une graisse lisible.
 `crates/shade-core/src/modules/filament.rs` ligne 7
 
 ```rust
-fn ink(&mut self, x: f32, y: f32, s: f32, t: &str, a: Align, b: bool, c: Color) {
+pub(super) fn ink(&mut self, x: f32, y: f32, s: f32, t: &str, a: Align, b: bool, c: Color) {
     self.c.font.thin = s >= 26.0;
     self.c.text(x, y, s, t, a, b, c);
     self.c.font.thin = false;
@@ -161,7 +163,7 @@ Trait fin, partie remplie et perle au bout.
 `crates/shade-core/src/modules/filament.rs` ligne 14
 
 ```rust
-fn thread(&mut self, x: f32, y: f32, w: f32, v: f32, bead: bool, col: Color) {
+pub(super) fn thread(&mut self, x: f32, y: f32, w: f32, v: f32, bead: bool, col: Color) {
     let v = v.clamp(0.0, 1.0);
     self.c.rrect(x, y - 1.0, w, 2.0, 1.0, self.l.fg.alpha(LINE));
     self.c.rrect(x, y - 2.5, w * v, 5.0, 2.5, col);
@@ -206,7 +208,7 @@ pub(super) fn filament(&mut self, k: Kind) {
     let keep = self.c.t;
     self.c.t = keep.pre_translate(PAD, PAD);
     match k {
-        Kind::Clock => {
+        Kind::Moon => self.sky(Style::Filament, 0),
 …
 ```
 
@@ -227,7 +229,7 @@ pub fn pills(k: Kind, drives: usize) -> Vec<(f32, f32, f32)> {
         Kind::System => (0..3).map(|i| (i as f32 * TIGHT, 0.0, TIGHT - 10.0)).collect(),
         Kind::Disk => (0..drives.clamp(1, 6)).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
         Kind::Stocks => (0..drives.clamp(1, 20)).map(|i| ((i / 10) as f32 * 280.0, (i % 10) as f32 * STEP, 270.0)).collect(),
-        Kind::Usage => (0..2).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
+        Kind::Usage | Kind::Moon => (0..2).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
         Kind::Clock => vec![(0.0, 0.0, 246.0)],
         Kind::Weather => vec![(0.0, 0.0, 210.0)],
         _ => vec![(0.0, 0.0, 270.0)],
@@ -242,7 +244,7 @@ Icône ronde, avec un anneau quand il y a une mesure.
 `crates/shade-core/src/modules/capsule.rs` ligne 22
 
 ```rust
-fn knob(&mut self, x: f32, y: f32, d: &str, v: Option<f32>, col: Color) {
+pub(super) fn knob(&mut self, x: f32, y: f32, d: &str, v: Option<f32>, col: Color) {
     let fg = self.l.fg;
     match v {
         Some(v) => self.ring(x + 30.0, y + 30.0, 21.0, v, 4.0, col),
@@ -303,11 +305,11 @@ pub(super) fn capsule(&mut self, k: Kind) {
     let spots = pills(k, count(k, d));
     let w = spots[0].2;
     match k {
+        Kind::Moon => self.sky(Style::Capsule, 0),
         Kind::Clock => {
             let n = &d.now;
             self.ring(30.0, 30.0, 21.0, n.second as f32 / 60.0, 4.0, ac);
             self.mid(30.0, 35.0, 14.0, &format!("{:02}", n.second), true, fg);
-            self.c.text(62.0, 40.0, 28.0, &format!("{:02}:{:02}", n.hour, n.minute), Left, true, fg);
 …
 ```
 
@@ -4303,7 +4305,7 @@ pub enum Kind {
 
 Un module posé : écran, position, style propre, variante et visibilité. La position est relative à l’écran, en unités indépendantes de la densité.
 
-`crates/shade-core/src/config.rs` ligne 118
+`crates/shade-core/src/config.rs` ligne 121
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4325,7 +4327,7 @@ pub struct Placement {
 
 Réglages du verre : teinte, accent, dureté, flou et arrondi.
 
-`crates/shade-core/src/config.rs` ligne 169
+`crates/shade-core/src/config.rs` ligne 172
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4344,7 +4346,7 @@ pub struct Glass {
 
 Ville choisie. Vide : aucune requête.
 
-`crates/shade-core/src/config.rs` ligne 209
+`crates/shade-core/src/config.rs` ligne 212
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -4358,7 +4360,7 @@ pub struct Weather {
 
 Adresses des flux et fréquence. Vide : aucune requête.
 
-`crates/shade-core/src/config.rs` ligne 216
+`crates/shade-core/src/config.rs` ligne 219
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4373,7 +4375,7 @@ pub struct Rss {
 
 Codes suivis et fréquence. Vide : aucune requête.
 
-`crates/shade-core/src/config.rs` ligne 230
+`crates/shade-core/src/config.rs` ligne 233
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4388,7 +4390,7 @@ pub struct Stocks {
 
 Ensemble des réglages enregistrés dans `reglages.json`.
 
-`crates/shade-core/src/config.rs` ligne 261
+`crates/shade-core/src/config.rs` ligne 264
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4410,7 +4412,7 @@ pub struct Config {
 
 Ramène chaque valeur dans ses bornes, écarte les adresses et codes invalides et ajoute les modules manquants (masqués).
 
-`crates/shade-core/src/config.rs` ligne 312
+`crates/shade-core/src/config.rs` ligne 315
 
 ```rust
 pub fn sanitize(mut self) -> Self {
@@ -4432,7 +4434,7 @@ pub fn sanitize(mut self) -> Self {
 
 Lit les réglages ; un fichier absent donne les valeurs par défaut.
 
-`crates/shade-core/src/config.rs` ligne 349
+`crates/shade-core/src/config.rs` ligne 352
 
 ```rust
 pub fn load(path: &Path) -> Result<Self, ConfigError> {
@@ -4448,7 +4450,7 @@ pub fn load(path: &Path) -> Result<Self, ConfigError> {
 
 Écrit dans un fichier temporaire puis le renomme, pour ne jamais laisser un fichier à moitié écrit.
 
-`crates/shade-core/src/config.rs` ligne 358
+`crates/shade-core/src/config.rs` ligne 361
 
 ```rust
 pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
@@ -4460,7 +4462,7 @@ pub fn save(&self, path: &Path) -> Result<(), ConfigError> {
 
 N’accepte que http et https, sans espace ni caractère de contrôle.
 
-`crates/shade-core/src/config.rs` ligne 413
+`crates/shade-core/src/config.rs` ligne 416
 
 ```rust
 pub fn is_web_url(u: &str) -> bool {
@@ -4473,7 +4475,7 @@ pub fn is_web_url(u: &str) -> bool {
 
 N’accepte que les caractères d’un code boursier.
 
-`crates/shade-core/src/config.rs` ligne 444
+`crates/shade-core/src/config.rs` ligne 447
 
 ```rust
 pub fn is_symbol(s: &str) -> bool {
@@ -4485,7 +4487,7 @@ pub fn is_symbol(s: &str) -> bool {
 
 Accents et teintes proposés dans les menus de toutes les applications.
 
-`crates/shade-core/src/config.rs` ligne 187
+`crates/shade-core/src/config.rs` ligne 190
 
 ```rust
 pub const ACCENTS: [(&str, &str); 9] = [
@@ -4505,7 +4507,7 @@ pub const ACCENTS: [(&str, &str); 9] = [
 
 Écrit un fichier temporaire puis le renomme, pour ne jamais laisser de réglages à moitié écrits.
 
-`crates/shade-core/src/config.rs` ligne 402
+`crates/shade-core/src/config.rs` ligne 405
 
 ```rust
 pub fn write_json<T: Serialize>(v: &T, path: &Path) -> Result<(), ConfigError> {
@@ -4523,7 +4525,7 @@ pub fn write_json<T: Serialize>(v: &T, path: &Path) -> Result<(), ConfigError> {
 
 Touche, retouche, presse-papiers, fichier et dossier. Si rien n’est enregistré, la copie reste active.
 
-`crates/shade-core/src/config.rs` ligne 244
+`crates/shade-core/src/config.rs` ligne 247
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4541,7 +4543,7 @@ pub struct Snips {
 
 Remet les modules en place et apporte la police du style, sauf si l’utilisateur en a choisi une autre.
 
-`crates/shade-core/src/config.rs` ligne 389
+`crates/shade-core/src/config.rs` ligne 392
 
 ```rust
 pub fn wear(&mut self, s: Style) {
@@ -4560,7 +4562,7 @@ pub fn wear(&mut self, s: Style) {
 
 Le choix du module passe avant le choix général, qui passe avant celui du style.
 
-`crates/shade-core/src/config.rs` ligne 384
+`crates/shade-core/src/config.rs` ligne 387
 
 ```rust
 pub fn bare(&self, p: &Placement) -> bool {
@@ -4572,7 +4574,7 @@ pub fn bare(&self, p: &Placement) -> bool {
 
 EUR/PLN, ou les signes des monnaies, traduits vers le code attendu par la source des cours, et l’inverse à l’affichage.
 
-`crates/shade-core/src/config.rs` ligne 419
+`crates/shade-core/src/config.rs` ligne 422
 
 ```rust
 pub fn to_symbol(s: &str) -> String {
@@ -4594,7 +4596,7 @@ pub fn to_symbol(s: &str) -> String {
 
 Écran et position d’un module pour un style.
 
-`crates/shade-core/src/config.rs` ligne 138
+`crates/shade-core/src/config.rs` ligne 141
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4608,7 +4610,7 @@ pub struct Spot {
 
 Retient l’emplacement du style quitté et reprend celui du style choisi.
 
-`crates/shade-core/src/config.rs` ligne 154
+`crates/shade-core/src/config.rs` ligne 157
 
 ```rust
 fn swap(&mut self, from: Style, to: Style) {
@@ -4629,7 +4631,7 @@ fn swap(&mut self, from: Style, to: Style) {
 
 Changement de style d’un seul module, et remise en place automatique pour le style en cours.
 
-`crates/shade-core/src/config.rs` ligne 367
+`crates/shade-core/src/config.rs` ligne 370
 
 ```rust
 pub fn dress(&mut self, i: usize, s: Option<Style>) {
@@ -5389,6 +5391,8 @@ pub struct Place {
     pub latitude: f64,
     pub longitude: f64,
     pub name: String,
+    #[serde(default)]
+    pub timezone: String,
 }
 ```
 
@@ -5396,7 +5400,7 @@ pub struct Place {
 
 Lit la réponse d’Open-Meteo.
 
-`crates/shade-core/src/feeds.rs` ligne 249
+`crates/shade-core/src/feeds.rs` ligne 251
 
 ```rust
 pub fn parse_forecast(json: &[u8]) -> Result<Forecast, FeedError> {
@@ -5418,7 +5422,7 @@ pub fn parse_forecast(json: &[u8]) -> Result<Forecast, FeedError> {
 
 Jour abrégé d’une date au format AAAA-MM-JJ.
 
-`crates/shade-core/src/feeds.rs` ligne 265
+`crates/shade-core/src/feeds.rs` ligne 267
 
 ```rust
 fn weekday(iso: &str) -> &'static str {
@@ -5435,7 +5439,7 @@ fn weekday(iso: &str) -> &'static str {
 
 Cours d’une valeur, variation en pourcentage et courbe du jour.
 
-`crates/shade-core/src/feeds.rs` ligne 275
+`crates/shade-core/src/feeds.rs` ligne 277
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -5452,7 +5456,7 @@ pub struct Quote {
 
 Lit la réponse de Yahoo Finance.
 
-`crates/shade-core/src/feeds.rs` ligne 324
+`crates/shade-core/src/feeds.rs` ligne 326
 
 ```rust
 pub fn parse_quote(json: &[u8]) -> Result<Quote, FeedError> {
@@ -5643,7 +5647,7 @@ Modules (shade-core)
 
 Nom, occupation et espace libre d’un disque.
 
-`crates/shade-core/src/modules.rs` ligne 23
+`crates/shade-core/src/modules.rs` ligne 25
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -5658,7 +5662,7 @@ pub struct Drive {
 
 Date et heure locales.
 
-`crates/shade-core/src/modules.rs` ligne 31
+`crates/shade-core/src/modules.rs` ligne 33
 
 ```rust
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -5677,7 +5681,7 @@ pub struct Moment {
 
 Titre, artiste, avancement et état de lecture.
 
-`crates/shade-core/src/modules.rs` ligne 43
+`crates/shade-core/src/modules.rs` ligne 45
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -5694,7 +5698,7 @@ pub struct Track {
 
 Non configurée, en attente, en erreur ou disponible.
 
-`crates/shade-core/src/modules.rs` ligne 53
+`crates/shade-core/src/modules.rs` ligne 55
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -5711,7 +5715,7 @@ pub enum Remote<T> {
 
 Toutes les données affichées par les modules à un instant.
 
-`crates/shade-core/src/modules.rs` ligne 63
+`crates/shade-core/src/modules.rs` ligne 65
 
 ```rust
 #[derive(Debug, Clone, Default)]
@@ -5733,7 +5737,7 @@ pub struct Snapshot {
 
 Couleur du texte, accent et logo.
 
-`crates/shade-core/src/modules.rs` ligne 101
+`crates/shade-core/src/modules.rs` ligne 104
 
 ```rust
 pub struct Look {
@@ -5749,7 +5753,7 @@ pub struct Look {
 
 Nombre de cercles d’un module en style Orbit.
 
-`crates/shade-core/src/modules.rs` ligne 134
+`crates/shade-core/src/modules.rs` ligne 137
 
 ```rust
 pub fn discs(k: Kind, drives: usize) -> usize {
@@ -5757,7 +5761,7 @@ pub fn discs(k: Kind, drives: usize) -> usize {
         Kind::Clock | Kind::System => 3,
         Kind::Disk => drives.clamp(1, 6),
         Kind::Stocks => drives.clamp(1, 20),
-        Kind::Usage => 2,
+        Kind::Usage | Kind::Moon => 2,
         _ => 1,
     }
 }
@@ -5767,7 +5771,7 @@ pub fn discs(k: Kind, drives: usize) -> usize {
 
 Taille d’un module en unités de maquette.
 
-`crates/shade-core/src/modules.rs` ligne 163
+`crates/shade-core/src/modules.rs` ligne 166
 
 ```rust
 pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
@@ -5776,7 +5780,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
             match k {
                 Kind::Clock => 280.0,
                 Kind::Disk => 360.0,
-                Kind::Sites => 330.0,
+                Kind::Sites | Kind::Moon => 330.0,
                 Kind::System => 440.0,
                 Kind::Rss => 440.0,
                 Kind::Stocks => 230.0 * columns(drives, 4),
@@ -5789,7 +5793,7 @@ pub fn size(k: Kind, s: Style, drives: usize) -> (f32, f32) {
 
 Formes de verre d’un module, à l’échelle de l’écran.
 
-`crates/shade-core/src/modules.rs` ligne 219
+`crates/shade-core/src/modules.rs` ligne 223
 
 ```rust
 pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
@@ -5811,7 +5815,7 @@ pub fn shapes(k: Kind, s: Style, drives: usize, scale: f32) -> Vec<Shape> {
 
 Modules redessinés en continu quand il y a du son.
 
-`crates/shade-core/src/modules.rs` ligne 270
+`crates/shade-core/src/modules.rs` ligne 274
 
 ```rust
 pub fn animated(k: Kind) -> bool {
@@ -5823,7 +5827,7 @@ pub fn animated(k: Kind) -> bool {
 
 Point d’entrée du dessin.
 
-`crates/shade-core/src/modules.rs` ligne 296
+`crates/shade-core/src/modules.rs` ligne 300
 
 ```rust
 pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: &Look) {
@@ -5845,7 +5849,7 @@ pub fn draw(c: &mut Canvas, k: Kind, s: Style, variant: usize, d: &Snapshot, l: 
 
 Contexte de dessin d’un module.
 
-`crates/shade-core/src/modules.rs` ligne 371
+`crates/shade-core/src/modules.rs` ligne 375
 
 ```rust
 struct Pen<'a, 'b> {
@@ -5860,7 +5864,7 @@ struct Pen<'a, 'b> {
 
 Débit lisible.
 
-`crates/shade-core/src/modules.rs` ligne 383
+`crates/shade-core/src/modules.rs` ligne 387
 
 ```rust
 pub fn rate(bytes: f32) -> String {
@@ -5879,7 +5883,7 @@ pub fn rate(bytes: f32) -> String {
 
 Coupe un texte trop long.
 
-`crates/shade-core/src/modules.rs` ligne 395
+`crates/shade-core/src/modules.rs` ligne 399
 
 ```rust
 pub fn clip(t: &str, n: usize) -> String {
@@ -5891,7 +5895,7 @@ pub fn clip(t: &str, n: usize) -> String {
 
 Répartit un texte sur quelques lignes.
 
-`crates/shade-core/src/modules.rs` ligne 400
+`crates/shade-core/src/modules.rs` ligne 404
 
 ```rust
 pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
@@ -5913,7 +5917,7 @@ pub fn wrap(t: &str, n: usize, lines: usize) -> Vec<String> {
 
 Titre d’un module et son trait d’accent.
 
-`crates/shade-core/src/modules.rs` ligne 456
+`crates/shade-core/src/modules.rs` ligne 460
 
 ```rust
 fn title(&mut self, x: f32, y: f32, t: &str) {
@@ -5927,7 +5931,7 @@ fn title(&mut self, x: f32, y: f32, t: &str) {
 
 Jauge en anneau.
 
-`crates/shade-core/src/modules.rs` ligne 463
+`crates/shade-core/src/modules.rs` ligne 467
 
 ```rust
 fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
@@ -5940,7 +5944,7 @@ fn ring(&mut self, x: f32, y: f32, r: f32, v: f32, w: f32, col: Color) {
 
 Six anneaux qui s’ouvrent depuis le bas, ou depuis le haut en variante inversée.
 
-`crates/shade-core/src/modules.rs` ligne 469
+`crates/shade-core/src/modules.rs` ligne 473
 
 ```rust
 fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
@@ -5957,7 +5961,7 @@ fn bullseye(&mut self, x: f32, y: f32, lv: Levels) {
 
 Cinq colonnes en miroir sur neuf niveaux (Vox Box).
 
-`crates/shade-core/src/modules.rs` ligne 479
+`crates/shade-core/src/modules.rs` ligne 483
 
 ```rust
 fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) {
@@ -5979,7 +5983,7 @@ fn vox(&mut self, x: f32, y: f32, dx: f32, w: f32, h: f32, dy: f32, lv: Levels) 
 
 Message affiché quand une donnée distante manque.
 
-`crates/shade-core/src/modules.rs` ligne 497
+`crates/shade-core/src/modules.rs` ligne 501
 
 ```rust
 fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
@@ -6000,7 +6004,7 @@ fn state(&mut self, x: f32, y: f32, what: &str, s: &Remote<()>) {
 
 Dessin d’un module en style Monolith.
 
-`crates/shade-core/src/modules.rs` ligne 524
+`crates/shade-core/src/modules.rs` ligne 528
 
 ```rust
 fn tile(&mut self, k: Kind) {
@@ -6009,12 +6013,12 @@ fn tile(&mut self, k: Kind) {
     let (w, _) = size(k, Style::Monolith, count(k, d));
     let m = w / 2.0;
     match k {
+        Kind::Moon => self.sky(Style::Monolith, 0),
         Kind::Clock if self.v == 1 => {
             let n = &d.now;
             self.mid(m, 92.0, 84.0, &format!("{:02}:{:02}", n.hour, n.minute), true, fg);
             self.mid(m, 166.0, 70.0, &n.year.to_string(), true, fg.alpha(0.45));
             self.mid(m, 206.0, 16.0, &format!("{} {} {}", day(n), n.day, month(n)).to_uppercase(), false, soft);
-            self.c.rect(m - 20.0, 218.0, 40.0, 2.0, ac);
 …
 ```
 
@@ -6022,7 +6026,7 @@ fn tile(&mut self, k: Kind) {
 
 Avancement, anneaux sonores et bouton de lecture.
 
-`crates/shade-core/src/modules.rs` ligne 814
+`crates/shade-core/src/modules.rs` ligne 829
 
 ```rust
 fn target(&mut self, x: f32, y: f32, t: &Track) {
@@ -6042,7 +6046,7 @@ fn target(&mut self, x: f32, y: f32, t: &Track) {
 
 Petite courbe d’historique.
 
-`crates/shade-core/src/modules.rs` ligne 827
+`crates/shade-core/src/modules.rs` ligne 842
 
 ```rust
 fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: Color, floor: f32) {
@@ -6061,7 +6065,7 @@ fn spark(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], line: f32, col: C
 
 Dessin d’un module en style Orbit.
 
-`crates/shade-core/src/modules.rs` ligne 868
+`crates/shade-core/src/modules.rs` ligne 883
 
 ```rust
 fn orbit(&mut self, k: Kind) {
@@ -6072,10 +6076,10 @@ fn orbit(&mut self, k: Kind) {
         let (x, y) = orb(k, i);
         self.c.t = keep.pre_translate(x, y);
         match k {
+            Kind::Moon => self.sky(Style::Orbit, i),
             Kind::Clock => {
                 let (n, v) = [("Heures", d.now.hour), ("Minutes", d.now.minute), ("Secondes", d.now.second)][i];
                 self.title(80.0, 40.0, n);
-                self.mid(80.0, 107.0, 62.0, &format!("{v:02}"), true, fg);
 …
 ```
 
@@ -6083,7 +6087,7 @@ fn orbit(&mut self, k: Kind) {
 
 État d’une donnée distante, sans son contenu.
 
-`crates/shade-core/src/modules.rs` ligne 1078
+`crates/shade-core/src/modules.rs` ligne 1100
 
 ```rust
 pub fn kind(&self) -> Remote<()> {
@@ -6100,7 +6104,7 @@ pub fn kind(&self) -> Remote<()> {
 
 Charge le logo et en prépare une version sombre pour les teintes claires.
 
-`crates/shade-core/src/modules.rs` ligne 111
+`crates/shade-core/src/modules.rs` ligne 114
 
 ```rust
 pub fn new(png: &[u8]) -> Self {
@@ -6118,7 +6122,7 @@ pub fn new(png: &[u8]) -> Self {
 
 Modules dont une partie bouge en continu.
 
-`crates/shade-core/src/modules.rs` ligne 291
+`crates/shade-core/src/modules.rs` ligne 295
 
 ```rust
 pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
@@ -6130,7 +6134,7 @@ pub fn gliding(k: Kind, s: Style, variant: usize) -> bool {
 
 Courbe du réseau qui glisse entre deux mesures.
 
-`crates/shade-core/src/modules.rs` ligne 839
+`crates/shade-core/src/modules.rs` ligne 854
 
 ```rust
 fn flow(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], col: Color) {
@@ -6152,7 +6156,7 @@ fn flow(&mut self, x: f32, y: f32, w: f32, h: f32, v: &[f32], col: Color) {
 
 Additionne les programmes par moteur, puis garde le moteur le plus chargé, comme le Gestionnaire des tâches.
 
-`crates/shade-core/src/modules.rs` ligne 275
+`crates/shade-core/src/modules.rs` ligne 279
 
 ```rust
 pub fn busiest(engines: impl IntoIterator<Item = (String, f64)>) -> f32 {
@@ -6169,7 +6173,7 @@ pub fn busiest(engines: impl IntoIterator<Item = (String, f64)>) -> f32 {
 
 Fréquence de l’écran divisée par un nombre entier, sans dépasser 75 images par seconde : l’animation reste régulière.
 
-`crates/shade-core/src/modules.rs` ligne 285
+`crates/shade-core/src/modules.rs` ligne 289
 
 ```rust
 pub fn beat(hz: u32) -> u32 {
@@ -6182,7 +6186,7 @@ pub fn beat(hz: u32) -> u32 {
 
 Pourcentage, ou un tiret si aucun relevé n’est valable.
 
-`crates/shade-core/src/modules.rs` ligne 1068
+`crates/shade-core/src/modules.rs` ligne 1090
 
 ```rust
 fn gauge(&self, g: Option<Gauge>) -> (String, f32, Color) {
@@ -6197,7 +6201,7 @@ fn gauge(&self, g: Option<Gauge>) -> (String, f32, Color) {
 
 Accent, orange dès 75 %, rouge dès 90 %.
 
-`crates/shade-core/src/modules.rs` ligne 1089
+`crates/shade-core/src/modules.rs` ligne 1111
 
 ```rust
 pub fn level(p: f32, accent: Color) -> Color {
@@ -6213,7 +6217,7 @@ pub fn level(p: f32, accent: Color) -> Color {
 
 Niveau d’un disque, plein ou découpé.
 
-`crates/shade-core/src/modules.rs` ligne 1043
+`crates/shade-core/src/modules.rs` ligne 1065
 
 ```rust
 fn meter(&mut self, x: f32, y: f32, w: f32, v: f32, col: Color) {
@@ -6235,7 +6239,7 @@ fn meter(&mut self, x: f32, y: f32, w: f32, v: f32, col: Color) {
 
 Vert, ambre, rouge ou gris selon l’état d’un service.
 
-`crates/shade-core/src/modules.rs` ligne 1058
+`crates/shade-core/src/modules.rs` ligne 1080
 
 ```rust
 fn health(&self, h: Health) -> Color {
@@ -6252,7 +6256,7 @@ fn health(&self, h: Health) -> Color {
 
 Place le compagnon dans la dalle ou le cercle.
 
-`crates/shade-core/src/modules.rs` ligne 1035
+`crates/shade-core/src/modules.rs` ligne 1051
 
 ```rust
 fn buddy(&mut self, x: f32, y: f32) {
@@ -6260,6 +6264,12 @@ fn buddy(&mut self, x: f32, y: f32) {
     let Some(s) = &l.buddy else { return };
     let w = sway(s.pose, if self.d.still { 0 } else { (self.d.phase * RATE) as u32 });
     s.draw(self.c, x, y, w);
+    if let Remote::Ready(h) = &self.d.heaven
+        && buddy::mood(self.d).1 == buddy::GAZE
+    {
+        let r = s.size as f32 / self.c.t.sx * 0.11;
+        self.globe(x + 2.9 * r, y - 2.7 * r, r, h);
+    }
 }
 ```
 
@@ -6267,7 +6277,7 @@ fn buddy(&mut self, x: f32, y: f32) {
 
 Verre, film ou presque rien selon le style. Sans fond, un voile invisible garde le module saisissable à la souris.
 
-`crates/shade-core/src/modules.rs` ligne 239
+`crates/shade-core/src/modules.rs` ligne 243
 
 ```rust
 pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Kind, s: Style, drives: usize, bare: bool, g: &Glass, scale: f32) {
@@ -6284,7 +6294,7 @@ pub fn base(pix: &mut Pixmap, back: Option<&Backdrop>, origin: (f32, f32), k: Ki
 
 Sans fond, elle suit l’image placée juste derrière le module.
 
-`crates/shade-core/src/modules.rs` ligne 249
+`crates/shade-core/src/modules.rs` ligne 253
 
 ```rust
 pub fn ink(bare: bool, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &Glass) -> Color {
@@ -6297,7 +6307,7 @@ pub fn ink(bare: bool, back: Option<&Backdrop>, spot: (f32, f32, f32, f32), g: &
 
 Article ou service visé, pour les styles en liste.
 
-`crates/shade-core/src/modules.rs` ligne 255
+`crates/shade-core/src/modules.rs` ligne 259
 
 ```rust
 pub fn row(k: Kind, s: Style, y: f32) -> Option<usize> {
@@ -6319,7 +6329,7 @@ pub fn row(k: Kind, s: Style, y: f32) -> Option<usize> {
 
 Processeur, mémoire, carte vidéo et adresses, communes aux styles.
 
-`crates/shade-core/src/modules.rs` ligne 311
+`crates/shade-core/src/modules.rs` ligne 315
 
 ```rust
 fn machine(d: &Snapshot) -> [(&'static str, Option<f32>, &str); 3] {
@@ -6331,7 +6341,7 @@ fn machine(d: &Snapshot) -> [(&'static str, Option<f32>, &str); 3] {
 
 Sept bandes de son réparties sur un nombre libre de barres.
 
-`crates/shade-core/src/modules.rs` ligne 325
+`crates/shade-core/src/modules.rs` ligne 329
 
 ```rust
 fn blend(lv: Levels, i: usize, n: usize) -> f32 {
@@ -6347,7 +6357,7 @@ fn blend(lv: Levels, i: usize, n: usize) -> f32 {
 
 Texte court d’un service absent ou en cours de lecture.
 
-`crates/shade-core/src/modules.rs` ligne 351
+`crates/shade-core/src/modules.rs` ligne 355
 
 ```rust
 fn waiting(s: &Remote<()>) -> (&'static str, &'static str) {
@@ -6363,7 +6373,7 @@ fn waiting(s: &Remote<()>) -> (&'static str, &'static str) {
 
 Texte et couleur de l’état en cours.
 
-`crates/shade-core/src/modules.rs` ligne 360
+`crates/shade-core/src/modules.rs` ligne 364
 
 ```rust
 fn working(u: &Usage, now: u64, fg: Color, ac: Color) -> (&'static str, Color) {
@@ -6381,7 +6391,7 @@ fn working(u: &Usage, now: u64, fg: Color, ac: Color) -> (&'static str, Color) {
 
 Disques ou valeurs de bourse suivies : la taille du module en dépend.
 
-`crates/shade-core/src/modules.rs` ligne 145
+`crates/shade-core/src/modules.rs` ligne 148
 
 ```rust
 pub fn count(k: Kind, d: &Snapshot) -> usize {
@@ -6393,7 +6403,7 @@ pub fn count(k: Kind, d: &Snapshot) -> usize {
 
 Chaque valeur garde sa place, une colonne s’ajoute quand la hauteur manque.
 
-`crates/shade-core/src/modules.rs` ligne 804
+`crates/shade-core/src/modules.rs` ligne 819
 
 ```rust
 fn board(&mut self, v: &[Quote], rows: usize, (dx, dy): (f32, f32), row: impl Fn(&mut Self, &Quote, bool)) {
@@ -7990,7 +8000,7 @@ Services en ligne
 
 Poignée WinHTTP libérée automatiquement.
 
-`crates/shade-win/src/bureau/services.rs` ligne 16
+`crates/shade-win/src/bureau/services.rs` ligne 22
 
 ```rust
 struct Handle(*mut std::ffi::c_void);
@@ -8000,7 +8010,7 @@ struct Handle(*mut std::ffi::c_void);
 
 Requête GET limitée en durée et en taille, sans cookie ni identifiant.
 
-`crates/shade-win/src/bureau/services.rs` ligne 29
+`crates/shade-win/src/bureau/services.rs` ligne 35
 
 ```rust
 struct Reply {
@@ -8015,7 +8025,7 @@ struct Reply {
 
 Encode un texte pour une adresse.
 
-`crates/shade-win/src/bureau/services.rs` ligne 94
+`crates/shade-win/src/bureau/services.rs` ligne 100
 
 ```rust
 pub fn encode(s: &str) -> String {
@@ -8027,7 +8037,7 @@ pub fn encode(s: &str) -> String {
 
 Prochaine requête d’un service ; nouvel essai après 90 secondes en cas d’échec.
 
-`crates/shade-win/src/bureau/services.rs` ligne 99
+`crates/shade-win/src/bureau/services.rs` ligne 105
 
 ```rust
 struct Due {
@@ -8039,7 +8049,7 @@ struct Due {
 
 N’interroge que les services configurés.
 
-`crates/shade-win/src/bureau/services.rs` ligne 113
+`crates/shade-win/src/bureau/services.rs` ligne 119
 
 ```rust
 pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
@@ -8049,11 +8059,11 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
         let mut due = [const { Due { at: None } }; 4];
         let mut seen = Config::default();
         let mut place: Option<Place> = None;
+        let mut sky = None;
         while life.on() {
             let Ok(c) = cfg.lock().map(|c| c.clone()) else { return };
             if c.meteo != seen.meteo {
                 (due[0].at, place) = (None, None);
-            }
 …
 ```
 
@@ -8061,7 +8071,7 @@ pub fn start(snap: Arc<Mutex<Snapshot>>, cfg: Arc<Mutex<Config>>, life: Life) {
 
 Open-Meteo, toutes les quinze minutes.
 
-`crates/shade-win/src/bureau/services.rs` ligne 166
+`crates/shade-win/src/bureau/services.rs` ligne 221
 
 ```rust
 fn weather(snap: &Mutex<Snapshot>, c: &Config, place: &mut Option<Place>, due: &mut Due) {
@@ -8083,7 +8093,7 @@ fn weather(snap: &Mutex<Snapshot>, c: &Config, place: &mut Option<Place>, due: &
 
 Lit les flux et alterne leurs titres.
 
-`crates/shade-win/src/bureau/services.rs` ligne 192
+`crates/shade-win/src/bureau/services.rs` ligne 247
 
 ```rust
 fn news(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
@@ -8105,7 +8115,7 @@ fn news(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
 
 Yahoo Finance, sans compte ni clé.
 
-`crates/shade-win/src/bureau/services.rs` ligne 210
+`crates/shade-win/src/bureau/services.rs` ligne 265
 
 ```rust
 fn quotes(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
@@ -8127,7 +8137,7 @@ fn quotes(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
 
 ipify, désactivé par défaut.
 
-`crates/shade-win/src/bureau/services.rs` ligne 246
+`crates/shade-win/src/bureau/services.rs` ligne 301
 
 ```rust
 fn address(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
@@ -8148,7 +8158,7 @@ fn address(snap: &Mutex<Snapshot>, c: &Config, due: &mut Due) {
 
 Vérifie toutes les adresses en même temps, sur un fil à part, et garde leur historique.
 
-`crates/shade-win/src/bureau/services.rs` ligne 260
+`crates/shade-win/src/bureau/services.rs` ligne 315
 
 ```rust
 fn sites(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
@@ -8170,7 +8180,7 @@ fn sites(snap: &Mutex<Snapshot>, cfg: &Mutex<Config>, life: Life) {
 
 Page web ou port : temps de réponse, ou raison de l’échec.
 
-`crates/shade-win/src/bureau/services.rs` ligne 294
+`crates/shade-win/src/bureau/services.rs` ligne 349
 
 ```rust
 fn test(p: &Probe) -> (Health, String) {
@@ -8185,6 +8195,68 @@ fn test(p: &Probe) -> (Health, String) {
                 ERROR_WINHTTP_TIMEOUT => (Health::Down, "trop lent".into()),
                 ERROR_WINHTTP_NAME_NOT_RESOLVED => (Health::Down, "introuvable".into()),
                 _ => (Health::Down, "hors ligne".into()),
+…
+```
+
+### [SVC-12] Fuseau et pays du PC
+
+Lus dans Windows.
+
+`crates/shade-win/src/bureau/services.rs` ligne 174
+
+```rust
+fn zone() -> (String, String) {
+    let (mut z, mut land) = (DYNAMIC_TIME_ZONE_INFORMATION::default(), [0u16; 16]);
+    unsafe {
+        GetDynamicTimeZoneInformation(&mut z);
+        GetUserDefaultGeoName(&mut land);
+    }
+    let text = |v: &[u16]| String::from_utf16_lossy(v.split(|c| *c == 0).next().unwrap_or_default());
+    (text(&z.TimeZoneKeyName), text(&land))
+}
+```
+
+### [SVC-13] Décalage horaire
+
+Écart avec l’heure universelle à une date donnée, selon les règles de Windows.
+
+`crates/shade-win/src/bureau/services.rs` ligne 185
+
+```rust
+fn offset(t: i64) -> i64 {
+    const EPOCH: i64 = 11_644_473_600;
+    let ticks = ((t + EPOCH) * 10_000_000) as u64;
+    let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let (mut utc, mut local, mut back) = (SYSTEMTIME::default(), SYSTEMTIME::default(), FILETIME::default());
+    let ok = unsafe {
+        FileTimeToSystemTime(&file, &mut utc).is_ok()
+            && SystemTimeToTzSpecificLocalTimeEx(None, &utc, &mut local).is_ok()
+            && SystemTimeToFileTime(&local, &mut back).is_ok()
+    };
+    let moved = (back.dwHighDateTime as u64) << 32 | back.dwLowDateTime as u64;
+    if ok { (moved as i64 - ticks as i64) / 10_000_000 } else { 0 }
+…
+```
+
+### [SVC-14] Lune et ciel
+
+Calcul sur le PC, chaque minute, si le module ou le compagnon est affiché. Rien n’est envoyé.
+
+`crates/shade-win/src/bureau/services.rs` ligne 200
+
+```rust
+fn heavens(snap: &Mutex<Snapshot>, c: &Config, place: Option<&Place>, last: &mut Option<(u64, Spot)>) {
+    if !c.modules.iter().any(|p| p.visible && matches!(p.module, Kind::Moon | Kind::Buddy)) {
+        *last = None;
+        return;
+    }
+    let now = shade_win::assist::now();
+    let (zone, land) = zone();
+    let own = place.filter(|p| moon::shares(&p.timezone, &zone)).map(|p| Spot { city: p.name.clone(), latitude: p.latitude, longitude: p.longitude });
+    let Some(spot) = own.or_else(|| moon::spot(&zone, &land)) else {
+        *last = None;
+        return put(snap, |s| s.heaven = Remote::Unset);
+    };
 …
 ```
 
@@ -16063,6 +16135,331 @@ fn equals(&mut self) {
 ```
 
 
+## LUN
+
+Lune et soleil (shade-core)
+
+### [LUN-01] Lieu d’observation
+
+Ville, latitude et longitude.
+
+`crates/shade-core/src/moon.rs` ligne 11
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Spot {
+    pub city: String,
+    pub latitude: f64,
+    pub longitude: f64,
+}
+```
+
+### [LUN-02] Ville du fuseau
+
+Table Unicode des fuseaux de Windows : la ville du pays réglé, sinon la première du fuseau.
+
+`crates/shade-core/src/moon.rs` ligne 19
+
+```rust
+fn rows() -> impl Iterator<Item = (&'static str, [&'static str; 5])> {
+    let mut zone = "";
+    ZONES.lines().filter_map(move |l| {
+        if let Some(z) = l.strip_prefix('=') {
+            zone = z;
+            return None;
+        }
+        let mut p = l.split('|');
+        Some((zone, [p.next()?, p.next()?, p.next()?, p.next()?, p.next()?]))
+    })
+}
+```
+
+### [LUN-03] Même fuseau
+
+La ville de la météo ne sert que si elle partage le fuseau du PC. Un fuseau inconnu est accepté.
+
+`crates/shade-core/src/moon.rs` ligne 38
+
+```rust
+pub fn shares(iana: &str, zone: &str) -> bool {
+    rows().find(|(_, r)| r[1] == iana).is_none_or(|(z, _)| z == zone)
+}
+```
+
+### [LUN-04] Termes du calcul lunaire
+
+Principaux termes des séries de Jean Meeus : longitude, distance et latitude.
+
+`crates/shade-core/src/moon.rs` ligne 43
+
+```rust
+const LONG: [[f64; 6]; 27] = [
+    [0., 0., 1., 0., 6288774., -20905355.],
+    [2., 0., -1., 0., 1274027., -3699111.],
+    [2., 0., 0., 0., 658314., -2955968.],
+    [0., 0., 2., 0., 213618., -569925.],
+    [0., 1., 0., 0., -185116., 48888.],
+    [0., 0., 0., 2., -114332., -3149.],
+    [2., 0., -2., 0., 58793., 246158.],
+    [2., -1., -1., 0., 57066., -152138.],
+    [2., 0., 1., 0., 53322., -170733.],
+    [2., -1., 0., 0., 45758., -204586.],
+    [0., 1., -1., 0., -40923., -129620.],
+…
+```
+
+### [LUN-05] Position du soleil
+
+Ascension droite, déclinaison et distance.
+
+`crates/shade-core/src/moon.rs` ligne 107
+
+```rust
+fn sun(t: i64) -> Body {
+    let c = century(t);
+    let m = (357.529_11 + 35_999.050_29 * c).to_radians();
+    let eq = (1.914_602 - 0.004_817 * c) * m.sin() + (0.019_993 - 0.000_101 * c) * (2.0 * m).sin() + 0.000_289 * (3.0 * m).sin();
+    equator(280.466_46 + 36_000.769_83 * c + eq - 0.005_69, 0.0, 149_597_870.0 * (1.000_140 - 0.016_708 * m.cos()), c)
+}
+```
+
+### [LUN-06] Position de la lune
+
+Même résultat pour la lune, à quelques centièmes de degré.
+
+`crates/shade-core/src/moon.rs` ligne 115
+
+```rust
+fn moon(t: i64) -> Body {
+    let c = century(t);
+    let l = 218.316_447_7 + 481_267.881_234_21 * c - 0.001_578_6 * c * c;
+    let args = [
+        297.850_192_1 + 445_267.111_403_4 * c - 0.001_881_9 * c * c,
+        357.529_109_2 + 35_999.050_290_9 * c,
+        134.963_396_4 + 477_198.867_505_5 * c + 0.008_741_4 * c * c,
+        93.272_095_0 + 483_202.017_523_3 * c - 0.003_653_9 * c * c,
+    ];
+    let angle = |k: &[f64]| k.iter().zip(args).map(|(k, a)| k * a).sum::<f64>().to_radians();
+    let (mut lon, mut far) = (0.0, 385_000.56);
+    for k in &LONG {
+…
+```
+
+### [LUN-07] Hauteur sur l’horizon
+
+Corrigée de la réfraction, du rayon du disque et, pour la lune, de la parallaxe.
+
+`crates/shade-core/src/moon.rs` ligne 141
+
+```rust
+fn height(t: i64, lunar: bool, s: &Spot) -> f64 {
+    let b = if lunar { moon(t) } else { sun(t) };
+    let (phi, h) = (s.latitude.to_radians(), hour_angle(t, b, s));
+    let up = (phi.sin() * b.dec.sin() + phi.cos() * b.dec.cos() * h.cos()).asin().to_degrees();
+    up - if lunar { 0.7275 * (6_378.14 / b.far).asin().to_degrees() - 0.5667 } else { -0.8333 }
+}
+```
+
+### [LUN-08] Lever et coucher
+
+Cherche les passages de l’horizon toutes les dix minutes, puis les précise à la seconde.
+
+`crates/shade-core/src/moon.rs` ligne 149
+
+```rust
+fn crossings(from: i64, to: i64, lunar: bool, s: &Spot) -> (Option<i64>, Option<i64>) {
+    let (mut rise, mut set) = (None, None);
+    let (mut t, mut low) = (from, height(from, lunar, s));
+    while t < to {
+        let next = (t + STEP).min(to);
+        let high = height(next, lunar, s);
+        if (low < 0.0) != (high < 0.0) {
+            let (mut a, mut b) = (t, next);
+            while b - a > 1 {
+                let m = (a + b) / 2;
+                if (height(m, lunar, s) < 0.0) == (low < 0.0) { a = m } else { b = m }
+            }
+…
+```
+
+### [LUN-09] Nom de la phase
+
+Nouvelle lune, quartiers et pleine lune le jour exact, sinon croissant ou gibbeuse.
+
+`crates/shade-core/src/moon.rs` ligne 174
+
+```rust
+fn name(from: i64, to: i64, now: i64) -> &'static str {
+    let (a, b) = (elongation(from), elongation(to));
+    let passes = |q: f64| (q - a).rem_euclid(360.0) < (b - a).rem_euclid(360.0);
+    for (q, n) in [(0.0, "Nouvelle lune"), (90.0, "Premier quartier"), (180.0, "Pleine lune"), (270.0, "Dernier quartier")] {
+        if passes(q) {
+            return n;
+        }
+    }
+    ["Premier croissant", "Gibbeuse croissante", "Gibbeuse décroissante", "Dernier croissant"][(elongation(now) / 90.0) as usize % 4]
+}
+```
+
+### [LUN-10] Visage de la lune
+
+Part éclairée et inclinaison, vues depuis le lieu d’observation.
+
+`crates/shade-core/src/moon.rs` ligne 186
+
+```rust
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Face {
+    pub lit: f32,
+    pub glow: f32,
+    pub north: f32,
+}
+```
+
+### [LUN-11] État du ciel
+
+Tout ce que le module affiche.
+
+`crates/shade-core/src/moon.rs` ligne 207
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Heaven {
+    pub city: String,
+    pub name: &'static str,
+    pub face: Face,
+    pub sun: [Option<u32>; 2],
+    pub moon: [Option<u32>; 2],
+    pub day: Option<f32>,
+    pub sun_up: bool,
+    pub moon_up: bool,
+}
+```
+
+### [LUN-12] Calculer la journée
+
+De minuit à minuit, à l’heure du PC, changement d’heure compris.
+
+`crates/shade-core/src/moon.rs` ligne 220
+
+```rust
+pub fn heaven(now: i64, s: &Spot, offset: impl Fn(i64) -> i64) -> Heaven {
+    let midnight = |t: i64| {
+        let local = t + offset(t);
+        let guess = t - local.rem_euclid(DAY);
+        guess + offset(t) - offset(guess)
+    };
+    let from = midnight(now);
+    let to = midnight(from + DAY + DAY / 8);
+    let (o, m) = (crossings(from, to, false, s), crossings(from, to, true, s));
+    let clock = |t: Option<i64>| t.map(|t| ((t + offset(t) + 30).rem_euclid(DAY) / 60) as u32);
+    Heaven {
+        city: s.city.clone(),
+…
+```
+
+### [LUN-13] Portrait de la lune
+
+Image de la lune avec ses mers, éclairée et tournée comme dans le ciel.
+
+`crates/shade-core/src/moon.rs` ligne 261
+
+```rust
+pub fn portrait(size: u32, f: Face, fg: Color) -> Option<Pixmap> {
+    let mut out = Pixmap::new(size, size)?;
+    let r = size as f32 / 2.0;
+    let turn = (2.0 * f.lit - 1.0).clamp(-1.0, 1.0);
+    let side = (1.0 - turn * turn).sqrt();
+    let light = (-f.glow.sin() * side, -f.glow.cos() * side, turn);
+    let (sin, cos) = f.north.sin_cos();
+    let dark = fg.luminance() < 0.5;
+    for (i, p) in out.pixels_mut().iter_mut().enumerate() {
+        let (x, y) = ((i as u32 % size) as f32 + 0.5 - r, (i as u32 / size) as f32 + 0.5 - r);
+        let far = (x * x + y * y).sqrt();
+        let cover = (r - far).clamp(0.0, 1.0);
+…
+```
+
+
+## CIE
+
+Module Lune et ciel (shade-core)
+
+### [CIE-01] Lune dessinée
+
+Portrait à la taille demandée.
+
+`crates/shade-core/src/modules/sky.rs` ligne 21
+
+```rust
+pub(super) fn globe(&mut self, x: f32, y: f32, r: f32, h: &Heaven) {
+    let size = (2.0 * r * self.c.t.sx).round().clamp(8.0, 2048.0) as u32;
+    if let Some(p) = portrait(size, h.face, self.l.fg) {
+        self.c.image(&p, x, y, 2.0 * r);
+    }
+}
+```
+
+### [CIE-02] Course du soleil
+
+Arc du lever au coucher, avec un point à l’heure actuelle.
+
+`crates/shade-core/src/modules/sky.rs` ligne 29
+
+```rust
+fn course(&mut self, x: f32, y: f32, w: f32, tall: f32, h: &Heaven) {
+    let (fg, ac) = (self.l.fg, self.l.accent);
+    let at = |t: f32| (x + w * t, y - (t * std::f32::consts::PI).sin() * tall);
+    let line = |to: f32| (0..=32).map(|i| at(i as f32 / 32.0 * to)).collect::<Vec<_>>();
+    self.c.rect(x - 8.0, y, w + 16.0, 1.0, fg.alpha(0.3));
+    self.c.polyline(&line(1.0), 2.0, fg.alpha(0.22));
+    if let Some(t) = h.day {
+        self.c.polyline(&line(t.max(0.01)), 2.6, ac);
+        let (a, b) = at(t);
+        self.c.disc(a, b, 9.0, ac.alpha(0.25));
+        self.c.disc(a, b, 5.0, ac);
+    }
+…
+```
+
+### [CIE-03] Module Lune et ciel
+
+Dessin dans les cinq styles.
+
+`crates/shade-core/src/modules/sky.rs` ligne 44
+
+```rust
+pub(super) fn sky(&mut self, s: Style, i: usize) {
+    use Align::{Center, Left, Right};
+    let (d, fg, ac) = (self.d, self.l.fg, self.l.accent);
+    let soft = fg.alpha(0.75);
+    let h = match &d.heaven {
+        Remote::Ready(h) => h,
+        o => return self.blank(s, i, &o.kind()),
+    };
+    match s {
+        Style::Monolith | Style::Pellicule => {
+            let (film, w) = (s == Style::Pellicule, size(Kind::Moon, s, 1).0);
+            let (x, top) = if film { (90.0, 114.0) } else { (92.0, 124.0) };
+…
+```
+
+### [CIE-04] Texte ajusté
+
+Réduit un texte trop large pour sa place, selon la police choisie.
+
+`crates/shade-core/src/modules/sky.rs` ligne 13
+
+```rust
+fn snug(&mut self, x: f32, y: f32, (s, max): (f32, f32), t: &str, a: Align, bold: bool, c: Color) {
+    self.c.font.thin = s >= 26.0;
+    let wide = self.c.font.fit(t, s, bold).1.max(1.0);
+    self.c.text(x, y, s * (max / wide).min(1.0), t, a, bold, c);
+    self.c.font.thin = false;
+}
+```
+
+
 ## CLW
 
 Calculatrice
@@ -20756,7 +21153,7 @@ Ville de la météo.
 
 ```rust
 pub fn city() {
-    let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLaissez vide pour désactiver la météo.";
+    let help = "Nom de votre ville. Seul ce nom est envoyé à Open-Meteo.\nLe module Lune et ciel s’en sert aussi.\nLaissez vide pour désactiver la météo.";
     if let Some(t) = prompt::ask("Météo", help, &look::config().meteo.ville, false) {
         look::change(|c| {
             c.meteo.ville = t.trim().chars().take(80).collect();
@@ -21455,7 +21852,7 @@ Compagnon (shade-core)
 
 Les seize poses du compagnon et leur planche : ombre, corps, accessoires, paupières, puis les mains levées des poses au clavier.
 
-`crates/shade-core/src/buddy.rs` ligne 11
+`crates/shade-core/src/buddy.rs` ligne 12
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21477,7 +21874,7 @@ pub enum Pose {
 
 Choisit la pose et le texte : d’abord la session de Claude Code la plus importante, sinon copie, musique, nuit ou repos.
 
-`crates/shade-core/src/buddy.rs` ligne 80
+`crates/shade-core/src/buddy.rs` ligne 81
 
 ```rust
 pub fn mood(d: &Snapshot) -> (Pose, &'static str, String) {
@@ -21496,7 +21893,7 @@ pub fn mood(d: &Snapshot) -> (Pose, &'static str, String) {
 
 Décalage du corps et des accessoires, transparence et clignement pour une étape donnée, huit étapes par seconde.
 
-`crates/shade-core/src/buddy.rs` ligne 131
+`crates/shade-core/src/buddy.rs` ligne 140
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -21513,7 +21910,7 @@ pub struct Sway {
 
 Une seule pose en mémoire, relue quand la pose ou la taille change.
 
-`crates/shade-core/src/buddy.rs` ligne 184
+`crates/shade-core/src/buddy.rs` ligne 193
 
 ```rust
 pub struct Sprites {
@@ -21527,7 +21924,7 @@ pub struct Sprites {
 
 Moyenne des points de la planche, pour garder un dessin net à toute taille.
 
-`crates/shade-core/src/buddy.rs` ligne 223
+`crates/shade-core/src/buddy.rs` ligne 232
 
 ```rust
 fn shrink(sheet: &Pixmap, left: u32, size: u32) -> Option<Pixmap> {
@@ -21549,7 +21946,7 @@ fn shrink(sheet: &Pixmap, left: u32, size: u32) -> Option<Pixmap> {
 
 Superpose les couches, avec les paupières quand il cligne.
 
-`crates/shade-core/src/buddy.rs` ligne 197
+`crates/shade-core/src/buddy.rs` ligne 206
 
 ```rust
 pub fn draw(&self, c: &mut Canvas, x: f32, y: f32, w: Sway) {

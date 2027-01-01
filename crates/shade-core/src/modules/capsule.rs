@@ -11,7 +11,7 @@ pub fn pills(k: Kind, drives: usize) -> Vec<(f32, f32, f32)> {
         Kind::System => (0..3).map(|i| (i as f32 * TIGHT, 0.0, TIGHT - 10.0)).collect(),
         Kind::Disk => (0..drives.clamp(1, 6)).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
         Kind::Stocks => (0..drives.clamp(1, 20)).map(|i| ((i / 10) as f32 * 280.0, (i % 10) as f32 * STEP, 270.0)).collect(),
-        Kind::Usage => (0..2).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
+        Kind::Usage | Kind::Moon => (0..2).map(|i| (0.0, i as f32 * STEP, 270.0)).collect(),
         Kind::Clock => vec![(0.0, 0.0, 246.0)],
         Kind::Weather => vec![(0.0, 0.0, 210.0)],
         _ => vec![(0.0, 0.0, 270.0)],
@@ -20,7 +20,7 @@ pub fn pills(k: Kind, drives: usize) -> Vec<(f32, f32, f32)> {
 
 impl Pen<'_, '_> {
     // [CPS-02]
-    fn knob(&mut self, x: f32, y: f32, d: &str, v: Option<f32>, col: Color) {
+    pub(super) fn knob(&mut self, x: f32, y: f32, d: &str, v: Option<f32>, col: Color) {
         let fg = self.l.fg;
         match v {
             Some(v) => self.ring(x + 30.0, y + 30.0, 21.0, v, 4.0, col),
@@ -29,7 +29,7 @@ impl Pen<'_, '_> {
         self.c.icon(d, x + 30.0, y + 30.0, 19.0, fg, false);
     }
 
-    fn pair(&mut self, x: f32, y: f32, a: &str, b: &str) {
+    pub(super) fn pair(&mut self, x: f32, y: f32, a: &str, b: &str) {
         let fg = self.l.fg;
         self.c.text(x, y + 27.0, 15.0, a, Align::Left, true, fg);
         self.c.text(x, y + 44.0, 12.0, b, Align::Left, false, fg.alpha(0.75));
@@ -64,7 +64,7 @@ impl Pen<'_, '_> {
         }
     }
 
-    fn unset(&mut self, icon: &str, name: &str, s: &Remote<()>) {
+    pub(super) fn unset(&mut self, icon: &str, name: &str, s: &Remote<()>) {
         self.knob(0.0, 0.0, icon, None, self.l.accent);
         let (t, sub) = waiting(s);
         self.pair(62.0, 0.0, name, if sub.is_empty() { t } else { sub });
@@ -78,6 +78,7 @@ impl Pen<'_, '_> {
         let spots = pills(k, count(k, d));
         let w = spots[0].2;
         match k {
+            Kind::Moon => self.sky(Style::Capsule, 0),
             Kind::Clock => {
                 let n = &d.now;
                 self.ring(30.0, 30.0, 21.0, n.second as f32 / 60.0, 4.0, ac);

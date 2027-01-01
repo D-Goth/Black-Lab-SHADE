@@ -51,6 +51,8 @@ fn sample() -> Snapshot {
                 ("Mar.".into(), 11.0, 6.0, Sky::Storm),
             ],
         }),
+        heaven: shade_core::moon::spot("Romance Standard Time", "FR")
+            .map_or(Remote::Unset, |s| Remote::Ready(shade_core::moon::heaven(1_800_048_600 - 4 * 3600, &s, |_| 3600))),
         news: Remote::Ready(vec![
             news("Black-Lab", "Un tableau de bord léger pour Raspberry Pi"),
             news("Exemple Linux", "Le noyau améliore la gestion de l’énergie des portables"),

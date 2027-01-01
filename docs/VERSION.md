@@ -1,11 +1,11 @@
-Première version 1.0 de SHADE : la barre se place où vous voulez, les favoris se glissent à la souris, et une calculatrice rejoint l’ensemble.
+Un nouveau module pour lever les yeux : la lune et le soleil, calculés sur votre PC.
 
-- Barre : en bas, en haut, à gauche ou à droite. Menus, aperçus et panneaux s’ouvrent à côté
-- Barre : au choix, elle se cache en glissant vers son bord et revient quand la souris touche ce bord
-- Menu SHADE : glissez les favoris à la souris pour changer leur ordre
-- Menu SHADE : trois hauteurs, compacte, normale ou grande
-- Calculatrice : au clavier ou à la souris, avec résultat en direct et historique
-- Recherche du menu : tapez un calcul, le résultat s’affiche
+- Module « Lune et ciel » : phase de la lune, part éclairée, levers et couchers du soleil et de la lune, dans les cinq styles
+- La lune est dessinée comme dans votre ciel : éclairée à droite ou à gauche selon l’hémisphère, presque à plat près de l’équateur
+- Le lieu suit le fuseau horaire du PC, ou la ville de la météo si vous l’avez choisie. Le calcul se fait sans Internet
+- Compagnon : la nuit, quand la lune est levée, il la regarde
+
+Le module est masqué au départ : clic droit sur un module ou sur l’icône près de l’horloge, puis « Modules ».
 
 Vos réglages ne changent pas.
 

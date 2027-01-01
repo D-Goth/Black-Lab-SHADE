@@ -78,7 +78,7 @@ pub fn show(cfg: &Config, index: Option<usize>, monitors: &[Monitor], current: O
     v.push(Row::sub(
         "Services",
         vec![
-            Row::new("Ville de la météo…", City).check(!cfg.meteo.ville.is_empty()),
+            Row::new("Ville de la météo et du ciel…", City).check(!cfg.meteo.ville.is_empty()),
             Row::new("Flux RSS…", Rss).check(!cfg.rss.flux.is_empty()),
             Row::new("Valeurs de bourse…", Stocks).check(!cfg.bourse.valeurs.is_empty()),
             Row::new("Sites et services à surveiller…", Sites).check(!cfg.sites.cibles.is_empty()),

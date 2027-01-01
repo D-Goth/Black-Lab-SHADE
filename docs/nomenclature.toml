@@ -65,6 +65,8 @@ APL = "Applications et icônes"
 PAN = "Fenêtres de verre"
 LAN = "Menu SHADE"
 CLC = "Calcul (shade-core)"
+LUN = "Lune et soleil (shade-core)"
+CIE = "Module Lune et ciel (shade-core)"
 CLW = "Calculatrice"
 DOC = "Barre : dessin"
 HOT = "Application"
@@ -5147,3 +5149,83 @@ definition = "Les autres favoris s’écartent ; Échap annule."
 [codes.SRF-05]
 titre = "Afficher une partie"
 definition = "Envoie à l’écran une partie seulement du dessin."
+
+[codes.LUN-01]
+titre = "Lieu d’observation"
+definition = "Ville, latitude et longitude."
+
+[codes.LUN-02]
+titre = "Ville du fuseau"
+definition = "Table Unicode des fuseaux de Windows : la ville du pays réglé, sinon la première du fuseau."
+
+[codes.LUN-03]
+titre = "Même fuseau"
+definition = "La ville de la météo ne sert que si elle partage le fuseau du PC. Un fuseau inconnu est accepté."
+
+[codes.LUN-04]
+titre = "Termes du calcul lunaire"
+definition = "Principaux termes des séries de Jean Meeus : longitude, distance et latitude."
+
+[codes.LUN-05]
+titre = "Position du soleil"
+definition = "Ascension droite, déclinaison et distance."
+
+[codes.LUN-06]
+titre = "Position de la lune"
+definition = "Même résultat pour la lune, à quelques centièmes de degré."
+
+[codes.LUN-07]
+titre = "Hauteur sur l’horizon"
+definition = "Corrigée de la réfraction, du rayon du disque et, pour la lune, de la parallaxe."
+
+[codes.LUN-08]
+titre = "Lever et coucher"
+definition = "Cherche les passages de l’horizon toutes les dix minutes, puis les précise à la seconde."
+
+[codes.LUN-09]
+titre = "Nom de la phase"
+definition = "Nouvelle lune, quartiers et pleine lune le jour exact, sinon croissant ou gibbeuse."
+
+[codes.LUN-10]
+titre = "Visage de la lune"
+definition = "Part éclairée et inclinaison, vues depuis le lieu d’observation."
+
+[codes.LUN-11]
+titre = "État du ciel"
+definition = "Tout ce que le module affiche."
+
+[codes.LUN-12]
+titre = "Calculer la journée"
+definition = "De minuit à minuit, à l’heure du PC, changement d’heure compris."
+
+[codes.LUN-13]
+titre = "Portrait de la lune"
+definition = "Image de la lune avec ses mers, éclairée et tournée comme dans le ciel."
+
+[codes.CIE-01]
+titre = "Lune dessinée"
+definition = "Portrait à la taille demandée."
+
+[codes.CIE-02]
+titre = "Course du soleil"
+definition = "Arc du lever au coucher, avec un point à l’heure actuelle."
+
+[codes.CIE-03]
+titre = "Module Lune et ciel"
+definition = "Dessin dans les cinq styles."
+
+[codes.SVC-12]
+titre = "Fuseau et pays du PC"
+definition = "Lus dans Windows."
+
+[codes.SVC-13]
+titre = "Décalage horaire"
+definition = "Écart avec l’heure universelle à une date donnée, selon les règles de Windows."
+
+[codes.SVC-14]
+titre = "Lune et ciel"
+definition = "Calcul sur le PC, chaque minute, si le module ou le compagnon est affiché. Rien n’est envoyé."
+
+[codes.CIE-04]
+titre = "Texte ajusté"
+definition = "Réduit un texte trop large pour sa place, selon la police choisie."

@@ -230,7 +230,7 @@ Limite actuelle : sur un écran en HDR, les couleurs peuvent être moins fidèle
 
 ![Modules en style Monolith](docs/images/monolith.jpg)
 
-Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau, infos IP, média, micro, volume, météo, flux RSS, bourse, services web et compagnon.
+Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau, infos IP, média, micro, volume, météo, lune et ciel, flux RSS, bourse, services web et compagnon.
 
 - **Cinq styles**, au choix pour chaque module :
   - *Monolith* : dalles jointives
@@ -244,6 +244,7 @@ Horloge, calendrier, stockage, processeur / mémoire / carte graphique, réseau,
 - **Services web** : état, temps de réponse et historique de vos sites ou machines. Une adresse `https://…`, ou une machine et son port (`192.168.1.10:445`). Un clic ouvre le site.
 - **Bourse** : actions, indices et devises. Les devises s’écrivent simplement, par exemple `EUR/USD` ou `EUR/PLN`.
 - **Dashboard** : avec ou sans la rampe lumineuse animée.
+- **Lune et ciel** : phase de la lune dessinée comme dans votre ciel, part éclairée, levers et couchers du soleil et de la lune. Le lieu suit le fuseau horaire du PC, ou la ville de la météo. Tout est calculé sur le PC.
 - **Plusieurs écrans** : glissez un module où vous voulez. Si un écran est débranché, le module revient sur l’écran principal, puis reprend sa place.
 - **Notifications** : liste de celles gardées par Windows, avec son accord (Confidentialité, Notifications). Elles sont lues sur ce PC et SHADE n’en enregistre aucune.
 - **Usage IA** (facultatif, coupé au départ) : jauges de 5 heures et de 7 jours et état des sessions, transmis par Claude Code installé sur ce PC. SHADE ne lit ni cookie, ni mot de passe, ni conversation, et n’envoie rien. L’activer ajoute des lignes aux réglages de Claude Code, après une copie de sauvegarde ; le couper les retire. SHADE n’est pas un produit d’Anthropic.
@@ -429,7 +430,7 @@ Le code ne contient pas de commentaires : chaque élément porte un code de réf
 
 ## Licence
 
-[GPL-3.0](LICENSE) ou ultérieure. Polices Doto, DM Sans et Source Sans 3 sous licence SIL OFL 1.1 (`assets/fonts`), image du compagnon fournie pour le projet, icônes issues de [Lucide](https://lucide.dev) (ISC, `assets/LICENCE-lucide.txt`).
+[GPL-3.0](LICENSE) ou ultérieure. Polices Doto, DM Sans et Source Sans 3 sous licence SIL OFL 1.1 (`assets/fonts`), image du compagnon fournie pour le projet, icônes issues de [Lucide](https://lucide.dev) (ISC, `assets/LICENCE-lucide.txt`), villes des fuseaux horaires issues d’Unicode CLDR (`assets/LICENCE-unicode.txt`) et de la base IANA (domaine public).
 
 ---
 

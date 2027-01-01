@@ -220,6 +220,8 @@ pub struct Place {
     pub latitude: f64,
     pub longitude: f64,
     pub name: String,
+    #[serde(default)]
+    pub timezone: String,
 }
 
 pub fn parse_place(json: &[u8]) -> Result<Place, FeedError> {

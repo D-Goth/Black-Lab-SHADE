@@ -508,7 +508,7 @@ impl State {
             Section {
                 title: "Informations",
                 lines: vec![
-                    line("Météo", city, vec![push("Modifier…", Go::City)]),
+                    line("Météo et ciel", city, vec![push("Modifier…", Go::City)]),
                     line("Flux RSS", &some(c.rss.flux.len(), "flux suivi").replace("fluxs", "flux"), vec![push("Modifier…", Go::Rss)]),
                     line("Bourse", &some(c.bourse.valeurs.len(), "valeur suivie"), vec![push("Modifier…", Go::Stocks)]),
                     line("Adresse IP externe", "Demandée à api.ipify.org.", vec![switch(c.ip_externe, Flag::Ip)]),

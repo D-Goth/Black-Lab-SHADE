@@ -5,14 +5,14 @@ const LINE: f32 = 0.3;
 
 impl Pen<'_, '_> {
     // [FIL-01]
-    fn ink(&mut self, x: f32, y: f32, s: f32, t: &str, a: Align, b: bool, c: Color) {
+    pub(super) fn ink(&mut self, x: f32, y: f32, s: f32, t: &str, a: Align, b: bool, c: Color) {
         self.c.font.thin = s >= 26.0;
         self.c.text(x, y, s, t, a, b, c);
         self.c.font.thin = false;
     }
 
     // [FIL-02]
-    fn thread(&mut self, x: f32, y: f32, w: f32, v: f32, bead: bool, col: Color) {
+    pub(super) fn thread(&mut self, x: f32, y: f32, w: f32, v: f32, bead: bool, col: Color) {
         let v = v.clamp(0.0, 1.0);
         self.c.rrect(x, y - 1.0, w, 2.0, 1.0, self.l.fg.alpha(LINE));
         self.c.rrect(x, y - 2.5, w * v, 5.0, 2.5, col);
@@ -31,7 +31,7 @@ impl Pen<'_, '_> {
         }
     }
 
-    fn idle(&mut self, x: f32, a: Align, name: &str, s: &Remote<()>) {
+    pub(super) fn idle(&mut self, x: f32, a: Align, name: &str, s: &Remote<()>) {
         let (t, sub) = waiting(s);
         self.ink(x, 28.0, 24.0, name, a, false, self.l.fg);
         self.ink(x, 56.0, 17.0, &format!("{t} {sub}"), a, false, self.l.fg.alpha(0.8));
@@ -49,6 +49,7 @@ impl Pen<'_, '_> {
         let keep = self.c.t;
         self.c.t = keep.pre_translate(PAD, PAD);
         match k {
+            Kind::Moon => self.sky(Style::Filament, 0),
             Kind::Clock => {
                 let n = &d.now;
                 self.ink(0.0, 118.0, 152.0, &format!("{:02}:{:02}", n.hour, n.minute), Left, false, fg);
